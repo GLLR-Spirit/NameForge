@@ -64,6 +64,7 @@ import { copyToClipboard } from '../utils/clipboard';
 import { getTextDirection } from '../utils/locale';
 import { GeneratorId, LanguageCode } from '../types';
 import { CreativeStudioTransferContext } from '../types/nameInsight';
+import { stripAppBasePath, withAppBasePath } from '../utils/sitePath';
 
 function resolveFontIdForLanguage(lang?: LanguageCode): string | null {
   if (!lang) return null;
@@ -182,7 +183,7 @@ const TOOL_TO_PATH: Record<Tool, string> = {
 };
 
 function parseToolFromLocation(): Tool {
-  const pathname = typeof window !== 'undefined' ? window.location.pathname.replace(/\/+$/, '').toLowerCase() : '';
+  const pathname = typeof window !== 'undefined' ? stripAppBasePath(window.location.pathname).replace(/\/+$/, '').toLowerCase() : '';
   // Legacy hash routes are normalized centrally by App.tsx before this view mounts.
   const route = pathname.startsWith('/creative-studio/') ? pathname.slice(1) : '';
   if (
@@ -249,9 +250,10 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
     setTool(nextTool);
     if (typeof window !== 'undefined') {
       const targetPath = TOOL_TO_PATH[nextTool];
-      if (window.location.pathname !== targetPath) {
-        window.history.pushState(null, '', targetPath);
-        const canonicalUrl = new URL(targetPath, window.location.origin).href;
+      const appTargetPath = withAppBasePath(targetPath);
+      if (window.location.pathname !== appTargetPath) {
+        window.history.pushState(null, '', appTargetPath);
+        const canonicalUrl = new URL(appTargetPath, window.location.origin).href;
         const canonicalLink = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
         if (canonicalLink) canonicalLink.href = canonicalUrl;
         const openGraphUrl = document.querySelector<HTMLMetaElement>('meta[property="og:url"]');

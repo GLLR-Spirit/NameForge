@@ -14,6 +14,7 @@ import { getShellLabels } from './i18n/shell';
 import { getOpenGraphLocale, getSeoDescription, setMetaContent } from './i18n/seoMetadata';
 import { CreativeStudioTransferContext } from './types/nameInsight';
 import { scrollToTop } from './utils/motion';
+import { stripAppBasePath, withAppBasePath } from './utils/sitePath';
 import './styles/animated-headings.css';
 
 export const App: React.FC = () => {
@@ -63,6 +64,14 @@ export const App: React.FC = () => {
 
   // Resolve both clean browser paths and legacy hash links.
   const parseLocation = () => {
+    const routeOverride = new URLSearchParams(window.location.search).get('__route');
+    if (routeOverride) {
+      const params = new URLSearchParams(window.location.search);
+      params.delete('__route');
+      const query = params.toString();
+      const cleanRoute = '/' + routeOverride.replace(/^\/+/, '');
+      window.history.replaceState(null, '', withAppBasePath(cleanRoute) + (query ? '?' + query : ''));
+    }
     const legacyHash = window.location.hash;
     if (legacyHash.startsWith('#/')) {
       const rawRoute = legacyHash.slice(2);
@@ -99,10 +108,10 @@ export const App: React.FC = () => {
         if (family) params.set('category', family);
       }
       const query = params.toString();
-      window.history.replaceState(null, '', targetPath + (query ? '?' + query : ''));
+      window.history.replaceState(null, '', withAppBasePath(targetPath) + (query ? '?' + query : ''));
     }
 
-    const pathname = window.location.pathname.replace(/\/+$/, '') || '/';
+    const pathname = stripAppBasePath(window.location.pathname).replace(/\/+$/, '') || '/';
     const route = pathname.replace(/^\/+/, '');
     const params = new URLSearchParams(window.location.search);
     const validFamilies = new Set(['all', 'fantasy', 'business', 'creative', 'innovation']);
@@ -179,17 +188,17 @@ export const App: React.FC = () => {
   ) => {
     const validFamilies = new Set(['all', 'fantasy', 'business', 'creative', 'innovation']);
     if (view === 'home') {
-      window.history.pushState(null, '', '/');
+      window.history.pushState(null, '', withAppBasePath('/'));
       setCurrentView('home');
       scrollToTop();
     } else if (view === 'generators' || view === 'catalog' || view === 'catalogue') {
       const nextFamily = typeof generatorId === 'string' && validFamilies.has(generatorId) ? generatorId : 'all';
       setGeneratorsCategory(nextFamily);
-      window.history.pushState(null, '', nextFamily === 'all' ? '/generators' : '/generators?category=' + encodeURIComponent(nextFamily));
+      window.history.pushState(null, '', withAppBasePath(nextFamily === 'all' ? '/generators' : '/generators?category=' + encodeURIComponent(nextFamily)));
       setCurrentView('generators');
       scrollToTop();
     } else if (view === 'my-names') {
-      window.history.pushState(null, '', '/my-names');
+      window.history.pushState(null, '', withAppBasePath('/my-names'));
       setCurrentView('my-names');
       scrollToTop();
     } else if (['creative-studio', 'style-studio', 'text-art-studio', 'bio-caption-studio', 'username-designer'].includes(view)) {
@@ -204,12 +213,12 @@ export const App: React.FC = () => {
         setStudioContext(undefined);
         setStyleStudioText(String(generatorId));
       }
-      window.history.pushState(null, '', '/creative-studio/' + tab);
+      window.history.pushState(null, '', withAppBasePath('/creative-studio/' + tab));
       setCurrentView('creative-studio');
       scrollToTop();
     } else if (view === 'generator-detail' && generatorId) {
       const gId = generatorId as GeneratorId;
-      window.history.pushState(null, '', '/generator/' + encodeURIComponent(gId));
+      window.history.pushState(null, '', withAppBasePath('/generator/' + encodeURIComponent(gId)));
       setCurrentGenerator(gId);
       setCurrentView('generator-detail');
       scrollToTop();
@@ -280,12 +289,13 @@ export const App: React.FC = () => {
   return (
     <div className="nf-app-shell min-h-screen flex flex-col font-sans transition-colors duration-200">
       {/* Accessibility Skip Link */}
-      <a
-        href="#main-content"
+      <button
+        type="button"
+        onClick={() => document.getElementById('main-content')?.focus()}
         className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:start-2 focus:z-50 focus:px-4 focus:py-2 focus:bg-blue-600 dark:focus:bg-violet-600 focus:text-white focus:rounded-xl focus:shadow-xl focus:outline-none"
       >
         {getShellLabels(settings.language).skipToMain}
-      </a>
+      </button>
 
       <Navbar
         currentView={currentView}
