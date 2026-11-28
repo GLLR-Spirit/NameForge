@@ -3,13 +3,13 @@
 ## 1. Application overview
 
 NameForge is a client-side React 18 + TypeScript + Vite application styled with Tailwind CSS.
-The public site is deployed on GitHub Pages. There is currently no application backend:
+The public site is deployed on Cloudflare Pages. There is currently no application backend:
 personal content is stored locally in the browser and is not automatically synchronized
 between devices.
 
 ## 2. Route map
 
-The application uses the History API and clean pathname routes. Cloudflare Pages serves the SPA fallback for application routes; legacy hash URLs are normalized to clean paths.
+The application uses the History API and clean pathname routes. Cloudflare Pages serves the SPA fallback for application routes; legacy hash URLs are normalized to clean paths. The GitHub Pages build retains its 404 compatibility handler.
 
 | Route | Screen | Main responsibility |
 |---|---|---|
