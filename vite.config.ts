@@ -2,11 +2,12 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
-// Use relative asset paths so the static app works at the Cloudflare Pages
-// project root and in local previews.
+// Cloudflare Pages serves the app at the domain root. Absolute asset paths keep
+// direct navigation to nested clean routes from resolving assets under that route.
+ // GitHub Pages builds override this with --base=./.
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  base: './',
+  base: '/',
   server: {
     host: '0.0.0.0',
     port: 3000,

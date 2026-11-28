@@ -81,7 +81,7 @@ function renderPage(generator: (typeof ALL_GENERATORS_LIST)[number], lang: Lang)
   const pageTitle = `${title} | NameForge`;
   const description = getSeoDescription('generator-detail', lang, title);
   const pageUrl = pageUrlFor(lang, generator.id);
-  const appUrl = `${APP_URL}#/generator/${id}`;
+  const appUrl = `${APP_URL}generator/${id}`;
   const categoryLabels: Record<string, string> = {
     fantasy: getLabel(lang, 'footer.exploreTitle', 'Fantasy & lore'),
     business: getLabel(lang, 'footer.businessTitle', 'Business & projects'),
@@ -149,7 +149,7 @@ ${alternateLinks(generator.id)}
     <p>${escapeHtml(description)}</p>
     <p>${escapeHtml(tagline)}</p>
     <a class="button" href="${escapeHtml(appUrl)}">${escapeHtml(openLabel)}</a>
-    <a class="secondary" href="${escapeHtml(`${APP_URL}#/generators`)}">${escapeHtml(browseLabel)}</a>
+    <a class="secondary" href="${escapeHtml(`${APP_URL}generators`)}">${escapeHtml(browseLabel)}</a>
     <footer>NameForge · ${escapeHtml(getLabel(lang, 'footer.rights', 'All rights reserved.'))}</footer>
   </main>
 </body>

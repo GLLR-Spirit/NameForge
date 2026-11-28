@@ -3,21 +3,21 @@
 ## 1. Application overview
 
 NameForge is a client-side React 18 + TypeScript + Vite application styled with Tailwind CSS.
-The public site is deployed on GitHub Pages. There is currently no application backend:
+The public site is deployed on Cloudflare Pages. There is currently no application backend:
 personal content is stored locally in the browser and is not automatically synchronized
 between devices.
 
 ## 2. Route map
 
-The application uses hash-based navigation so direct links work on GitHub Pages.
+The application uses the History API and clean pathname routes. Cloudflare Pages serves the SPA fallback for application routes; legacy hash URLs are normalized to clean paths. The GitHub Pages build retains its 404 compatibility handler.
 
 | Route | Screen | Main responsibility |
 |---|---|---|
-| `#/` | Home | Introduction, discovery, featured tools and FAQ |
-| `#/generators` | Generator catalogue | Search, filter and browse generator families |
-| `#/generator/<id>` | Generator detail | Configure and run one generator; inspect, copy and save results |
-| `#/my-names` | Personal workspace | Saved names, favorites, notes, collections, history and projects |
-| `#/creative-studio/<tab>` | Creative Studio | One shared canvas for typography, usernames, symbols and bios/captions |
+| `/` | Home | Introduction, discovery, featured tools and FAQ |
+| `/generators` | Generator catalogue | Search, filter and browse generator families |
+| `/generator/<id>` | Generator detail | Configure and run one generator; inspect, copy and save results |
+| `/my-names` | Personal workspace | Saved names, favorites, notes, collections, history and projects |
+| `/creative-studio/<tab>` | Creative Studio | One shared canvas for typography, usernames, symbols and bios/captions |
 
 Legacy hashes such as `#/style-studio`, `#/text-art-studio`, `#/bio-caption-studio`
 and `#/username-designer` are retained as compatibility entry points and resolve to the
@@ -27,7 +27,7 @@ unified Creative Studio.
 
 ```
 src/
-  App.tsx                       Application shell, hash routing, metadata and lazy page loading
+  App.tsx                       Application shell, History API routing, metadata and lazy page loading
   main.tsx                      React bootstrap and global stylesheet imports
   components/
     Navbar.tsx                  Main navigation, language and settings entry points
@@ -104,7 +104,7 @@ overwrite the current workspace.
 
 ## 6. Navigation and loading
 
-- `App.tsx` owns the active route and browser hash synchronization.
+- `App.tsx` owns the active route and browser history synchronization.
 - The main screens are loaded with React `lazy()` and a shared `Suspense` fallback.
 - The generator engine and linguistic/data services remain separate from presentation
   components.

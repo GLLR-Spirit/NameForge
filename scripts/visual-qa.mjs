@@ -43,15 +43,15 @@ try {
   ];
   const themes = ['light', 'dark'];
   const pages = [
-    { name: 'home', hash: '' },
-    { name: 'catalog', hash: '#/generators' },
-    { name: 'generator-detail', hash: '#/generator/fantasy' },
-    { name: 'my-names', hash: '#/my-names' },
-    { name: 'creative-studio', hash: '#/creative-studio' },
-    { name: 'style-studio', hash: '#/style-studio' },
-    { name: 'username-designer', hash: '#/username-designer' },
-    { name: 'bio-caption-studio', hash: '#/bio-caption-studio' },
-    { name: 'text-art-studio', hash: '#/text-art-studio' },
+    { name: 'home', path: '/' },
+    { name: 'catalog', path: '/generators' },
+    { name: 'generator-detail', path: '/generator/fantasy' },
+    { name: 'my-names', path: '/my-names' },
+    { name: 'creative-studio', path: '/creative-studio' },
+    { name: 'style-studio', path: '/creative-studio/text-styles' },
+    { name: 'username-designer', path: '/creative-studio/username' },
+    { name: 'bio-caption-studio', path: '/creative-studio/bio-caption' },
+    { name: 'text-art-studio', path: '/creative-studio/symbols-art' },
   ];
 
   for (const viewport of viewports) {
@@ -73,9 +73,35 @@ try {
           }));
         }, theme);
 
-        const response = await page.goto(baseUrl + view.hash, { waitUntil: 'networkidle', timeout: 45000 });
+        const response = await page.goto(baseUrl.replace(/\/$/, '') + view.path, { waitUntil: 'networkidle', timeout: 45000 });
         await page.waitForTimeout(500);
+        const routeMetadata = await page.evaluate(() => ({
+          pathname: window.location.pathname,
+          canonical: document.querySelector('link[rel="canonical"]')?.getAttribute('href') || '',
+          ogUrl: document.querySelector('meta[property="og:url"]')?.getAttribute('content') || '',
+        }));
+        const expectedCanonical = new URL(view.path, baseUrl).href;
         const label = viewport.name + '-' + theme + '-' + view.name;
+        const renderedLinks = await page.locator('a[href]').evaluateAll((anchors) => anchors.map((anchor) => ({
+          href: anchor.getAttribute('href') || '',
+          resolved: anchor.href,
+          text: (anchor.innerText || anchor.getAttribute('aria-label') || '').trim().slice(0, 100),
+        })));
+        for (const link of renderedLinks) {
+          let parsed;
+          try { parsed = new URL(link.resolved); } catch {
+            failures.push(label + ': invalid rendered link "' + link.href + '"');
+            continue;
+          }
+          // New links must never publish URL fragments. The sole exception is the
+          // same-document accessibility skip link, which targets the main landmark.
+          if (parsed.hash && link.href !== '#main-content') {
+            failures.push(label + ': rendered link contains a forbidden URL fragment "' + link.href + '"');
+          }
+        }
+        if (routeMetadata.pathname !== view.path) failures.push(label + ': direct navigation resolved to unexpected pathname ' + routeMetadata.pathname);
+        if (routeMetadata.canonical !== expectedCanonical) failures.push(label + ': canonical URL is ' + routeMetadata.canonical + ' instead of ' + expectedCanonical);
+        if (routeMetadata.ogUrl !== expectedCanonical) failures.push(label + ': og:url is ' + routeMetadata.ogUrl + ' instead of ' + expectedCanonical);
 
         // The full page navigation must be visible on standard desktop widths;
         // smaller screens must expose the mobile drawer and its settings entry.
@@ -522,8 +548,8 @@ try {
   // generator detail page in every supported priority locale and both themes.
   // Keep this matrix desktop-only; the full responsive matrix above covers both viewports.
   const localizationPages = [
-    { name: 'catalog-localization', hash: '#/generators' },
-    { name: 'detail-localization', hash: '#/generator/fantasy' },
+    { name: 'catalog-localization', path: '/generators' },
+    { name: 'detail-localization', path: '/generator/fantasy' },
   ];
   const expectedRtlLanguages = new Set(['ar', 'he']);
     for (const language of primaryLanguages) {
@@ -538,7 +564,7 @@ try {
             defaultGenLanguage: 'auto', textSize: 'normal',
           }));
         }, { selectedLanguage: language, selectedTheme: theme });
-        const response = await page.goto(baseUrl + view.hash, { waitUntil: 'networkidle', timeout: 45000 });
+        const response = await page.goto(baseUrl.replace(/\/$/, '') + view.path, { waitUntil: 'networkidle', timeout: 45000 });
         await page.waitForTimeout(300);
         const state = await page.evaluate(() => ({
           text: (document.body?.innerText || '').trim(),
@@ -590,9 +616,9 @@ try {
 
   // Focused responsive and translation coverage for the three newly added studios.
   const studioPages = [
-    { name: 'username-designer', hash: '#/username-designer', titles: { fr: 'Studio de création de noms', en: 'Name Designer Studio', ar: 'استوديو تصميم الأسماء' } },
-    { name: 'bio-caption-studio', hash: '#/bio-caption-studio', titles: { fr: 'Studio de création de noms', en: 'Name Designer Studio', ar: 'استوديو تصميم الأسماء' } },
-    { name: 'text-art-studio', hash: '#/text-art-studio', titles: { fr: 'Studio de création de noms', en: 'Name Designer Studio', ar: 'استوديو تصميم الأسماء' } },
+    { name: 'username-designer', path: '/creative-studio/username', titles: { fr: 'Studio de création de noms', en: 'Name Designer Studio', ar: 'استوديو تصميم الأسماء' } },
+    { name: 'bio-caption-studio', path: '/creative-studio/bio-caption', titles: { fr: 'Studio de création de noms', en: 'Name Designer Studio', ar: 'استوديو تصميم الأسماء' } },
+    { name: 'text-art-studio', path: '/creative-studio/symbols-art', titles: { fr: 'Studio de création de noms', en: 'Name Designer Studio', ar: 'استوديو تصميم الأسماء' } },
   ];
   for (const language of ['fr', 'en', 'ar']) {
     for (const viewport of [{ name: 'mobile-320', width: 320, height: 740 }, { name: 'mobile-390', width: 390, height: 844 }]) {
@@ -603,7 +629,7 @@ try {
         await page.addInitScript((selectedLanguage) => {
           localStorage.setItem('nameforge_settings', JSON.stringify({ language: selectedLanguage, theme: 'dark', defaultGenLanguage: 'auto', textSize: 'normal' }));
         }, language);
-        const response = await page.goto(baseUrl + view.hash, { waitUntil: 'networkidle', timeout: 45000 });
+        const response = await page.goto(baseUrl.replace(/\/$/, '') + view.path, { waitUntil: 'networkidle', timeout: 45000 });
         await page.waitForTimeout(250);
         const heading = (await page.getByRole('heading', { name: view.titles[language] }).first().innerText().catch(() => '')).trim();
         const state = await page.evaluate(() => ({
@@ -641,7 +667,7 @@ try {
     const pageErrors = [];
     page.on('pageerror', (error) => pageErrors.push(error.message));
     await page.addInitScript(() => localStorage.setItem('nameforge_settings', JSON.stringify({ language: 'en', theme: 'dark', defaultGenLanguage: 'auto', textSize: 'normal' })));
-    const response = await page.goto(baseUrl + '#/creative-studio', { waitUntil: 'networkidle', timeout: 45000 });
+    const response = await page.goto(baseUrl.replace(/\/$/, '') + '/creative-studio/text-styles', { waitUntil: 'networkidle', timeout: 45000 });
     if (!response || response.status() >= 400) failures.push('creative-studio: workspace failed to load');
     const nameInput = page.getByTestId('unified-name-input');
     const preview = page.getByTestId('designer-live-preview');
@@ -677,7 +703,7 @@ try {
       const effectBackground = await preview.evaluate((el) => getComputedStyle(el).backgroundColor);
       if (selectedEffect !== 'cyber-neon') failures.push('creative-studio: visual effect selector did not retain cyber-neon (' + selectedEffect + ')');
       if (effectBackground !== 'rgb(5, 7, 20)') failures.push('creative-studio: selected visual effect did not apply its background color (' + effectBackground + ')');
-      await page.getByRole('button', { name: 'Symbols & art' }).click();
+      await page.getByTestId('creative-studio-tool-symbols').click();
       const symbolSearch = page.locator('aside').last().locator('input').first();
       if (!(await symbolSearch.getAttribute('aria-label'))?.trim()) failures.push('creative-studio: symbol search input has no accessible name');
       const symbol = page.locator('aside').last().locator('button[title]:visible').first();
@@ -746,7 +772,7 @@ try {
     for (const viewport of [{ name: 'mobile-320', width: 320, height: 740 }, { name: 'mobile-390', width: 390, height: 844 }]) {
       const mobile = await browser.newPage({ viewport: { width: viewport.width, height: viewport.height }, reducedMotion: 'reduce' });
       await mobile.addInitScript(() => localStorage.setItem('nameforge_settings', JSON.stringify({ language: 'en', theme: 'dark', defaultGenLanguage: 'auto', textSize: 'normal' })));
-      await mobile.goto(baseUrl + '#/creative-studio', { waitUntil: 'networkidle', timeout: 45000 });
+      await mobile.goto(new URL('/creative-studio', baseUrl).href, { waitUntil: 'networkidle', timeout: 45000 });
       const width = await mobile.evaluate(() => ({ document: document.documentElement.scrollWidth, viewport: window.innerWidth }));
       if (width.document > width.viewport + 2) failures.push('creative-studio-' + viewport.name + ': horizontal overflow');
       if (!(await mobile.getByTestId('unified-name-input').isVisible())) failures.push('creative-studio-' + viewport.name + ': shared name input is not visible');
@@ -781,7 +807,7 @@ try {
           language: selectedLanguage, theme: 'light', defaultGenLanguage: 'auto', textSize: 'normal',
         }));
       }, language);
-      const response = await page.goto(baseUrl + '#/generator/fantasy', { waitUntil: 'networkidle', timeout: 45000 });
+      const response = await page.goto(new URL('/generator/fantasy', baseUrl).href, { waitUntil: 'networkidle', timeout: 45000 });
       await page.locator('.nf-generator-controls button').last().click();
       const firstResult = page.locator('article.nf-name-result-card').first();
       await firstResult.waitFor({ state: 'visible', timeout: 15000 });
@@ -859,6 +885,40 @@ try {
     const reducedDuration = await reducedPage.locator('main button').first().evaluate((element) => getComputedStyle(element).transitionDuration).catch(() => '0s');
     if (Math.max(...reducedDuration.split(',').map((value) => parseFloat(value) || 0)) > 0.02) failures.push('reduced-motion-' + theme + ': interactive transition remains active (' + reducedDuration + ')');
     await reducedPage.close();
+  }
+
+
+  // Legacy hash URLs must normalize to the equivalent clean route and canonical URL.
+  const legacyCases = [
+    { hash: '#/creative-studio/username', pathname: '/creative-studio/username' },
+    { hash: '#/creative-studio/bio-caption', pathname: '/creative-studio/bio-caption' },
+    { hash: '#/creative-studio/symbols-art', pathname: '/creative-studio/symbols-art' },
+    { hash: '#/generator/fantasy', pathname: '/generator/fantasy' },
+    { hash: '#/catalog/fantasy', pathname: '/generators', search: '?category=fantasy' },
+  ];
+  for (const legacy of legacyCases) {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
+    const pageErrors = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    const response = await page.goto(baseUrl + legacy.hash, { waitUntil: 'networkidle', timeout: 45000 });
+    await page.waitForTimeout(500);
+    const state = await page.evaluate(() => ({
+      pathname: window.location.pathname,
+      search: window.location.search,
+      canonical: document.querySelector('link[rel="canonical"]')?.getAttribute('href') || '',
+      ogUrl: document.querySelector('meta[property="og:url"]')?.getAttribute('content') || '',
+    }));
+    const expectedSearch = legacy.search || '';
+    const expectedCanonical = new URL(legacy.pathname, baseUrl).href;
+    if (!response || response.status() >= 400) failures.push('legacy ' + legacy.hash + ': initial document failed to load');
+    if (state.pathname !== legacy.pathname || state.search !== expectedSearch) {
+      failures.push('legacy ' + legacy.hash + ': normalized to ' + state.pathname + state.search);
+    }
+    if (state.canonical !== expectedCanonical) failures.push('legacy ' + legacy.hash + ': canonical URL is ' + state.canonical);
+    if (state.ogUrl !== expectedCanonical) failures.push('legacy ' + legacy.hash + ': og:url is ' + state.ogUrl);
+    if (pageErrors.length) failures.push('legacy ' + legacy.hash + ': JavaScript errors: ' + pageErrors.join(' | '));
+    results.push({ view: 'legacy-hash', hash: legacy.hash, ...state, pageErrors });
+    await page.close();
   }
 
 } finally {

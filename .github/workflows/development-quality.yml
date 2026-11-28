@@ -43,8 +43,8 @@ jobs:
       - name: Audit localization coverage
         run: mkdir -p artifacts/i18n && npm run audit:i18n -- --json > artifacts/i18n/localization-coverage.json
 
-      - name: Build for GitHub Pages
-        run: npm run build:gh-pages
+      - name: Build Cloudflare-compatible app for clean-route browser QA
+        run: npm run build
 
       - name: Run Playwright browser QA
         run: npm run test:browser
@@ -54,8 +54,17 @@ jobs:
         env:
           LIGHTHOUSE_BASE_URL: http://127.0.0.1:4173/
 
-      - name: Upload QA and Lighthouse reports
+      - name: Verify GitHub Pages build and fallback
+        if: success()
+        run: |
+          npm run build:gh-pages
+          test -f dist/404.html
+          test -f dist/index.html
+          echo "GitHub Pages build and 404 compatibility fallback verified."
+
+      - name: Upload QA and Lighthouse reports (optional)
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: development-quality-reports

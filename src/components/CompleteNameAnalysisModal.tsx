@@ -445,7 +445,7 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
 
   const isOnThisGenerator =
     typeof window !== 'undefined' &&
-    window.location.hash.includes(`/generator/${activeItem.generatorId}`);
+    window.location.pathname === `/generator/${activeItem.generatorId}`;
 
   return (
     <>
