@@ -44,7 +44,7 @@ try {
             language: selectedLanguage, theme: selectedTheme, defaultGenLanguage: 'auto', textSize: 'normal',
           }));
         }, { selectedLanguage: language, selectedTheme: theme });
-      const pageResponse = await page.goto(baseUrl.replace(/\\/$/, '') + route.path, { waitUntil: 'networkidle', timeout: 60000 });
+      const pageResponse = await page.goto(baseUrl.replace(/\/$/, '') + route.path, { waitUntil: 'networkidle', timeout: 60000 });
       const heading = (await page.locator('h1').first().innerText().catch(() => '')).trim();
       const studioTools = await page.locator('button[aria-pressed]').allInnerTexts();
         const state = await page.evaluate(() => {
@@ -103,7 +103,7 @@ try {
   await rtlPage.addInitScript(() => localStorage.setItem('nameforge_settings', JSON.stringify({
     language: 'ar', theme: 'dark', defaultGenLanguage: 'auto', textSize: 'normal',
   })));
-  await rtlPage.goto(baseUrl.replace(/\\/$/, '') + '/creative-studio/symbols-art', { waitUntil: 'networkidle', timeout: 60000 });
+  await rtlPage.goto(baseUrl.replace(/\/$/, '') + '/creative-studio/symbols-art', { waitUntil: 'networkidle', timeout: 60000 });
   const rtlState = await rtlPage.evaluate(() => ({
     dir: document.documentElement.dir,
     width: document.documentElement.scrollWidth,
