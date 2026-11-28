@@ -251,8 +251,11 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
       const targetPath = TOOL_TO_PATH[nextTool];
       if (window.location.pathname !== targetPath) {
         window.history.pushState(null, '', targetPath);
+        const canonicalUrl = new URL(targetPath, window.location.origin).href;
         const canonicalLink = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
-        if (canonicalLink) canonicalLink.href = new URL(targetPath, window.location.origin).href;
+        if (canonicalLink) canonicalLink.href = canonicalUrl;
+        const openGraphUrl = document.querySelector<HTMLMetaElement>('meta[property="og:url"]');
+        if (openGraphUrl) openGraphUrl.content = canonicalUrl;
       }
     }
   };
