@@ -96,9 +96,6 @@ try {
           if (parsed.origin === new URL(baseUrl).origin && parsed.hash.startsWith('#/')) {
             failures.push(label + ': internal navigation still uses a hash route "' + link.href + '"');
           }
-          if (/^\\/#\\//.test(link.href)) {
-            failures.push(label + ': legacy hash route is exposed as an internal link "' + link.href + '"');
-          }
         }
         if (routeMetadata.pathname !== view.path) failures.push(label + ': direct navigation resolved to unexpected pathname ' + routeMetadata.pathname);
         if (routeMetadata.canonical !== expectedCanonical) failures.push(label + ': canonical URL is ' + routeMetadata.canonical + ' instead of ' + expectedCanonical);
