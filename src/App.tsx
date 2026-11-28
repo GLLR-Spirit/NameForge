@@ -61,62 +61,89 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  // Handle URL hash changes for deep linking
-  const parseHash = () => {
-    const rawHash = window.location.hash.replace(/^#\/?/, '');
-    const [hashPath, hashQuery] = rawHash.split('?');
-    const hash = (hashPath || '').replace(/\/+$/, '');
+  // Resolve both clean browser paths and legacy hash links.
+  const parseLocation = () => {
+    const legacyHash = window.location.hash;
+    if (legacyHash.startsWith('#/')) {
+      const rawRoute = legacyHash.slice(2);
+      const [rawPath, rawQuery = ''] = rawRoute.split('?');
+      const normalized = (rawPath || '').replace(/^\\/+|\\/+$/g, '');
+      const aliases: Record<string, string> = {
+        '': '/',
+        faq: '/',
+        catalog: '/generators',
+        catalogue: '/generators',
+        'all-name-generators': '/generators',
+        'my-names': '/my-names',
+        'style-studio': '/creative-studio/text-styles',
+        'atelier-style': '/creative-studio/text-styles',
+        'text-styler': '/creative-studio/text-styles',
+        'text-art-studio': '/creative-studio/symbols-art',
+        'symbols-text-art': '/creative-studio/symbols-art',
+        'symboles-text-art': '/creative-studio/symbols-art',
+        'bio-caption-studio': '/creative-studio/bio-caption',
+        'bio-studio': '/creative-studio/bio-caption',
+        'caption-studio': '/creative-studio/bio-caption',
+        'username-designer': '/creative-studio/username',
+        'username-generator': '/creative-studio/username',
+        'pseudo-generator': '/creative-studio/username',
+        'creative-studio': '/creative-studio/text-styles',
+      };
+      let targetPath = aliases[normalized] || (normalized.startsWith('catalog/') || normalized.startsWith('catalogue/')
+        ? '/generators'
+        : normalized ? '/' + normalized : '/');
+      const params = new URLSearchParams(window.location.search);
+      new URLSearchParams(rawQuery).forEach((value, key) => params.set(key, value));
+      if (normalized.startsWith('catalog/') || normalized.startsWith('catalogue/')) {
+        const family = normalized.split('/')[1] || '';
+        if (family) params.set('category', family);
+      }
+      const query = params.toString();
+      window.history.replaceState(null, '', targetPath + (query ? '?' + query : ''));
+    }
+
+    const pathname = window.location.pathname.replace(/\\/+$/, '') || '/';
+    const route = pathname.replace(/^\\/+/, '');
+    const params = new URLSearchParams(window.location.search);
     const validFamilies = new Set(['all', 'fantasy', 'business', 'creative', 'innovation']);
 
-    if (!hash || hash === 'faq') {
+    if (!route) {
       setCurrentView('home');
       return;
     }
     if (
-      hash === 'generators' ||
-      hash === 'all-name-generators' ||
-      hash === 'catalog' ||
-      hash === 'catalogue' ||
-      hash.startsWith('catalog/') ||
-      hash.startsWith('catalogue/')
+      route === 'generators' ||
+      route === 'all-name-generators' ||
+      route === 'catalog' ||
+      route === 'catalogue'
     ) {
-      let requestedCategory = 'all';
-      if (hashQuery) {
-        const params = new URLSearchParams(hashQuery);
-        const catParam = params.get('category') || params.get('family') || '';
-        if (validFamilies.has(catParam)) requestedCategory = catParam;
-      } else if (hash.includes('/')) {
-        const subCat = hash.split('/')[1] || '';
-        if (validFamilies.has(subCat)) requestedCategory = subCat;
-      }
-      setGeneratorsCategory(requestedCategory);
+      const requestedCategory = params.get('category') || params.get('family') || 'all';
+      setGeneratorsCategory(validFamilies.has(requestedCategory) ? requestedCategory : 'all');
       setCurrentView('generators');
       return;
     }
-    if (hash === 'my-names') {
+    if (route === 'my-names') {
       setCurrentView('my-names');
       return;
     }
-    if (hash === 'text-art-studio' || hash === 'symbols-text-art' || hash === 'symboles-text-art') { setCurrentView('creative-studio'); return; }
-    if (hash === 'bio-caption-studio' || hash === 'bio-studio' || hash === 'caption-studio') { setCurrentView('creative-studio'); return; }
-    if (hash === 'username-designer' || hash === 'username-generator' || hash === 'pseudo-generator') { setCurrentView('creative-studio'); return; }
-    if (hash === 'style-studio' || hash === 'atelier-style' || hash === 'text-styler') {
+    if (route === 'creative-studio' || route.startsWith('creative-studio/')) {
       setCurrentView('creative-studio');
       return;
     }
-    if (hash === 'creative-studio' || hash.startsWith('creative-studio/')) { setCurrentView('creative-studio'); return; }
-    if (hash.startsWith('generator/')) {
-      const genId = hash.replace('generator/', '') as GeneratorId;
-      if (GENERATORS_METADATA[genId]) {
-        setCurrentGenerator(genId);
+    if (route.startsWith('generator/')) {
+      let generatorId = route.slice('generator/'.length);
+      try { generatorId = decodeURIComponent(generatorId); } catch { /* Keep the original route segment. */ }
+      if (GENERATORS_METADATA[generatorId as GeneratorId]) {
+        setCurrentGenerator(generatorId as GeneratorId);
         setCurrentView('generator-detail');
         return;
       }
     }
-    // Also match legacy file-like hashes if any: e.g. #anime-name-generator
-    const matchLegacy = hash.replace('-name-generator', '') as GeneratorId;
-    if (GENERATORS_METADATA[matchLegacy]) {
-      setCurrentGenerator(matchLegacy);
+
+    // Preserve older descriptive generator paths where they match a known ID.
+    const legacyGeneratorId = route.replace(/-name-generator$/, '') as GeneratorId;
+    if (GENERATORS_METADATA[legacyGeneratorId]) {
+      setCurrentGenerator(legacyGeneratorId);
       setCurrentView('generator-detail');
       return;
     }
@@ -125,8 +152,8 @@ export const App: React.FC = () => {
   };
 
   useEffect(() => {
-    parseHash();
-    window.addEventListener('hashchange', parseHash);
+    parseLocation();
+    window.addEventListener('popstate', parseLocation);
     const handleCustomNav = (e: Event) => {
       const detail = (e as CustomEvent<{
         view?: string;
@@ -140,7 +167,7 @@ export const App: React.FC = () => {
     };
     window.addEventListener('nameforge:navigate', handleCustomNav);
     return () => {
-      window.removeEventListener('hashchange', parseHash);
+      window.removeEventListener('popstate', parseLocation);
       window.removeEventListener('nameforge:navigate', handleCustomNav);
     };
   }, []);
@@ -152,17 +179,17 @@ export const App: React.FC = () => {
   ) => {
     const validFamilies = new Set(['all', 'fantasy', 'business', 'creative', 'innovation']);
     if (view === 'home') {
-      window.location.hash = '';
+      window.history.pushState(null, '', '/');
       setCurrentView('home');
       scrollToTop();
     } else if (view === 'generators' || view === 'catalog' || view === 'catalogue') {
       const nextFamily = typeof generatorId === 'string' && validFamilies.has(generatorId) ? generatorId : 'all';
       setGeneratorsCategory(nextFamily);
-      window.location.hash = nextFamily === 'all' ? '/generators' : `/generators?category=${nextFamily}`;
+      window.history.pushState(null, '', nextFamily === 'all' ? '/generators' : '/generators?category=' + encodeURIComponent(nextFamily));
       setCurrentView('generators');
       scrollToTop();
     } else if (view === 'my-names') {
-      window.location.hash = '/my-names';
+      window.history.pushState(null, '', '/my-names');
       setCurrentView('my-names');
       scrollToTop();
     } else if (['creative-studio', 'style-studio', 'text-art-studio', 'bio-caption-studio', 'username-designer'].includes(view)) {
@@ -177,12 +204,12 @@ export const App: React.FC = () => {
         setStudioContext(undefined);
         setStyleStudioText(String(generatorId));
       }
-      window.location.hash = '/creative-studio/' + tab;
+      window.history.pushState(null, '', '/creative-studio/' + tab);
       setCurrentView('creative-studio');
       scrollToTop();
     } else if (view === 'generator-detail' && generatorId) {
       const gId = generatorId as GeneratorId;
-      window.location.hash = `/generator/${gId}`;
+      window.history.pushState(null, '', '/generator/' + encodeURIComponent(gId));
       setCurrentGenerator(gId);
       setCurrentView('generator-detail');
       scrollToTop();
