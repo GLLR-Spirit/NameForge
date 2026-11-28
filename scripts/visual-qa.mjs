@@ -82,6 +82,24 @@ try {
         }));
         const expectedCanonical = new URL(view.path, baseUrl).href;
         const label = viewport.name + '-' + theme + '-' + view.name;
+        const renderedLinks = await page.locator('a[href]').evaluateAll((anchors) => anchors.map((anchor) => ({
+          href: anchor.getAttribute('href') || '',
+          resolved: anchor.href,
+          text: (anchor.innerText || anchor.getAttribute('aria-label') || '').trim().slice(0, 100),
+        })));
+        for (const link of renderedLinks) {
+          let parsed;
+          try { parsed = new URL(link.resolved); } catch {
+            failures.push(label + ': invalid rendered link "' + link.href + '"');
+            continue;
+          }
+          if (parsed.origin === window.location.origin && parsed.hash.startsWith('#/')) {
+            failures.push(label + ': internal navigation still uses a hash route "' + link.href + '"');
+          }
+          if (/^\\/#\\//.test(link.href)) {
+            failures.push(label + ': legacy hash route is exposed as an internal link "' + link.href + '"');
+          }
+        }
         if (routeMetadata.pathname !== view.path) failures.push(label + ': direct navigation resolved to unexpected pathname ' + routeMetadata.pathname);
         if (routeMetadata.canonical !== expectedCanonical) failures.push(label + ': canonical URL is ' + routeMetadata.canonical + ' instead of ' + expectedCanonical);
         if (routeMetadata.ogUrl !== expectedCanonical) failures.push(label + ': og:url is ' + routeMetadata.ogUrl + ' instead of ' + expectedCanonical);
@@ -755,7 +773,7 @@ try {
     for (const viewport of [{ name: 'mobile-320', width: 320, height: 740 }, { name: 'mobile-390', width: 390, height: 844 }]) {
       const mobile = await browser.newPage({ viewport: { width: viewport.width, height: viewport.height }, reducedMotion: 'reduce' });
       await mobile.addInitScript(() => localStorage.setItem('nameforge_settings', JSON.stringify({ language: 'en', theme: 'dark', defaultGenLanguage: 'auto', textSize: 'normal' })));
-      await mobile.goto(baseUrl + '#/creative-studio', { waitUntil: 'networkidle', timeout: 45000 });
+      await mobile.goto(new URL('/creative-studio', baseUrl).href, { waitUntil: 'networkidle', timeout: 45000 });
       const width = await mobile.evaluate(() => ({ document: document.documentElement.scrollWidth, viewport: window.innerWidth }));
       if (width.document > width.viewport + 2) failures.push('creative-studio-' + viewport.name + ': horizontal overflow');
       if (!(await mobile.getByTestId('unified-name-input').isVisible())) failures.push('creative-studio-' + viewport.name + ': shared name input is not visible');
@@ -790,7 +808,7 @@ try {
           language: selectedLanguage, theme: 'light', defaultGenLanguage: 'auto', textSize: 'normal',
         }));
       }, language);
-      const response = await page.goto(baseUrl + '#/generator/fantasy', { waitUntil: 'networkidle', timeout: 45000 });
+      const response = await page.goto(new URL('/generator/fantasy', baseUrl).href, { waitUntil: 'networkidle', timeout: 45000 });
       await page.locator('.nf-generator-controls button').last().click();
       const firstResult = page.locator('article.nf-name-result-card').first();
       await firstResult.waitFor({ state: 'visible', timeout: 15000 });
