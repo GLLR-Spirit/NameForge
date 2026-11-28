@@ -46,7 +46,7 @@ assert.ok(!FORBIDDEN_ORIGIN.test(distRobotsTxt), 'built robots.txt must not cont
 for (const id of ['fantasy', 'brand', 'sci-fi']) {
   const pagePath = join(pagesRoot, 'generators', id, 'index.html');
   const html = readFileSync(pagePath, 'utf8');
-  const publishedLinks = [...html.matchAll(/\\bhref=["']([^"']*)["']/gi)].map((match) => match[1]);
+  const publishedLinks = [...html.matchAll(/\bhref=["']([^"']*)["']/gi)].map((match) => match[1]);
   assert.ok(publishedLinks.every((href) => !href.includes('#')), `${id} SEO page must not publish links containing URL fragments`);
   assert.ok(!FORBIDDEN_ORIGIN.test(html), `${id} page must not contain any legacy or misspelled production origin`);
   assert.equal((html.match(/hreflang="/g) || []).length, 29, `${id} page should declare 28 languages plus x-default`);
