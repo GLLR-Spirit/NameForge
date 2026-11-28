@@ -69,7 +69,7 @@ export const App: React.FC = () => {
       const params = new URLSearchParams(window.location.search);
       params.delete('__route');
       const query = params.toString();
-      const cleanRoute = '/' + routeOverride.replace(/^\\/+/, '');
+      const cleanRoute = '/' + routeOverride.replace(/^\/+/, '');
       window.history.replaceState(null, '', withAppBasePath(cleanRoute) + (query ? '?' + query : ''));
     }
     const legacyHash = window.location.hash;
