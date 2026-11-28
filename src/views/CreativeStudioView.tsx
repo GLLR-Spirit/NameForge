@@ -869,6 +869,7 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
                   key={id}
                   type="button"
                   onClick={() => selectTool(id)}
+                  data-testid={`creative-studio-tool-${id}`}
                   aria-pressed={tool === id}
                   className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-start text-sm font-semibold transition-colors cursor-pointer ${
                     tool === id
