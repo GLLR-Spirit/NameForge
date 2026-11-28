@@ -67,7 +67,7 @@ export const App: React.FC = () => {
     if (legacyHash.startsWith('#/')) {
       const rawRoute = legacyHash.slice(2);
       const [rawPath, rawQuery = ''] = rawRoute.split('?');
-      const normalized = (rawPath || '').replace(/^\\/+|\\/+$/g, '');
+      const normalized = (rawPath || '').replace(/^\/+|\/+$/g, '');
       const aliases: Record<string, string> = {
         '': '/',
         faq: '/',
@@ -102,8 +102,8 @@ export const App: React.FC = () => {
       window.history.replaceState(null, '', targetPath + (query ? '?' + query : ''));
     }
 
-    const pathname = window.location.pathname.replace(/\\/+$/, '') || '/';
-    const route = pathname.replace(/^\\/+/, '');
+    const pathname = window.location.pathname.replace(/\/+$/, '') || '/';
+    const route = pathname.replace(/^\/+/, '');
     const params = new URLSearchParams(window.location.search);
     const validFamilies = new Set(['all', 'fantasy', 'business', 'creative', 'innovation']);
 
