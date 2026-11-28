@@ -73,7 +73,7 @@ try {
           }));
         }, theme);
 
-        const response = await page.goto(baseUrl + view.path, { waitUntil: 'networkidle', timeout: 45000 });
+        const response = await page.goto(baseUrl.replace(/\/$/, '') + view.path, { waitUntil: 'networkidle', timeout: 45000 });
         await page.waitForTimeout(500);
         const label = viewport.name + '-' + theme + '-' + view.name;
 
@@ -538,7 +538,7 @@ try {
             defaultGenLanguage: 'auto', textSize: 'normal',
           }));
         }, { selectedLanguage: language, selectedTheme: theme });
-        const response = await page.goto(baseUrl + view.path, { waitUntil: 'networkidle', timeout: 45000 });
+        const response = await page.goto(baseUrl.replace(/\/$/, '') + view.path, { waitUntil: 'networkidle', timeout: 45000 });
         await page.waitForTimeout(300);
         const state = await page.evaluate(() => ({
           text: (document.body?.innerText || '').trim(),
@@ -603,7 +603,7 @@ try {
         await page.addInitScript((selectedLanguage) => {
           localStorage.setItem('nameforge_settings', JSON.stringify({ language: selectedLanguage, theme: 'dark', defaultGenLanguage: 'auto', textSize: 'normal' }));
         }, language);
-        const response = await page.goto(baseUrl + view.path, { waitUntil: 'networkidle', timeout: 45000 });
+        const response = await page.goto(baseUrl.replace(/\/$/, '') + view.path, { waitUntil: 'networkidle', timeout: 45000 });
         await page.waitForTimeout(250);
         const heading = (await page.getByRole('heading', { name: view.titles[language] }).first().innerText().catch(() => '')).trim();
         const state = await page.evaluate(() => ({
