@@ -57,8 +57,9 @@ jobs:
       - name: Run Lighthouse against local production build
         run: npm run audit:lighthouse
 
-      - name: Upload QA and Lighthouse reports
+      - name: Upload QA and Lighthouse reports (optional)
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: nameforge-cloudflare-quality-reports
