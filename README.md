@@ -101,15 +101,15 @@ The source of truth for these counts is the language registry, generator metadat
 
 ## 3. Main pages and user journeys
 
-The application uses hash-based navigation.
+The application uses clean pathname navigation through the browser History API.
 
 | Area | Route / hash | Purpose |
 |---|---|---|
-| Home | **#/** | Product introduction, featured generators, category discovery and FAQ |
-| Generator catalogue | **#/generators** | Browse, search, filter and sort the generator collection |
-| Generator detail | **#/generator/<id>** | Configure a generator and create candidate names |
-| My Names | **#/my-names** | Save, organize, compare, rate, annotate and export names |
-| Style Studio | **#/style-studio** | Transform text into decorative Unicode styles |
+| Home | **/** | Product introduction, featured generators, category discovery and FAQ |
+| Generator catalogue | **/generators** | Browse, search, filter and sort the generator collection |
+| Generator detail | **/generator/<id>** | Configure a generator and create candidate names |
+| My Names | **/my-names** | Save, organize, compare, rate, annotate and export names |
+| Style Studio | **/creative-studio/text-styles** | Transform text into decorative Unicode styles |
 
 Selected legacy aliases are retained to reduce disruption to existing links.
 
@@ -237,7 +237,7 @@ A generator metadata record may include:
 - Footer copy.
 - Legal disclaimer.
 
-Stable IDs are important because they are used in hash routes, metadata lookups, saved-name records and SEO pages. Avoid renaming an ID without a migration plan.
+Stable IDs are important because they are used in clean routes, metadata lookups, saved-name records and SEO pages. Avoid renaming an ID without a migration plan.
 
 ---
 
@@ -396,7 +396,7 @@ There is currently no account deletion workflow because there are no application
 
 ## 11. Architecture and source tree
 
-NameForge is a client-rendered React application with a hash-based navigation layer.
+NameForge is a client-rendered React application with a History API navigation layer.
 
 ~~~text
 NFV2/
@@ -432,7 +432,7 @@ NFV2/
 
 | File / directory | Responsibility |
 |---|---|
-| **src/App.tsx** | Application shell, hash routes, page selection, metadata and settings synchronization |
+| **src/App.tsx** | Application shell, clean routes, page selection, metadata and settings synchronization |
 | **src/views/** | Main user-facing pages |
 | **src/components/** | Navigation, cards, controls, modals and project workspace |
 | **src/data/generators.ts** and generator batches | Generator catalogue and metadata |
@@ -516,7 +516,7 @@ The generated sitemap contains those 6,552 pages plus the home page, for 6,553 U
 
 The generated pages include localized titles and descriptions, canonical URLs, language/direction metadata, Open Graph information, JSON-LD structured data and alternate-language links (hreflang, including x-default).
 
-The interactive application itself uses hash-based navigation. The static SEO pages are separate landing pages that link into the relevant application generator.
+The interactive application itself uses clean History API navigation. The static SEO pages are separate landing pages that link into the relevant application generator.
 
 ### Metadata
 
