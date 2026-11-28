@@ -289,12 +289,13 @@ export const App: React.FC = () => {
   return (
     <div className="nf-app-shell min-h-screen flex flex-col font-sans transition-colors duration-200">
       {/* Accessibility Skip Link */}
-      <a
-        href="#main-content"
+      <button
+        type="button"
+        onClick={() => document.getElementById('main-content')?.focus()}
         className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:start-2 focus:z-50 focus:px-4 focus:py-2 focus:bg-blue-600 dark:focus:bg-violet-600 focus:text-white focus:rounded-xl focus:shadow-xl focus:outline-none"
       >
         {getShellLabels(settings.language).skipToMain}
-      </a>
+      </button>
 
       <Navbar
         currentView={currentView}
