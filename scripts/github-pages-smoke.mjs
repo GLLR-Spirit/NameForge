@@ -29,9 +29,9 @@ for (const assetPath of assetPaths) {
 const browser = await chromium.launch({ headless: true });
 try {
   const routes = [
-    { hash: '#/username-designer' },
-    { hash: '#/bio-caption-studio' },
-    { hash: '#/text-art-studio' },
+    { path: '/creative-studio/username' },
+    { path: '/creative-studio/bio-caption' },
+    { path: '/creative-studio/symbols-art' },
   ];
   for (const language of ['en', 'fr', 'ar']) {
     for (const theme of ['light', 'dark']) {
@@ -44,7 +44,7 @@ try {
             language: selectedLanguage, theme: selectedTheme, defaultGenLanguage: 'auto', textSize: 'normal',
           }));
         }, { selectedLanguage: language, selectedTheme: theme });
-      const pageResponse = await page.goto(baseUrl + route.hash, { waitUntil: 'networkidle', timeout: 60000 });
+      const pageResponse = await page.goto(baseUrl.replace(/\\/$/, '') + route.path, { waitUntil: 'networkidle', timeout: 60000 });
       const heading = (await page.locator('h1').first().innerText().catch(() => '')).trim();
       const studioTools = await page.locator('button[aria-pressed]').allInnerTexts();
         const state = await page.evaluate(() => {
@@ -75,7 +75,7 @@ try {
             },
           };
         });
-        const label = language + ' ' + theme + ' ' + route.hash;
+        const label = language + ' ' + theme + ' ' + route.path;
       if (!pageResponse || pageResponse.status() >= 400) failures.push(label + ': route failed to load');
       if (heading !== ({ en: 'Name Designer Studio', fr: 'Studio de création de noms', ar: 'استوديو تصميم الأسماء' })[language]) failures.push(label + ': incorrect Name Designer Studio heading "' + heading + '"');
       for (const toolLabel of ({ en: ['Typography', 'Nicknames', 'Symbols & art', 'Bio & captions'], fr: ['Typographie', 'Pseudos', 'Symboles & art', 'Bios & légendes'], ar: ['الخطوط', 'الألقاب', 'الرموز والفن', 'النبذات والتعليقات'] })[language]) {
@@ -93,7 +93,7 @@ try {
           if (!isDarkInk(state.palette.fieldColor) || state.palette.fieldBackground !== 'rgb(255, 255, 255)') failures.push(label + ': form field palette is incorrect in light mode');
         }
         if (pageErrors.length) failures.push(label + ': JavaScript errors: ' + pageErrors.join(' | '));
-        checks.push({ type: 'route', language, theme, route: route.hash, status: pageResponse?.status() ?? null, heading, ...state, pageErrors });
+        checks.push({ type: 'route', language, theme, route: route.path, status: pageResponse?.status() ?? null, heading, ...state, pageErrors });
         await page.close();
       }
     }
@@ -103,7 +103,7 @@ try {
   await rtlPage.addInitScript(() => localStorage.setItem('nameforge_settings', JSON.stringify({
     language: 'ar', theme: 'dark', defaultGenLanguage: 'auto', textSize: 'normal',
   })));
-  await rtlPage.goto(baseUrl + '#/text-art-studio', { waitUntil: 'networkidle', timeout: 60000 });
+  await rtlPage.goto(baseUrl.replace(/\\/$/, '') + '/creative-studio/symbols-art', { waitUntil: 'networkidle', timeout: 60000 });
   const rtlState = await rtlPage.evaluate(() => ({
     dir: document.documentElement.dir,
     width: document.documentElement.scrollWidth,
