@@ -251,6 +251,8 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
       const targetPath = TOOL_TO_PATH[nextTool];
       if (window.location.pathname !== targetPath) {
         window.history.pushState(null, '', targetPath);
+        const canonicalLink = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+        if (canonicalLink) canonicalLink.href = new URL(targetPath, window.location.origin).href;
       }
     }
   };
