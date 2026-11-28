@@ -48,10 +48,10 @@ try {
     { name: 'generator-detail', path: '/generator/fantasy' },
     { name: 'my-names', path: '/my-names' },
     { name: 'creative-studio', path: '/creative-studio' },
-    { name: 'style-studio', path: '/style-studio' },
-    { name: 'username-designer', path: '/username-designer' },
-    { name: 'bio-caption-studio', path: '/bio-caption-studio' },
-    { name: 'text-art-studio', path: '/text-art-studio' },
+    { name: 'style-studio', path: '/creative-studio/text-styles' },
+    { name: 'username-designer', path: '/creative-studio/username' },
+    { name: 'bio-caption-studio', path: '/creative-studio/bio-caption' },
+    { name: 'text-art-studio', path: '/creative-studio/symbols-art' },
   ];
 
   for (const viewport of viewports) {
@@ -590,9 +590,9 @@ try {
 
   // Focused responsive and translation coverage for the three newly added studios.
   const studioPages = [
-    { name: 'username-designer', path: '/username-designer', titles: { fr: 'Studio de création de noms', en: 'Name Designer Studio', ar: 'استوديو تصميم الأسماء' } },
-    { name: 'bio-caption-studio', path: '/bio-caption-studio', titles: { fr: 'Studio de création de noms', en: 'Name Designer Studio', ar: 'استوديو تصميم الأسماء' } },
-    { name: 'text-art-studio', path: '/text-art-studio', titles: { fr: 'Studio de création de noms', en: 'Name Designer Studio', ar: 'استوديو تصميم الأسماء' } },
+    { name: 'username-designer', path: '/creative-studio/username', titles: { fr: 'Studio de création de noms', en: 'Name Designer Studio', ar: 'استوديو تصميم الأسماء' } },
+    { name: 'bio-caption-studio', path: '/creative-studio/bio-caption', titles: { fr: 'Studio de création de noms', en: 'Name Designer Studio', ar: 'استوديو تصميم الأسماء' } },
+    { name: 'text-art-studio', path: '/creative-studio/symbols-art', titles: { fr: 'Studio de création de noms', en: 'Name Designer Studio', ar: 'استوديو تصميم الأسماء' } },
   ];
   for (const language of ['fr', 'en', 'ar']) {
     for (const viewport of [{ name: 'mobile-320', width: 320, height: 740 }, { name: 'mobile-390', width: 390, height: 844 }]) {
