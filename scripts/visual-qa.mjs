@@ -641,7 +641,7 @@ try {
     const pageErrors = [];
     page.on('pageerror', (error) => pageErrors.push(error.message));
     await page.addInitScript(() => localStorage.setItem('nameforge_settings', JSON.stringify({ language: 'en', theme: 'dark', defaultGenLanguage: 'auto', textSize: 'normal' })));
-    const response = await page.goto(baseUrl + '#/creative-studio', { waitUntil: 'networkidle', timeout: 45000 });
+    const response = await page.goto(baseUrl.replace(/\/$/, '') + '/creative-studio/text-styles', { waitUntil: 'networkidle', timeout: 45000 });
     if (!response || response.status() >= 400) failures.push('creative-studio: workspace failed to load');
     const nameInput = page.getByTestId('unified-name-input');
     const preview = page.getByTestId('designer-live-preview');
@@ -677,7 +677,7 @@ try {
       const effectBackground = await preview.evaluate((el) => getComputedStyle(el).backgroundColor);
       if (selectedEffect !== 'cyber-neon') failures.push('creative-studio: visual effect selector did not retain cyber-neon (' + selectedEffect + ')');
       if (effectBackground !== 'rgb(5, 7, 20)') failures.push('creative-studio: selected visual effect did not apply its background color (' + effectBackground + ')');
-      await page.getByRole('button', { name: 'Symbols & art' }).click();
+      await page.getByTestId('creative-studio-tool-symbols').click();
       const symbolSearch = page.locator('aside').last().locator('input').first();
       if (!(await symbolSearch.getAttribute('aria-label'))?.trim()) failures.push('creative-studio: symbol search input has no accessible name');
       const symbol = page.locator('aside').last().locator('button[title]:visible').first();
