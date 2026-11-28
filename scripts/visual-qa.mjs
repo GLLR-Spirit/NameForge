@@ -93,8 +93,10 @@ try {
             failures.push(label + ': invalid rendered link "' + link.href + '"');
             continue;
           }
-          if (parsed.origin === new URL(baseUrl).origin && parsed.hash.startsWith('#/')) {
-            failures.push(label + ': internal navigation still uses a hash route "' + link.href + '"');
+          // New links must never publish URL fragments. The sole exception is the
+          // same-document accessibility skip link, which targets the main landmark.
+          if (parsed.hash && link.href !== '#main-content') {
+            failures.push(label + ': rendered link contains a forbidden URL fragment "' + link.href + '"');
           }
         }
         if (routeMetadata.pathname !== view.path) failures.push(label + ': direct navigation resolved to unexpected pathname ' + routeMetadata.pathname);
