@@ -19,9 +19,9 @@
         // clean pathname with replaceState after the compiled app has loaded.
         var route = window.location.hash.startsWith('#/')
           ? window.location.hash.slice(2)
-          : path.replace(/^\\/+|\\/+$/g, '');
+          : path.replace(/^\/+|\\/+$/g, '');
         var params = new URLSearchParams(window.location.search);
-        if (route) params.set('__route', '/' + route.replace(/^\\/+/, ''));
+        if (route) params.set('__route', '/' + route.replace(/^\/+/, ''));
         var query = params.toString();
         window.location.replace(basePrefix + '/' + (query ? '?' + query : ''));
       })();
