@@ -17,6 +17,12 @@ import { scrollToTop } from './utils/motion';
 import { stripAppBasePath, withAppBasePath } from './utils/sitePath';
 import './styles/animated-headings.css';
 
+declare global {
+  interface Window {
+    gtag?: (...args: unknown[]) => void;
+  }
+}
+
 export const App: React.FC = () => {
   const { title: getLocalizedGeneratorTitle, shortTitle: getLocalizedGeneratorShortTitle, description: getLocalizedGeneratorDescription } = useGeneratorLocalization();
   const [currentView, setCurrentView] = useState<string>('home');
@@ -284,6 +290,13 @@ export const App: React.FC = () => {
     setMetaContent('meta[property="og:locale"]', getOpenGraphLocale(settings.language));
     setMetaContent('meta[name="twitter:title"]', title);
     setMetaContent('meta[name="twitter:description"]', description);
+
+    // Send one page_view for the initial route and each client-side navigation.
+    window.gtag?.('event', 'page_view', {
+      page_title: document.title,
+      page_location: window.location.href,
+      page_path: window.location.pathname + window.location.search,
+    });
   }, [currentView, currentGenerator, settings.language, getLocalizedGeneratorTitle]);
 
   return (
