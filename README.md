@@ -103,7 +103,7 @@ The source of truth for these counts is the language registry, generator metadat
 
 The application uses clean pathname navigation through the browser History API.
 
-| Area | Route / hash | Purpose |
+| Area | Route | Purpose |
 |---|---|---|
 | Home | **/** | Product introduction, featured generators, category discovery and FAQ |
 | Generator catalogue | **/generators** | Browse, search, filter and sort the generator collection |
@@ -522,7 +522,7 @@ The interactive application itself uses clean History API navigation. The static
 
 The HTML shell includes page title and description, canonical URL, robots directive, theme colour and colour-scheme declaration, web app manifest, favicon and touch icon references, Open Graph metadata, Twitter card metadata and WebApplication JSON-LD.
 
-Keep the deployment origin consistent across the HTML shell, generated SEO pages, sitemap and GitHub Pages configuration.
+Keep the deployment origin consistent across the HTML shell, generated SEO pages, sitemap and Cloudflare Pages configuration.
 
 ### PWA and offline behaviour
 
