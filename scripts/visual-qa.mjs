@@ -93,7 +93,7 @@ try {
             failures.push(label + ': invalid rendered link "' + link.href + '"');
             continue;
           }
-          if (parsed.origin === window.location.origin && parsed.hash.startsWith('#/')) {
+          if (parsed.origin === new URL(baseUrl).origin && parsed.hash.startsWith('#/')) {
             failures.push(label + ': internal navigation still uses a hash route "' + link.href + '"');
           }
           if (/^\\/#\\//.test(link.href)) {
