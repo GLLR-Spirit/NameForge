@@ -7,32 +7,23 @@
     <script>
       (function() {
         var path = window.location.pathname;
-        var search = window.location.search || '';
-        var hash = window.location.hash || '';
         var parts = path.split('/').filter(Boolean);
         var basePrefix = '';
-
-        // GitHub Pages project sites use /<repository>/ as their base path.
-        if (window.location.hostname.indexOf('github.io') !== -1 && parts.length > 0) {
+        if (window.location.hostname.endsWith('github.io') && parts[0]) {
           basePrefix = '/' + parts[0];
           path = '/' + parts.slice(1).join('/');
-        } else if (path.indexOf('/nameforge') === 0) {
-          basePrefix = '/nameforge';
-          path = path.slice(basePrefix.length);
         }
 
-        var cleanPath = path.replace(/^\/+|\/+$/g, '');
-        var targetRoute = hash
-          ? hash.replace(/^#\/?/, '')
-          : cleanPath;
-
-        // Query parameters must stay before the hash so the app can read them.
-        var targetUrl = (basePrefix || '') + '/' + search;
-        if (targetRoute) {
-          targetUrl += '#/' + targetRoute.replace(/^\/+/, '');
-        }
-
-        window.location.replace(targetUrl);
+        // GitHub Pages serves this fallback for clean deep links. Send the route
+        // to the app entry point as a temporary query value; App.tsx restores the
+        // clean pathname with replaceState after the compiled app has loaded.
+        var route = window.location.hash.startsWith('#/')
+          ? window.location.hash.slice(2)
+          : path.replace(/^\\/+|\\/+$/g, '');
+        var params = new URLSearchParams(window.location.search);
+        if (route) params.set('__route', '/' + route.replace(/^\\/+/, ''));
+        var query = params.toString();
+        window.location.replace(basePrefix + '/' + (query ? '?' + query : ''));
       })();
     </script>
   </head>
