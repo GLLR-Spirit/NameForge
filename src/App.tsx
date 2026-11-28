@@ -226,8 +226,10 @@ export const App: React.FC = () => {
   // Keep canonical metadata synchronized when the user navigates with browser history.
   useEffect(() => {
     const syncCanonical = () => {
+      const canonicalUrl = new URL(window.location.pathname, window.location.origin).href;
       const canonicalLink = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
-      if (canonicalLink) canonicalLink.href = new URL(window.location.pathname, window.location.origin).href;
+      if (canonicalLink) canonicalLink.href = canonicalUrl;
+      setMetaContent('meta[property="og:url"]', canonicalUrl);
     };
     window.addEventListener('popstate', syncCanonical);
     return () => window.removeEventListener('popstate', syncCanonical);
@@ -263,8 +265,10 @@ export const App: React.FC = () => {
     );
 
     document.title = title;
+    const canonicalUrl = new URL(window.location.pathname, window.location.origin).href;
     const canonicalLink = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
-    if (canonicalLink) canonicalLink.href = new URL(window.location.pathname, window.location.origin).href;
+    if (canonicalLink) canonicalLink.href = canonicalUrl;
+    setMetaContent('meta[property="og:url"]', canonicalUrl);
     setMetaContent('meta[name="description"]', description);
     setMetaContent('meta[property="og:title"]', title);
     setMetaContent('meta[property="og:description"]', description);
