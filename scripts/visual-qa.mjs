@@ -43,15 +43,15 @@ try {
   ];
   const themes = ['light', 'dark'];
   const pages = [
-    { name: 'home', hash: '' },
-    { name: 'catalog', hash: '#/generators' },
-    { name: 'generator-detail', hash: '#/generator/fantasy' },
-    { name: 'my-names', hash: '#/my-names' },
-    { name: 'creative-studio', hash: '#/creative-studio' },
-    { name: 'style-studio', hash: '#/style-studio' },
-    { name: 'username-designer', hash: '#/username-designer' },
-    { name: 'bio-caption-studio', hash: '#/bio-caption-studio' },
-    { name: 'text-art-studio', hash: '#/text-art-studio' },
+    { name: 'home', path: '/' },
+    { name: 'catalog', path: '/generators' },
+    { name: 'generator-detail', path: '/generator/fantasy' },
+    { name: 'my-names', path: '/my-names' },
+    { name: 'creative-studio', path: '/creative-studio' },
+    { name: 'style-studio', path: '/style-studio' },
+    { name: 'username-designer', path: '/username-designer' },
+    { name: 'bio-caption-studio', path: '/bio-caption-studio' },
+    { name: 'text-art-studio', path: '/text-art-studio' },
   ];
 
   for (const viewport of viewports) {
@@ -73,7 +73,7 @@ try {
           }));
         }, theme);
 
-        const response = await page.goto(baseUrl + view.hash, { waitUntil: 'networkidle', timeout: 45000 });
+        const response = await page.goto(baseUrl + view.path, { waitUntil: 'networkidle', timeout: 45000 });
         await page.waitForTimeout(500);
         const label = viewport.name + '-' + theme + '-' + view.name;
 
@@ -522,8 +522,8 @@ try {
   // generator detail page in every supported priority locale and both themes.
   // Keep this matrix desktop-only; the full responsive matrix above covers both viewports.
   const localizationPages = [
-    { name: 'catalog-localization', hash: '#/generators' },
-    { name: 'detail-localization', hash: '#/generator/fantasy' },
+    { name: 'catalog-localization', path: '/generators' },
+    { name: 'detail-localization', path: '/generator/fantasy' },
   ];
   const expectedRtlLanguages = new Set(['ar', 'he']);
     for (const language of primaryLanguages) {
@@ -538,7 +538,7 @@ try {
             defaultGenLanguage: 'auto', textSize: 'normal',
           }));
         }, { selectedLanguage: language, selectedTheme: theme });
-        const response = await page.goto(baseUrl + view.hash, { waitUntil: 'networkidle', timeout: 45000 });
+        const response = await page.goto(baseUrl + view.path, { waitUntil: 'networkidle', timeout: 45000 });
         await page.waitForTimeout(300);
         const state = await page.evaluate(() => ({
           text: (document.body?.innerText || '').trim(),
@@ -590,9 +590,9 @@ try {
 
   // Focused responsive and translation coverage for the three newly added studios.
   const studioPages = [
-    { name: 'username-designer', hash: '#/username-designer', titles: { fr: 'Studio de création de noms', en: 'Name Designer Studio', ar: 'استوديو تصميم الأسماء' } },
-    { name: 'bio-caption-studio', hash: '#/bio-caption-studio', titles: { fr: 'Studio de création de noms', en: 'Name Designer Studio', ar: 'استوديو تصميم الأسماء' } },
-    { name: 'text-art-studio', hash: '#/text-art-studio', titles: { fr: 'Studio de création de noms', en: 'Name Designer Studio', ar: 'استوديو تصميم الأسماء' } },
+    { name: 'username-designer', path: '/username-designer', titles: { fr: 'Studio de création de noms', en: 'Name Designer Studio', ar: 'استوديو تصميم الأسماء' } },
+    { name: 'bio-caption-studio', path: '/bio-caption-studio', titles: { fr: 'Studio de création de noms', en: 'Name Designer Studio', ar: 'استوديو تصميم الأسماء' } },
+    { name: 'text-art-studio', path: '/text-art-studio', titles: { fr: 'Studio de création de noms', en: 'Name Designer Studio', ar: 'استوديو تصميم الأسماء' } },
   ];
   for (const language of ['fr', 'en', 'ar']) {
     for (const viewport of [{ name: 'mobile-320', width: 320, height: 740 }, { name: 'mobile-390', width: 390, height: 844 }]) {
@@ -603,7 +603,7 @@ try {
         await page.addInitScript((selectedLanguage) => {
           localStorage.setItem('nameforge_settings', JSON.stringify({ language: selectedLanguage, theme: 'dark', defaultGenLanguage: 'auto', textSize: 'normal' }));
         }, language);
-        const response = await page.goto(baseUrl + view.hash, { waitUntil: 'networkidle', timeout: 45000 });
+        const response = await page.goto(baseUrl + view.path, { waitUntil: 'networkidle', timeout: 45000 });
         await page.waitForTimeout(250);
         const heading = (await page.getByRole('heading', { name: view.titles[language] }).first().innerText().catch(() => '')).trim();
         const state = await page.evaluate(() => ({
