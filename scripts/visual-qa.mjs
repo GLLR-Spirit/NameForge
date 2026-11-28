@@ -75,7 +75,14 @@ try {
 
         const response = await page.goto(baseUrl.replace(/\/$/, '') + view.path, { waitUntil: 'networkidle', timeout: 45000 });
         await page.waitForTimeout(500);
+        const routeMetadata = await page.evaluate(() => ({
+          pathname: window.location.pathname,
+          canonical: document.querySelector('link[rel="canonical"]')?.getAttribute('href') || '',
+        }));
+        const expectedCanonical = new URL(view.path, baseUrl).href;
         const label = viewport.name + '-' + theme + '-' + view.name;
+        if (routeMetadata.pathname !== view.path) failures.push(label + ': direct navigation resolved to unexpected pathname ' + routeMetadata.pathname);
+        if (routeMetadata.canonical !== expectedCanonical) failures.push(label + ': canonical URL is ' + routeMetadata.canonical + ' instead of ' + expectedCanonical);
 
         // The full page navigation must be visible on standard desktop widths;
         // smaller screens must expose the mobile drawer and its settings entry.
@@ -859,6 +866,38 @@ try {
     const reducedDuration = await reducedPage.locator('main button').first().evaluate((element) => getComputedStyle(element).transitionDuration).catch(() => '0s');
     if (Math.max(...reducedDuration.split(',').map((value) => parseFloat(value) || 0)) > 0.02) failures.push('reduced-motion-' + theme + ': interactive transition remains active (' + reducedDuration + ')');
     await reducedPage.close();
+  }
+
+
+  // Legacy hash URLs must normalize to the equivalent clean route and canonical URL.
+  const legacyCases = [
+    { hash: '#/creative-studio/username', pathname: '/creative-studio/username' },
+    { hash: '#/creative-studio/bio-caption', pathname: '/creative-studio/bio-caption' },
+    { hash: '#/creative-studio/symbols-art', pathname: '/creative-studio/symbols-art' },
+    { hash: '#/generator/fantasy', pathname: '/generator/fantasy' },
+    { hash: '#/catalog/fantasy', pathname: '/generators', search: '?category=fantasy' },
+  ];
+  for (const legacy of legacyCases) {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
+    const pageErrors = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    const response = await page.goto(baseUrl + legacy.hash, { waitUntil: 'networkidle', timeout: 45000 });
+    await page.waitForTimeout(500);
+    const state = await page.evaluate(() => ({
+      pathname: window.location.pathname,
+      search: window.location.search,
+      canonical: document.querySelector('link[rel="canonical"]')?.getAttribute('href') || '',
+    }));
+    const expectedSearch = legacy.search || '';
+    const expectedCanonical = new URL(legacy.pathname, baseUrl).href;
+    if (!response || response.status() >= 400) failures.push('legacy ' + legacy.hash + ': initial document failed to load');
+    if (state.pathname !== legacy.pathname || state.search !== expectedSearch) {
+      failures.push('legacy ' + legacy.hash + ': normalized to ' + state.pathname + state.search);
+    }
+    if (state.canonical !== expectedCanonical) failures.push('legacy ' + legacy.hash + ': canonical URL is ' + state.canonical);
+    if (pageErrors.length) failures.push('legacy ' + legacy.hash + ': JavaScript errors: ' + pageErrors.join(' | '));
+    results.push({ view: 'legacy-hash', hash: legacy.hash, ...state, pageErrors });
+    await page.close();
   }
 
 } finally {
