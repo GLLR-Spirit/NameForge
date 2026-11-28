@@ -78,11 +78,13 @@ try {
         const routeMetadata = await page.evaluate(() => ({
           pathname: window.location.pathname,
           canonical: document.querySelector('link[rel="canonical"]')?.getAttribute('href') || '',
+          ogUrl: document.querySelector('meta[property="og:url"]')?.getAttribute('content') || '',
         }));
         const expectedCanonical = new URL(view.path, baseUrl).href;
         const label = viewport.name + '-' + theme + '-' + view.name;
         if (routeMetadata.pathname !== view.path) failures.push(label + ': direct navigation resolved to unexpected pathname ' + routeMetadata.pathname);
         if (routeMetadata.canonical !== expectedCanonical) failures.push(label + ': canonical URL is ' + routeMetadata.canonical + ' instead of ' + expectedCanonical);
+        if (routeMetadata.ogUrl !== expectedCanonical) failures.push(label + ': og:url is ' + routeMetadata.ogUrl + ' instead of ' + expectedCanonical);
 
         // The full page navigation must be visible on standard desktop widths;
         // smaller screens must expose the mobile drawer and its settings entry.
@@ -887,6 +889,7 @@ try {
       pathname: window.location.pathname,
       search: window.location.search,
       canonical: document.querySelector('link[rel="canonical"]')?.getAttribute('href') || '',
+      ogUrl: document.querySelector('meta[property="og:url"]')?.getAttribute('content') || '',
     }));
     const expectedSearch = legacy.search || '';
     const expectedCanonical = new URL(legacy.pathname, baseUrl).href;
@@ -895,6 +898,7 @@ try {
       failures.push('legacy ' + legacy.hash + ': normalized to ' + state.pathname + state.search);
     }
     if (state.canonical !== expectedCanonical) failures.push('legacy ' + legacy.hash + ': canonical URL is ' + state.canonical);
+    if (state.ogUrl !== expectedCanonical) failures.push('legacy ' + legacy.hash + ': og:url is ' + state.ogUrl);
     if (pageErrors.length) failures.push('legacy ' + legacy.hash + ': JavaScript errors: ' + pageErrors.join(' | '));
     results.push({ view: 'legacy-hash', hash: legacy.hash, ...state, pageErrors });
     await page.close();
