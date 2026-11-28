@@ -17,5 +17,5 @@ existing pages and the dictionaries.
 `public/robots.txt` allows crawling; `public/404.html` is served for unknown paths. `scripts/generatedSeoPages.test.mjs`
 checks page counts, hreflang counts and language/direction attributes after a build.
 
-Limits: the app itself is a hash-routed SPA, so only the static landing pages are individually indexable; the sitemap
+Limits: the interactive app uses clean History API routes, so only the static landing pages are individually indexable; the sitemap
 host (`SITE_URL` in the script) must match the deployment URL.
