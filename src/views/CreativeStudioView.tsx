@@ -174,36 +174,38 @@ const SYMBOL_CATEGORIES: SymbolCategory[] = [
   'travel',
 ];
 
-const TOOL_TO_HASH: Record<Tool, string> = {
-  type: '#/creative-studio/text-styles',
-  nickname: '#/creative-studio/username',
-  symbols: '#/creative-studio/symbols-art',
-  bio: '#/creative-studio/bio-caption',
+const TOOL_TO_PATH: Record<Tool, string> = {
+  type: '/creative-studio/text-styles',
+  nickname: '/creative-studio/username',
+  symbols: '/creative-studio/symbols-art',
+  bio: '/creative-studio/bio-caption',
 };
 
-function parseToolFromHash(hashValue: string): Tool {
-  const hash = hashValue.replace(/^#\/?/, '').toLowerCase();
+function parseToolFromLocation(): Tool {
+  const pathname = typeof window !== 'undefined' ? window.location.pathname.replace(/\/+$/, '').toLowerCase() : '';
+  const legacyHash = typeof window !== 'undefined' ? window.location.hash.replace(/^#\/?/, '').toLowerCase() : '';
+  const route = pathname.startsWith('/creative-studio/') ? pathname.slice(1) : legacyHash;
   if (
-    hash === 'creative-studio/username' ||
-    hash === 'username-designer' ||
-    hash === 'username-generator' ||
-    hash === 'pseudo-generator'
+    route === 'creative-studio/username' ||
+    route === 'username-designer' ||
+    route === 'username-generator' ||
+    route === 'pseudo-generator'
   ) {
     return 'nickname';
   }
   if (
-    hash === 'creative-studio/symbols-art' ||
-    hash === 'text-art-studio' ||
-    hash === 'symbols-text-art' ||
-    hash === 'symboles-text-art'
+    route === 'creative-studio/symbols-art' ||
+    route === 'text-art-studio' ||
+    route === 'symbols-text-art' ||
+    route === 'symboles-text-art'
   ) {
     return 'symbols';
   }
   if (
-    hash === 'creative-studio/bio-caption' ||
-    hash === 'bio-caption-studio' ||
-    hash === 'bio-studio' ||
-    hash === 'caption-studio'
+    route === 'creative-studio/bio-caption' ||
+    route === 'bio-caption-studio' ||
+    route === 'bio-studio' ||
+    route === 'caption-studio'
   ) {
     return 'bio';
   }
@@ -234,35 +236,21 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
   const dir = getTextDirection(language);
 
   const [tool, setTool] = useState<Tool>(() =>
-    typeof window !== 'undefined' ? parseToolFromHash(window.location.hash) : 'type'
+    typeof window !== 'undefined' ? parseToolFromLocation() : 'type'
   );
 
   useEffect(() => {
-    const syncFromHash = () => {
-      const nextHash = window.location.hash;
-      if (
-        nextHash.includes('creative-studio') ||
-        nextHash.includes('style-studio') ||
-        nextHash.includes('username') ||
-        nextHash.includes('pseudo') ||
-        nextHash.includes('text-art') ||
-        nextHash.includes('symbols') ||
-        nextHash.includes('bio') ||
-        nextHash.includes('caption')
-      ) {
-        setTool(parseToolFromHash(nextHash));
-      }
-    };
-    window.addEventListener('hashchange', syncFromHash);
-    return () => window.removeEventListener('hashchange', syncFromHash);
+    const syncFromLocation = () => setTool(parseToolFromLocation());
+    window.addEventListener('popstate', syncFromLocation);
+    return () => window.removeEventListener('popstate', syncFromLocation);
   }, []);
 
   const selectTool = (nextTool: Tool) => {
     setTool(nextTool);
     if (typeof window !== 'undefined') {
-      const targetHash = TOOL_TO_HASH[nextTool];
-      if (window.location.hash !== targetHash) {
-        window.history.replaceState(null, '', targetHash);
+      const targetPath = TOOL_TO_PATH[nextTool];
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState(null, '', targetPath);
       }
     }
   };
