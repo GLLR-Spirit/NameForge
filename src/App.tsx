@@ -223,6 +223,16 @@ export const App: React.FC = () => {
     document.documentElement.dir = languageMeta?.dir || 'ltr';
   }, [settings.language]);
 
+  // Keep canonical metadata synchronized when the user navigates with browser history.
+  useEffect(() => {
+    const syncCanonical = () => {
+      const canonicalLink = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+      if (canonicalLink) canonicalLink.href = new URL(window.location.pathname, window.location.origin).href;
+    };
+    window.addEventListener('popstate', syncCanonical);
+    return () => window.removeEventListener('popstate', syncCanonical);
+  }, []);
+
   // Keep browser and social metadata synchronized with the active view and language.
   // GitHub Pages serves a client-rendered app; crawlers that do not execute JavaScript
   // will still see the safe default metadata from index.html.
@@ -253,6 +263,8 @@ export const App: React.FC = () => {
     );
 
     document.title = title;
+    const canonicalLink = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (canonicalLink) canonicalLink.href = new URL(window.location.pathname, window.location.origin).href;
     setMetaContent('meta[name="description"]', description);
     setMetaContent('meta[property="og:title"]', title);
     setMetaContent('meta[property="og:description"]', description);
