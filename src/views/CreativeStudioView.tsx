@@ -183,8 +183,8 @@ const TOOL_TO_PATH: Record<Tool, string> = {
 
 function parseToolFromLocation(): Tool {
   const pathname = typeof window !== 'undefined' ? window.location.pathname.replace(/\/+$/, '').toLowerCase() : '';
-  const legacyHash = typeof window !== 'undefined' ? window.location.hash.replace(/^#\/?/, '').toLowerCase() : '';
-  const route = pathname.startsWith('/creative-studio/') ? pathname.slice(1) : legacyHash;
+  // Legacy hash routes are normalized centrally by App.tsx before this view mounts.
+  const route = pathname.startsWith('/creative-studio/') ? pathname.slice(1) : '';
   if (
     route === 'creative-studio/username' ||
     route === 'username-designer' ||
