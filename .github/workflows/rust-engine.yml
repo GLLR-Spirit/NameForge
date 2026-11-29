@@ -31,9 +31,9 @@ jobs:
           workspaces: rust
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 22.19.0
       - name: Install Node dependencies
-        run: npm install
+        run: npm ci
       - name: Run Rust unit tests
         run: cargo test --manifest-path rust/Cargo.toml --all-targets
       - name: Build optimized Rust benchmark binary
