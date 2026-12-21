@@ -25,7 +25,7 @@ import {
   resolveNameInsightCategory,
   VariationCandidateTemplate,
 } from '../data/nameInsightData';
-import { resolveCanonicalLocale } from '../i18n/localeRegistry';
+import { canonicalLanguage, resolveCanonicalLocale } from '../i18n/localeRegistry';
 import { GeneratorId } from '../types';
 
 function stableHash(value: string): number {
@@ -357,13 +357,14 @@ export function createNameInsight(input: NameInsightInput): NameInsightResult | 
     hash
   );
 
+  const dataLang = canonicalLanguage(resolveCanonicalLocale(language));
   const localizedCategoryLabel = getLocalizedNameInsightCategoryLabel(category, language);
   const sloganTone = category === 'brand' ? 'identity' : ['character', 'rpg', 'place'].includes(category) ? 'world' : 'innovation';
-  const languageTemplates = NAME_INSIGHT_SLOGAN_TEMPLATES[language] ?? NAME_INSIGHT_SLOGAN_TEMPLATES.en;
+  const languageTemplates = NAME_INSIGHT_SLOGAN_TEMPLATES[dataLang] ?? NAME_INSIGHT_SLOGAN_TEMPLATES[language] ?? NAME_INSIGHT_SLOGAN_TEMPLATES.en;
   const slogan = languageTemplates[sloganTone].replace('{name}', normalizedName);
-  const readingTemplates = NAME_INSIGHT_READING_TEMPLATES[language] ?? NAME_INSIGHT_READING_TEMPLATES.en;
+  const readingTemplates = NAME_INSIGHT_READING_TEMPLATES[dataLang] ?? NAME_INSIGHT_READING_TEMPLATES[language] ?? NAME_INSIGHT_READING_TEMPLATES.en;
   const readingBand = metrics.characterCount <= 8 ? 'compact' : metrics.characterCount <= 15 ? 'balanced' : 'extended';
-  const categoryTemplate = NAME_INSIGHT_CATEGORY_READING_TEMPLATES[language]?.[category];
+  const categoryTemplate = NAME_INSIGHT_CATEGORY_READING_TEMPLATES[dataLang]?.[category] ?? NAME_INSIGHT_CATEGORY_READING_TEMPLATES[language]?.[category];
   const readingTemplate = categoryTemplate ?? readingTemplates[readingBand];
   const creativeReading = readingTemplate
     .replace('{context}', input.generatorLabel ?? localizedCategoryLabel)

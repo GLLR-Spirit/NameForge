@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useEscapeKey, useModalFocus } from '../hooks';
 import {
   X,
@@ -12,22 +12,48 @@ import {
   AlertTriangle,
   Check,
   RotateCcw,
+  Download,
+  Search,
+  Database,
+  Palette,
+  ShieldCheck,
+  SlidersHorizontal,
 } from 'lucide-react';
-import { AppSettings, GenLanguageCode, LanguageCode, TextSizeMode, ThemeMode } from '../types';
+import { AppSettings, GenLanguageCode, TextSizeMode } from '../types';
 import {
-  GEN_LANGUAGES,
-  SUPPORTED_LANGUAGES,
+  getAlphabeticalLanguages,
   getAppSettings,
+  getLocalizedGenLanguages,
   resetAllLocalData,
   saveAppSettings,
 } from '../services/settings';
-import { FULL_TRANSLATION_LANGUAGES, getTranslations, isLanguageFullyTranslated } from '../i18n';
-import { getLanguageModalLabels } from '../i18n/languageModal';
+import {
+  exportDataJSON,
+  getCollections,
+  getGenerationHistory,
+  getSavedNames,
+} from '../services/storage';
+import { getTranslations } from '../i18n';
+import { getLanguageReviewUiLabels } from '../i18n/languageModal';
+import { getSettingsUiLabels } from '../i18n/settingsUi';
+import {
+  getLocaleEntry,
+  getLocaleRegistryStats,
+  resolveCanonicalLocale,
+  resolveLocaleDirection,
+} from '../i18n/localeRegistry';
+import { getAutoGenFallbackNotice } from '../i18n/generatedMetadata';
+import {
+  buildNativeReviewPack,
+  formatNativeReviewMarkdown,
+} from '../i18n/nativeReviewExport';
 
 interface SettingsModalProps {
   onClose: () => void;
   onSettingsChanged?: (settings: AppSettings) => void;
 }
+
+type SettingsTab = 'appearance' | 'languages' | 'data';
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClose,
@@ -36,10 +62,51 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   useEscapeKey(onClose);
   const modalRef = useModalFocus<HTMLDivElement>();
   const [settings, setSettings] = useState<AppSettings>(getAppSettings());
+  const [activeTab, setActiveTab] = useState<SettingsTab>('appearance');
+  const [langQuery, setLangQuery] = useState('');
   const [showConfirmReset, setShowConfirmReset] = useState(false);
   const [resetDone, setResetDone] = useState(false);
+  const [prefsDone, setPrefsDone] = useState(false);
+  const [backupDone, setBackupDone] = useState(false);
+  const [reviewDownloaded, setReviewDownloaded] = useState(false);
+  const [dataTick, setDataTick] = useState(0);
 
-  const t = getTranslations(settings.language).settingsModal;
+  const canonicalLang = resolveCanonicalLocale(settings.language);
+  const t = getTranslations(canonicalLang).settingsModal;
+  const ui = getSettingsUiLabels(canonicalLang);
+  const reviewLabels = getLanguageReviewUiLabels(canonicalLang);
+  const stats = getLocaleRegistryStats();
+  const activeEntry = getLocaleEntry(canonicalLang);
+  const activeDir = resolveLocaleDirection(canonicalLang);
+
+  const storageSummary = useMemo(() => {
+    void dataTick;
+    return {
+      saved: getSavedNames().length,
+      collections: getCollections().length,
+      history: getGenerationHistory().length,
+    };
+  }, [dataTick]);
+
+  const sortedLanguages = useMemo(
+    () => getAlphabeticalLanguages(canonicalLang),
+    [canonicalLang]
+  );
+  const filteredLanguages = useMemo(() => {
+    const q = langQuery.trim().toLowerCase();
+    if (!q) return sortedLanguages;
+    return sortedLanguages.filter(
+      (lang) =>
+        lang.code.toLowerCase().includes(q) ||
+        lang.label.toLowerCase().includes(q) ||
+        lang.native.toLowerCase().includes(q)
+    );
+  }, [sortedLanguages, langQuery]);
+
+  const localizedGenLanguages = useMemo(
+    () => getLocalizedGenLanguages(canonicalLang),
+    [canonicalLang]
+  );
 
   const handleUpdate = (partial: Partial<AppSettings>) => {
     const updated = saveAppSettings(partial);
@@ -47,12 +114,99 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     if (onSettingsChanged) onSettingsChanged(updated);
   };
 
+  const handleResetPreferences = () => {
+    handleUpdate({
+      theme: 'light',
+      textSize: 'normal',
+      reduceMotion: false,
+      defaultGenLanguage: 'auto',
+    });
+    setPrefsDone(true);
+    setTimeout(() => setPrefsDone(false), 2400);
+  };
+
+  const handleExportBackup = () => {
+    const payload = exportDataJSON();
+    const blob = new Blob([payload], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    const dateTag = new Date().toISOString().slice(0, 10);
+    anchor.href = url;
+    anchor.download = `nameforge-backup-${dateTag}.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+    setBackupDone(true);
+    setTimeout(() => setBackupDone(false), 2400);
+  };
+
   const handleResetData = () => {
     resetAllLocalData();
     setShowConfirmReset(false);
+    setDataTick((n) => n + 1);
     setResetDone(true);
-    setTimeout(() => setResetDone(false), 2500);
+    setTimeout(() => setResetDone(false), 2600);
   };
+
+  const handleDownloadReview = () => {
+    const pack = buildNativeReviewPack(settings.language);
+    const md = formatNativeReviewMarkdown(pack);
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `nameforge-review-${settings.language}.md`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+    setReviewDownloaded(true);
+    setTimeout(() => setReviewDownloaded(false), 2400);
+  };
+
+  const activeThemeLabel =
+    settings.theme === 'dark'
+      ? t.themeDark
+      : settings.theme === 'light'
+        ? t.themeLight
+        : t.themeSystem;
+
+  const activeSizeLabel =
+    settings.textSize === 'compact'
+      ? t.textCompact
+      : settings.textSize === 'large'
+        ? t.textLarge
+        : t.textNormal;
+
+  const previewFontSizeClass =
+    settings.textSize === 'compact'
+      ? 'text-xs'
+      : settings.textSize === 'large'
+        ? 'text-base'
+        : 'text-sm';
+
+  const tabs: Array<{
+    id: SettingsTab;
+    label: string;
+    hint: string;
+    Icon: React.FC<{ className?: string }>;
+  }> = [
+    {
+      id: 'appearance',
+      label: ui.tabs.appearance,
+      hint: `${activeThemeLabel} · ${activeSizeLabel}`,
+      Icon: Palette,
+    },
+    {
+      id: 'languages',
+      label: ui.tabs.languages,
+      hint: `${activeEntry.code.toUpperCase()} · ${stats.total}`,
+      Icon: Globe,
+    },
+    {
+      id: 'data',
+      label: ui.tabs.data,
+      hint: `${ui.savedNamesLabel}: ${storageSummary.saved}`,
+      Icon: Database,
+    },
+  ];
 
   return (
     <div
@@ -61,235 +215,567 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="settings-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 dark:bg-black/75 backdrop-blur-sm animate-fade-in"
+      dir={activeDir}
+      lang={canonicalLang}
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/65 backdrop-blur-sm animate-fade-in"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div className="relative w-full max-w-xl bg-white dark:bg-[#0c1222] border border-slate-200 dark:border-slate-700/80 rounded-3xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col text-slate-800 dark:text-slate-200">
+      <div className="relative w-full max-w-3xl bg-[var(--nf-surface)] border-t sm:border border-[var(--nf-border-strong)] rounded-t-2xl sm:rounded-[var(--nf-radius-card)] shadow-2xl overflow-hidden max-h-[92dvh] sm:max-h-[90vh] md:h-[min(88vh,740px)] flex flex-col text-[var(--nf-ink)]">
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0f172a]">
-          <div>
-            <h2 id="settings-title" className="text-xl font-black text-slate-950 dark:text-white flex items-center gap-2">
-              <span>{t.title}</span>
-            </h2>
-            <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">{t.subtitle}</p>
+        <div className="flex items-start justify-between gap-3 px-4 py-4 sm:px-6 sm:py-5 border-b border-[var(--nf-border)] bg-[var(--nf-surface-muted)] shrink-0">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-[var(--nf-surface)] border border-[var(--nf-border)] flex items-center justify-center shrink-0">
+              <SlidersHorizontal className="w-4 h-4 text-[var(--nf-accent-ink)]" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <h2
+                id="settings-title"
+                className="text-lg sm:text-xl font-bold text-[var(--nf-ink)] leading-tight"
+                style={{ fontFamily: 'var(--nf-font-display)' }}
+              >
+                {t.title}
+              </h2>
+              <p className="text-xs text-[var(--nf-muted)] mt-0.5 line-clamp-2">{t.subtitle}</p>
+            </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="w-9 h-9 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 transition cursor-pointer"
+            className="w-10 h-10 rounded-xl bg-[var(--nf-surface)] border border-[var(--nf-border)] hover:border-[var(--nf-border-strong)] flex items-center justify-center text-[var(--nf-muted)] hover:text-[var(--nf-ink)] transition cursor-pointer shrink-0"
             aria-label={t.closeBtn}
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Scrollable Content */}
-        <div className="p-6 overflow-y-auto space-y-6 flex-1 text-xs">
-          {/* Notification on Reset */}
-          {resetDone && (
-            <div className="p-3 bg-emerald-50 dark:bg-emerald-500/20 border border-emerald-200 dark:border-emerald-500/40 rounded-xl text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
-              <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              <span>{t.dataClearedMsg}</span>
-            </div>
-          )}
-
-          {/* 1. Language selector */}
-          <section className="space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-sm font-bold text-slate-950 dark:text-slate-100">
-                <Globe className="w-4 h-4 text-sky-600 dark:text-cyan-400" />
-                <h3>{t.languageTitle} ({FULL_TRANSLATION_LANGUAGES.length} / {SUPPORTED_LANGUAGES.length})</h3>
-              </div>
-              <span className="text-[11px] font-semibold text-blue-700 dark:text-violet-300">
-                {SUPPORTED_LANGUAGES.find(l => l.code === settings.language)?.native}
-              </span>
-            </div>
-            <p className="text-slate-600 dark:text-slate-400 leading-relaxed">{t.languageDesc}</p>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1 max-h-56 overflow-y-auto pe-1">
-              {SUPPORTED_LANGUAGES.map((lang) => {
-                const isActive = settings.language === lang.code;
-                return (
-                  <button
-                    key={lang.code}
-                    onClick={() => handleUpdate({ language: lang.code })}
-                    aria-pressed={isActive}
-                    className={`py-2 px-3 rounded-xl border text-start transition flex items-center gap-2.5 cursor-pointer ${
-                      isActive
-                        ? 'bg-blue-50 dark:bg-violet-600/30 border-blue-600 dark:border-violet-500 text-slate-950 dark:text-white font-bold shadow-sm'
-                        : 'bg-slate-50 dark:bg-[#10182c] border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-slate-600 text-slate-700 dark:text-slate-300'
-                    }`}
-                  >
-                    <span className="text-[11px] font-extrabold uppercase text-slate-500 dark:text-slate-400 shrink-0">{lang.code}</span>
-                    <div className="truncate">
-                      <div className="text-xs font-semibold leading-tight truncate">{lang.native}</div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">{lang.label}</div>
-                      {!isLanguageFullyTranslated(lang.code) && (
-                        <div className="text-[9px] text-amber-700 dark:text-amber-400 font-semibold truncate">
-                          {getLanguageModalLabels(settings.language).fallback}
-                        </div>
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* 2. Theme selector */}
-          <section className="space-y-3 pt-4 border-t border-slate-200 dark:border-slate-800">
-            <div className="flex items-center gap-2 text-sm font-bold text-slate-950 dark:text-slate-100">
-              <Sun className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-              <h3>{t.themeTitle}</h3>
-            </div>
-            <p className="text-slate-600 dark:text-slate-400 leading-relaxed">{t.themeDesc}</p>
-            <div className="grid grid-cols-3 gap-2">
-              {([
-                { id: 'dark', label: t.themeDark, Icon: Moon, iconClass: 'text-indigo-600 dark:text-violet-400' },
-                { id: 'light', label: t.themeLight, Icon: Sun, iconClass: 'text-amber-600 dark:text-amber-400' },
-                { id: 'system', label: t.themeSystem, Icon: Laptop, iconClass: 'text-sky-600 dark:text-cyan-400' },
-              ] as const).map(({ id, label, Icon, iconClass }) => (
-                <button
-                  key={id}
-                  onClick={() => handleUpdate({ theme: id })}
-                  aria-pressed={settings.theme === id}
-                  className={`py-2.5 px-3 rounded-xl border flex flex-col items-center gap-1.5 transition cursor-pointer ${
-                    settings.theme === id
-                      ? 'bg-blue-50 dark:bg-violet-600/30 border-blue-600 dark:border-violet-500 text-slate-950 dark:text-white font-bold'
-                      : 'bg-slate-50 dark:bg-[#10182c] border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-slate-600 text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  <Icon className={`w-4 h-4 ${iconClass}`} />
-                  <span className="text-xs">{label}</span>
-                </button>
-              ))}
-            </div>
-          </section>
-
-          {/* 3. Text size */}
-          <section className="space-y-3 pt-4 border-t border-slate-200 dark:border-slate-800">
-            <div className="flex items-center gap-2 text-sm font-bold text-slate-950 dark:text-slate-100">
-              <Type className="w-4 h-4 text-blue-600 dark:text-pink-400" />
-              <h3>{t.textSizeTitle}</h3>
-            </div>
-            <p className="text-slate-600 dark:text-slate-400">{t.textSizeDesc}</p>
-            <div className="grid grid-cols-3 gap-2">
-              {(['compact', 'normal', 'large'] as TextSizeMode[]).map((size) => {
-                const labels: Record<TextSizeMode, string> = {
-                  compact: t.textCompact,
-                  normal: t.textNormal,
-                  large: t.textLarge,
-                };
-                const isActive = settings.textSize === size;
-                return (
-                  <button
-                    key={size}
-                    onClick={() => handleUpdate({ textSize: size })}
-                    aria-pressed={isActive}
-                    className={`py-2 px-3 rounded-xl border text-center transition cursor-pointer ${
-                      isActive
-                        ? 'bg-blue-50 dark:bg-violet-600/30 border-blue-600 dark:border-violet-500 text-slate-950 dark:text-white font-bold'
-                        : 'bg-slate-50 dark:bg-[#10182c] border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-slate-600 text-slate-700 dark:text-slate-300'
-                    }`}
-                  >
-                    {labels[size]}
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* 4. Motion / Animations */}
-          <section className="space-y-2 pt-4 border-t border-slate-200 dark:border-slate-800">
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <div className="flex items-center gap-2 text-sm font-bold text-slate-950 dark:text-slate-100">
-                  <Zap className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                  <h3>{t.motionTitle}</h3>
-                </div>
-                <p className="text-slate-600 dark:text-slate-400 mt-1">{t.motionDesc}</p>
-              </div>
-              <label className="relative inline-flex items-center cursor-pointer shrink-0">
-                <input
-                  type="checkbox"
-                  checked={settings.reduceMotion}
-                  onChange={(e) => handleUpdate({ reduceMotion: e.target.checked })}
-                  className="sr-only peer"
-                />
-                <div className="w-11 h-6 bg-slate-300 dark:bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600 dark:peer-checked:bg-violet-600"></div>
-              </label>
-            </div>
-          </section>
-
-          {/* 5. Default Generation Language */}
-          <section className="space-y-3 pt-4 border-t border-slate-200 dark:border-slate-800">
-            <div className="flex items-center gap-2 text-sm font-bold text-slate-950 dark:text-slate-100">
-              <Globe className="w-4 h-4 text-blue-600 dark:text-indigo-400" />
-              <h3>{t.genLangTitle}</h3>
-            </div>
-            <p className="text-slate-600 dark:text-slate-400">{t.genLangDesc}</p>
-            <select
-              id="settings-default-generation-language"
-              aria-label={t.genLangTitle}
-              value={settings.defaultGenLanguage}
-              onChange={(e) =>
-                handleUpdate({ defaultGenLanguage: e.target.value as GenLanguageCode })
-              }
-              className="nf-input w-full h-11 px-3 font-medium"
-            >
-              {GEN_LANGUAGES.map((gl) => (
-                <option key={gl.code} value={gl.code}>
-                  {gl.label} — {gl.desc}
-                </option>
-              ))}
-            </select>
-          </section>
-
-          {/* 6. Data management */}
-          <section className="space-y-3 pt-4 border-t border-slate-200 dark:border-slate-800">
-            <div className="flex items-center gap-2 text-sm font-bold text-rose-700 dark:text-rose-400">
-              <Trash2 className="w-4 h-4" />
-              <h3>{t.dataTitle}</h3>
-            </div>
-            <p className="text-slate-600 dark:text-slate-400">{t.dataDesc}</p>
-            {!showConfirmReset ? (
+        {/* Mobile / Compact 3-Column Tab Bar */}
+        <div
+          role="tablist"
+          aria-label={t.title}
+          className="grid grid-cols-3 md:hidden gap-1.5 px-3 py-2.5 border-b border-[var(--nf-border)] bg-[var(--nf-page-bg)] shrink-0"
+        >
+          {tabs.map(({ id, label, Icon }) => {
+            const isSelected = activeTab === id;
+            return (
               <button
-                onClick={() => setShowConfirmReset(true)}
-                className="py-2.5 px-4 rounded-xl border border-rose-300 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-100 dark:hover:bg-rose-500/20 text-rose-700 dark:text-rose-300 font-bold transition flex items-center gap-2 cursor-pointer"
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                onClick={() => setActiveTab(id)}
+                className={`min-h-[54px] px-1.5 py-2 rounded-xl text-[11px] font-semibold flex flex-col items-center justify-center gap-1 min-w-0 leading-tight text-center transition cursor-pointer border ${
+                  isSelected
+                    ? 'bg-[var(--nf-primary)] text-[var(--nf-primary-ink)] border-[var(--nf-primary)]'
+                    : 'bg-[var(--nf-surface)] text-[var(--nf-muted)] border-[var(--nf-border)]'
+                }`}
               >
-                <RotateCcw className="w-4 h-4" />
-                <span>{t.clearDataBtn}</span>
+                <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="line-clamp-1 max-w-full">{label}</span>
               </button>
-            ) : (
-              <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-500/60 space-y-3">
-                <div className="flex items-start gap-2.5 text-rose-800 dark:text-rose-300">
-                  <AlertTriangle className="w-5 h-5 flex-shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
-                  <div>
-                    <h4 className="font-black text-rose-900 dark:text-rose-200">{t.confirmClearTitle}</h4>
-                    <p className="text-[11px] text-rose-700 dark:text-rose-300/80 mt-1">{t.confirmClearMsg}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 pt-1">
-                  <button
-                    onClick={handleResetData}
-                    className="py-2 px-3.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold transition cursor-pointer"
-                  >
-                    {t.confirmClearYes}
-                  </button>
-                  <button
-                    onClick={() => setShowConfirmReset(false)}
-                    className="nf-btn-secondary py-2 px-3.5 text-xs cursor-pointer"
-                  >
-                    {t.confirmClearCancel}
-                  </button>
-                </div>
-              </div>
-            )}
-          </section>
+            );
+          })}
         </div>
 
-        {/* Footer */}
-        <div className="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0a0f1d] flex justify-end">
+        {/* Main Body: Sidebar (desktop) + Active Panel */}
+        <div className="flex flex-1 min-h-0 flex-col md:flex-row">
+          {/* Desktop Sidebar Navigation */}
+          <aside
+            role="tablist"
+            aria-label={t.title}
+            aria-orientation="vertical"
+            className="hidden md:flex md:flex-col md:w-56 shrink-0 border-e border-[var(--nf-border)] bg-[var(--nf-page-bg)] p-3 gap-1.5"
+          >
+            {tabs.map(({ id, label, hint, Icon }) => {
+              const isSelected = activeTab === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => setActiveTab(id)}
+                  className={`w-full text-start px-3 py-3 rounded-xl border transition flex items-start gap-2.5 cursor-pointer ${
+                    isSelected
+                      ? 'bg-[var(--nf-surface)] border-[var(--nf-primary)] text-[var(--nf-ink)] shadow-sm'
+                      : 'bg-transparent border-transparent text-[var(--nf-muted)] hover:bg-[var(--nf-surface)] hover:text-[var(--nf-ink)]'
+                  }`}
+                >
+                  <Icon
+                    className={`w-4 h-4 mt-0.5 shrink-0 ${
+                      isSelected ? 'text-[var(--nf-accent-ink)]' : 'text-[var(--nf-subtle)]'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold leading-snug">{label}</div>
+                    <div className="text-[10px] text-[var(--nf-subtle)] truncate mt-0.5 nf-bidi-isolate">
+                      {hint}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+
+            <div className="mt-auto p-3 rounded-xl bg-[var(--nf-surface)] border border-[var(--nf-border)] text-[11px] text-[var(--nf-muted)] space-y-1">
+              <div className="flex items-center gap-1.5 font-bold text-[var(--nf-ink)]">
+                <ShieldCheck className="w-3.5 h-3.5 text-[var(--nf-success)] shrink-0" aria-hidden="true" />
+                <span>{ui.tabs.data}</span>
+              </div>
+              <p className="leading-snug text-[10px]">{ui.storedLocallyTitle}</p>
+            </div>
+          </aside>
+
+          {/* Right Scrollable Content Panel */}
+          <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6 text-xs">
+            {/* Inline Feedback Banners */}
+            {resetDone && (
+              <div role="status" className="p-3 bg-[var(--nf-success-bg)] border border-[var(--nf-success-border)] rounded-xl text-[var(--nf-success)] flex items-center gap-2 font-semibold">
+                <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{t.dataClearedMsg}</span>
+              </div>
+            )}
+            {prefsDone && (
+              <div role="status" className="p-3 bg-[var(--nf-success-bg)] border border-[var(--nf-success-border)] rounded-xl text-[var(--nf-success)] flex items-center gap-2 font-semibold">
+                <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{ui.resetPrefsDone}</span>
+              </div>
+            )}
+
+            {/* TAB 1: APPEARANCE & READING */}
+            {activeTab === 'appearance' && (
+              <div className="space-y-6">
+                {/* Theme Selector with Mini Visual Swatches */}
+                <section className="space-y-3">
+                  <div>
+                    <h3 className="text-sm font-bold text-[var(--nf-ink)] flex items-center gap-2">
+                      <Sun className="w-4 h-4 text-[var(--nf-accent-ink)]" aria-hidden="true" />
+                      <span>{t.themeTitle}</span>
+                    </h3>
+                    <p className="text-[var(--nf-muted)] mt-1 leading-relaxed">
+                      {t.themeDesc} {ui.themePreviewNote}
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    {([
+                      { id: 'light', label: t.themeLight, Icon: Sun, swatch: 'bg-[#FAF6F0] border-[#D8CBB8]' },
+                      { id: 'dark', label: t.themeDark, Icon: Moon, swatch: 'bg-[#1D1611] border-[#4A3B30]' },
+                      { id: 'system', label: t.themeSystem, Icon: Laptop, swatch: 'bg-gradient-to-br from-[#FAF6F0] via-[#FAF6F0] to-[#1D1611] border-[#A6927A]' },
+                    ] as const).map(({ id, label, Icon, swatch }) => {
+                      const isActive = settings.theme === id;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => handleUpdate({ theme: id })}
+                          aria-pressed={isActive}
+                          className={`min-h-[76px] p-3 rounded-xl border text-start transition flex flex-col justify-between gap-2 cursor-pointer ${
+                            isActive
+                              ? 'bg-[var(--nf-primary-soft)] border-[var(--nf-primary)] text-[var(--nf-ink)] ring-1 ring-[var(--nf-primary)]'
+                              : 'bg-[var(--nf-surface-muted)] border-[var(--nf-border)] hover:border-[var(--nf-primary)] text-[var(--nf-muted)]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between w-full">
+                            <span
+                              aria-hidden="true"
+                              className={`w-8 h-5 rounded-md border ${swatch}`}
+                            />
+                            {isActive ? (
+                              <span className="w-5 h-5 rounded-full bg-[var(--nf-primary)] text-[var(--nf-primary-ink)] flex items-center justify-center">
+                                <Check className="w-3 h-3" aria-hidden="true" />
+                              </span>
+                            ) : (
+                              <Icon className="w-4 h-4 text-[var(--nf-subtle)]" aria-hidden="true" />
+                            )}
+                          </div>
+                          <span className="text-xs font-bold text-[var(--nf-ink)]">{label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+
+                {/* Text Size Selector with Live Preview */}
+                <section className="space-y-3 pt-5 border-t border-[var(--nf-border)]">
+                  <div>
+                    <h3 className="text-sm font-bold text-[var(--nf-ink)] flex items-center gap-2">
+                      <Type className="w-4 h-4 text-[var(--nf-secondary-ink)]" aria-hidden="true" />
+                      <span>{t.textSizeTitle}</span>
+                    </h3>
+                    <p className="text-[var(--nf-muted)] mt-1 leading-relaxed">{t.textSizeDesc}</p>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2">
+                    {([
+                      { size: 'compact' as TextSizeMode, label: t.textCompact, scale: 'text-xs' },
+                      { size: 'normal' as TextSizeMode, label: t.textNormal, scale: 'text-sm' },
+                      { size: 'large' as TextSizeMode, label: t.textLarge, scale: 'text-base' },
+                    ]).map(({ size, label, scale }) => {
+                      const isActive = settings.textSize === size;
+                      return (
+                        <button
+                          key={size}
+                          type="button"
+                          onClick={() => handleUpdate({ textSize: size })}
+                          aria-pressed={isActive}
+                          className={`min-h-[56px] p-2.5 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition cursor-pointer ${
+                            isActive
+                              ? 'bg-[var(--nf-primary-soft)] border-[var(--nf-primary)] text-[var(--nf-ink)] font-bold ring-1 ring-[var(--nf-primary)]'
+                              : 'bg-[var(--nf-surface-muted)] border-[var(--nf-border)] hover:border-[var(--nf-primary)] text-[var(--nf-muted)]'
+                          }`}
+                        >
+                          <span className={`${scale} font-bold leading-none`} aria-hidden="true">Aa</span>
+                          <span className="text-[11px]">{label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="p-3.5 rounded-xl bg-[var(--nf-page-bg)] border border-[var(--nf-border)] space-y-1">
+                    <div className="font-mono text-[10px] uppercase tracking-[0.12em] rtl:font-sans rtl:normal-case rtl:tracking-normal rtl:text-[11px] rtl:font-semibold text-[var(--nf-subtle)]">
+                      {ui.textSizePreviewLabel}
+                    </div>
+                    <p className={`${previewFontSizeClass} text-[var(--nf-ink)] font-medium leading-relaxed transition-all`}>
+                      {ui.textSizePreviewSample}
+                    </p>
+                  </div>
+                </section>
+
+                {/* Reduce Motion Switch */}
+                <section className="pt-5 border-t border-[var(--nf-border)]">
+                  <div className="p-3.5 rounded-xl bg-[var(--nf-surface-muted)] border border-[var(--nf-border)] flex items-center justify-between gap-4">
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-bold text-[var(--nf-ink)] flex items-center gap-2">
+                        <Zap className="w-4 h-4 text-[var(--nf-accent-ink)] shrink-0" aria-hidden="true" />
+                        <span>{t.motionReduce}</span>
+                      </h3>
+                      <p className="text-[var(--nf-muted)] mt-1 leading-relaxed">{t.motionDesc}</p>
+                    </div>
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      <span className={`font-mono text-[10px] font-bold uppercase ${settings.reduceMotion ? 'text-[var(--nf-primary)]' : 'text-[var(--nf-subtle)]'}`}>
+                        {settings.reduceMotion ? ui.onLabel : ui.offLabel}
+                      </span>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={settings.reduceMotion}
+                        aria-label={t.motionReduce}
+                        onClick={() => handleUpdate({ reduceMotion: !settings.reduceMotion })}
+                        className={`relative w-12 h-7 rounded-full transition-colors cursor-pointer shrink-0 border ${
+                          settings.reduceMotion
+                            ? 'bg-[var(--nf-primary)] border-[var(--nf-primary)]'
+                            : 'bg-[var(--nf-border-strong)] border-[var(--nf-border-strong)]'
+                        }`}
+                      >
+                        <span
+                          className={`block w-5 h-5 rounded-full bg-white shadow transition-transform ${
+                            settings.reduceMotion
+                              ? 'translate-x-[22px] rtl:-translate-x-[22px]'
+                              : 'translate-x-[3px] rtl:-translate-x-[3px]'
+                          }`}
+                        />
+                      </button>
+                    </div>
+                  </div>
+                </section>
+              </div>
+            )}
+
+            {/* TAB 2: LANGUAGES */}
+            {activeTab === 'languages' && (
+              <div className="space-y-6">
+                <section className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-[var(--nf-ink)] flex items-center gap-2">
+                      <Globe className="w-4 h-4 text-[var(--nf-accent-ink)]" aria-hidden="true" />
+                      <span>{t.languageTitle} ({stats.completePacks}/{stats.total})</span>
+                    </h3>
+                    <span dir={activeEntry.dir} className="font-mono text-[11px] font-semibold text-[var(--nf-primary)] nf-bidi-isolate">
+                      {activeEntry.native} · {activeEntry.code}
+                    </span>
+                  </div>
+                  <p className="text-[var(--nf-muted)] leading-relaxed">{t.languageDesc}</p>
+
+                  {/* Search Filter */}
+                  <div className="relative">
+                    <Search className="w-4 h-4 text-[var(--nf-subtle)] absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+                    <input
+                      type="text"
+                      value={langQuery}
+                      onChange={(e) => setLangQuery(e.target.value)}
+                      placeholder={ui.searchLanguagePlaceholder}
+                      aria-label={ui.searchLanguagePlaceholder}
+                      className="nf-input w-full h-11 ps-10 pe-9 text-xs font-medium"
+                    />
+                    {langQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setLangQuery('')}
+                        className="absolute end-2.5 top-1/2 -translate-y-1/2 p-1 text-[var(--nf-muted)] hover:text-[var(--nf-ink)] cursor-pointer"
+                        aria-label={t.closeBtn}
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  {/* 16-Language Responsive Grid */}
+                  {filteredLanguages.length === 0 ? (
+                    <div className="p-4 rounded-xl border border-dashed border-[var(--nf-border-strong)] text-center text-[var(--nf-muted)]">
+                      {ui.noLanguageFound}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[19rem] overflow-y-auto pe-1">
+                      {filteredLanguages.map((lang) => {
+                        const isActive = canonicalLang === lang.code;
+                        const entry = getLocaleEntry(lang.code);
+                        const isHumanVerified = Boolean(entry.nativeHumanValidated);
+                        const statusBadge = isHumanVerified
+                          ? reviewLabels.verifiedBadge
+                          : reviewLabels.awaitingReviewBadge;
+                        const statusClass = isHumanVerified
+                          ? 'text-[var(--nf-success)]'
+                          : 'text-[var(--nf-secondary-ink)]';
+                        return (
+                          <button
+                            key={lang.code}
+                            type="button"
+                            onClick={() => handleUpdate({ language: lang.code })}
+                            aria-pressed={isActive}
+                            className={`min-h-[54px] py-2.5 px-3 rounded-xl border text-start transition flex items-center justify-between gap-2 cursor-pointer ${
+                              isActive
+                                ? 'bg-[var(--nf-primary-soft)] border-[var(--nf-primary)] text-[var(--nf-ink)] ring-1 ring-[var(--nf-primary)]'
+                                : 'bg-[var(--nf-surface-muted)] border-[var(--nf-border)] hover:border-[var(--nf-primary)] text-[var(--nf-muted)]'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span
+                                aria-hidden="true"
+                                className="nf-bidi-ltr min-w-[2.5rem] h-8 px-1.5 rounded-lg bg-[var(--nf-surface)] border border-[var(--nf-border)] flex items-center justify-center font-mono text-[10px] font-bold uppercase text-[var(--nf-muted)] shrink-0 whitespace-nowrap"
+                              >
+                                {lang.code}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  <span dir={lang.dir} className="text-xs font-bold leading-tight truncate text-[var(--nf-ink)] nf-bidi-isolate">
+                                    {lang.native}
+                                  </span>
+                                  {lang.dir === 'rtl' && (
+                                    <span className="nf-bidi-ltr font-mono text-[9px] font-bold uppercase text-[var(--nf-warning)] shrink-0">
+                                      RTL
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="text-[10px] text-[var(--nf-subtle)] truncate">{lang.label}</div>
+                                <div className={`text-[9px] font-semibold truncate ${statusClass}`}>
+                                  {statusBadge}
+                                </div>
+                              </div>
+                            </div>
+                            {isActive && (
+                              <span className="w-5 h-5 rounded-full bg-[var(--nf-primary)] text-[var(--nf-primary-ink)] flex items-center justify-center shrink-0">
+                                <Check className="w-3 h-3" aria-hidden="true" />
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Honest Review Status Banner */}
+                  <div className="p-3 rounded-xl border border-[var(--nf-border)] bg-[var(--nf-surface-muted)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div className="space-y-0.5 min-w-0">
+                      <p className="font-bold text-[var(--nf-ink)]">{reviewLabels.reviewBannerTitle}</p>
+                      <p className="text-[11px] text-[var(--nf-muted)] leading-relaxed">
+                        {activeEntry.translationStatus === 'verified'
+                          ? reviewLabels.verifiedStatus
+                          : `${reviewLabels.awaitingReviewStatus}.`}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleDownloadReview}
+                      className="nf-btn-secondary min-h-[38px] py-1.5 px-3 text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+                    >
+                      {reviewDownloaded ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-[var(--nf-success)]" aria-hidden="true" />
+                          <span>{reviewLabels.downloadedReviewMsg}</span>
+                        </>
+                      ) : (
+                        <>
+                          <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>{reviewLabels.downloadReviewBtn}</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </section>
+
+                {/* Default Generation Language */}
+                <section className="space-y-3 pt-5 border-t border-[var(--nf-border)]">
+                  <div>
+                    <h3 className="text-sm font-bold text-[var(--nf-ink)] flex items-center gap-2">
+                      <Globe className="w-4 h-4 text-[var(--nf-primary)]" aria-hidden="true" />
+                      <span>{t.genLangTitle}</span>
+                    </h3>
+                    <p className="text-[var(--nf-muted)] mt-1 leading-relaxed">{ui.genLangHint}</p>
+                  </div>
+                  <select
+                    id="settings-default-generation-language"
+                    aria-label={t.genLangTitle}
+                    value={settings.defaultGenLanguage}
+                    onChange={(e) =>
+                      handleUpdate({ defaultGenLanguage: e.target.value as GenLanguageCode })
+                    }
+                    className="nf-input w-full h-11 px-3 text-xs font-medium"
+                  >
+                    {localizedGenLanguages.map((gl) => (
+                      <option key={gl.code} value={gl.code}>
+                        {gl.label} — {gl.desc}
+                      </option>
+                    ))}
+                  </select>
+                  {settings.defaultGenLanguage === 'auto' && !activeEntry.genLanguageReady && (
+                    <p className="text-[11px] text-[var(--nf-warning)] bg-[var(--nf-warning-bg)] border border-[var(--nf-warning-border)] rounded-lg px-2.5 py-1.5 leading-relaxed">
+                      {getAutoGenFallbackNotice(canonicalLang)}
+                    </p>
+                  )}
+                </section>
+              </div>
+            )}
+
+            {/* TAB 3: DATA, BACKUP & RESET */}
+            {activeTab === 'data' && (
+              <div className="space-y-6">
+                {/* Local Storage Summary */}
+                <section className="space-y-3">
+                  <div>
+                    <h3 className="text-sm font-bold text-[var(--nf-ink)] flex items-center gap-2">
+                      <ShieldCheck className="w-4 h-4 text-[var(--nf-success)]" aria-hidden="true" />
+                      <span>{ui.storedLocallyTitle}</span>
+                    </h3>
+                    <p className="text-[var(--nf-muted)] mt-1 leading-relaxed">{t.dataDesc}</p>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2.5">
+                    {[
+                      { label: ui.savedNamesLabel, value: storageSummary.saved },
+                      { label: ui.collectionsLabel, value: storageSummary.collections },
+                      { label: ui.historyLabel, value: storageSummary.history },
+                    ].map((stat) => (
+                      <div
+                        key={stat.label}
+                        className="p-3 rounded-xl bg-[var(--nf-page-bg)] border border-[var(--nf-border)] text-center"
+                      >
+                        <div className="text-lg sm:text-xl font-bold font-mono text-[var(--nf-ink)] tabular-nums">
+                          {stat.value}
+                        </div>
+                        <div className="text-[10px] sm:text-[11px] text-[var(--nf-muted)] mt-0.5 truncate">
+                          {stat.label}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleExportBackup}
+                    className="nf-btn-secondary w-full sm:w-auto min-h-[42px] py-2 px-4 text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    {backupDone ? (
+                      <>
+                        <Check className="w-4 h-4 text-[var(--nf-success)]" aria-hidden="true" />
+                        <span>{ui.exportedJsonMsg}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Download className="w-4 h-4" aria-hidden="true" />
+                        <span>{ui.exportJsonBtn}</span>
+                      </>
+                    )}
+                  </button>
+                </section>
+
+                {/* Reset Display Preferences (Non-Destructive) */}
+                <section className="space-y-2.5 pt-5 border-t border-[var(--nf-border)]">
+                  <h3 className="text-sm font-bold text-[var(--nf-ink)] flex items-center gap-2">
+                    <RotateCcw className="w-4 h-4 text-[var(--nf-secondary-ink)]" aria-hidden="true" />
+                    <span>{ui.resetPrefsTitle}</span>
+                  </h3>
+                  <p className="text-[var(--nf-muted)] leading-relaxed">{ui.resetPrefsDesc}</p>
+                  <button
+                    type="button"
+                    onClick={handleResetPreferences}
+                    className="nf-btn-secondary w-full sm:w-auto min-h-[42px] py-2 px-4 text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{ui.resetPrefsBtn}</span>
+                  </button>
+                </section>
+
+                {/* Destructive Data Clear */}
+                <section className="space-y-3 pt-5 border-t border-[var(--nf-border)]">
+                  <div className="flex items-center gap-2 text-sm font-bold text-[var(--nf-danger)]">
+                    <Trash2 className="w-4 h-4" aria-hidden="true" />
+                    <h3>{ui.dangerZoneTitle}</h3>
+                  </div>
+                  {!showConfirmReset ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmReset(true)}
+                      className="w-full sm:w-auto min-h-[42px] py-2.5 px-4 rounded-xl border border-[var(--nf-danger-border)] bg-[var(--nf-danger-bg)] text-[var(--nf-danger)] font-bold transition flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" aria-hidden="true" />
+                      <span>{t.clearDataBtn}</span>
+                    </button>
+                  ) : (
+                    <div className="p-4 rounded-xl bg-[var(--nf-danger-bg)] border border-[var(--nf-danger-border)] space-y-3">
+                      <div className="flex items-start gap-2.5 text-[var(--nf-danger)]">
+                        <AlertTriangle className="w-5 h-5 flex-shrink-0 mt-0.5" aria-hidden="true" />
+                        <div>
+                          <h4 className="font-bold text-[var(--nf-ink)]">{t.confirmClearTitle}</h4>
+                          <p className="text-[11px] text-[var(--nf-muted)] mt-1 leading-relaxed">
+                            {t.confirmClearMsg}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={handleResetData}
+                          className="min-h-[42px] py-2 px-4 rounded-lg bg-[var(--nf-danger)] text-white font-bold transition cursor-pointer"
+                        >
+                          {t.confirmClearYes}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowConfirmReset(false)}
+                          className="nf-btn-secondary min-h-[42px] py-2 px-4 text-xs cursor-pointer"
+                        >
+                          {t.confirmClearCancel}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </section>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Sticky Footer */}
+        <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-[var(--nf-border)] bg-[var(--nf-surface-muted)] flex items-center justify-between gap-3 shrink-0">
+          <span className="text-[11px] text-[var(--nf-muted)] truncate nf-bidi-isolate">
+            {activeEntry.native} · {activeThemeLabel} · {activeSizeLabel}
+          </span>
           <button
+            type="button"
             onClick={onClose}
-            className="nf-btn-primary py-2 px-5 text-xs cursor-pointer"
+            className="nf-btn-primary min-h-[40px] py-2 px-5 text-xs font-semibold cursor-pointer shrink-0"
           >
             {t.closeBtn}
           </button>

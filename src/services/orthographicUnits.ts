@@ -27,12 +27,7 @@ const PROFILES: Partial<Record<GenLanguageCode, OrthographicProfile>> = {
   ko: { language: 'ko', unit: 'hangul-syllable-block', generation: 'whole-token', normalization: 'NFC', note: 'Precomposed Hangul syllable blocks; no jamo slicing' },
   zh: { language: 'zh', unit: 'han-character', generation: 'whole-token', normalization: 'NFC', note: 'Han characters; no Pinyin-based synthesis' },
   ru: { language: 'ru', unit: 'grapheme-cluster', generation: 'whole-token', normalization: 'NFC', note: 'Cyrillic grapheme clusters; morphology is not inferred' },
-  uk: { language: 'uk', unit: 'grapheme-cluster', generation: 'whole-token', normalization: 'NFC', note: 'Ukrainian Cyrillic grapheme clusters; morphology is not inferred' },
-  el: { language: 'el', unit: 'grapheme-cluster', generation: 'whole-token', normalization: 'NFC', note: 'Greek grapheme clusters, including tonos and dialytika marks' },
-  he: { language: 'he', unit: 'grapheme-cluster', generation: 'whole-token', normalization: 'NFC', note: 'Hebrew grapheme clusters; niqqud remains attached' },
   hi: { language: 'hi', unit: 'indic-orthographic-cluster', generation: 'whole-token', normalization: 'NFC', note: 'Devanagari orthographic clusters; no Latin phoneme slicing' },
-  bn: { language: 'bn', unit: 'indic-orthographic-cluster', generation: 'whole-token', normalization: 'NFC', note: 'Bengali orthographic clusters; no Latin phoneme slicing' },
-  th: { language: 'th', unit: 'thai-orthographic-cluster', generation: 'whole-token', normalization: 'NFC', note: 'Thai orthographic clusters; tone marks remain attached' },
 };
 
 export function getOrthographicProfile(language: GenLanguageCode): OrthographicProfile | undefined {

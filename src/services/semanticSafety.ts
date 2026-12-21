@@ -21,7 +21,7 @@ export interface SemanticScreenResult {
   explanation: string;
 }
 
-const NO_SPACE_SEGMENTATION_LANGUAGES = new Set<GenLanguageCode>(['ja', 'zh', 'th']);
+const NO_SPACE_SEGMENTATION_LANGUAGES = new Set<GenLanguageCode>(['ja', 'zh']);
 
 function normalizeForLookup(value: string, language: GenLanguageCode): string {
   let normalized = String(value ?? '').normalize('NFKC').trim();

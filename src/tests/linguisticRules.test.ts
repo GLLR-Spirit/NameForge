@@ -11,7 +11,7 @@ const checks: Array<[string, boolean]> = [
  ['Arabic uses native script and whole tokens', getLanguageScriptProfile('ar').scripts.includes('Arabic') && getLanguageScriptProfile('ar').requiresWholeTokens],
  ['Japanese supports Han/Hiragana/Katakana', ['Han','Hiragana','Katakana'].every((s) => getLanguageScriptProfile('ja').scripts.includes(s as never))],
  ['Russian is Cyrillic', getLanguageScriptProfile('ru').scripts[0] === 'Cyrillic' && getLanguageScriptProfile('ru').requiresWholeTokens],
- ['Vietnamese is Latin', getLanguageScriptProfile('vi').scripts[0] === 'Latin' && !getLanguageScriptProfile('vi').requiresWholeTokens],
+ ['Indonesian is Latin', getLanguageScriptProfile('id').scripts[0] === 'Latin' && !getLanguageScriptProfile('id').requiresWholeTokens],
  ['Script detector sees Arabic', getScriptsInText('نور').includes('Arabic')],
  ['Script detector detects mixed text', getScriptsInText('نورStar').length === 2],
  ['Arabic keyword accepts Arabic', isKeywordCompatibleWithLanguage('نور','ar')],
@@ -23,16 +23,13 @@ const checks: Array<[string, boolean]> = [
  ['Arabic disables Latin-oriented blend', !getFamilyLinguisticPolicy('fantasy','fantasy','ar').strategies.includes('portmanteau_blend')],
  ['Arabic disables Latin gender suffixes', !getFamilyLinguisticPolicy('characters','anime_hero','ar').allowGenderMorphology],
 ];
-const nativeScriptLanguages = ['ja','ko','zh','ru','hi','th','el','he','uk','bn'] as const;
+const nativeScriptLanguages = ['ja','ko','zh','ru','hi'] as const;
 for (const language of nativeScriptLanguages) {
   checks.push([`${language} has an explicit orthographic profile`, Boolean(getOrthographicProfile(language))]);
   checks.push([`${language} preserves whole-token generation`, requiresWholeTokenGeneration(language)]);
 }
-checks.push(['NFC normalization keeps Greek tonos as one grapheme', countOrthographicUnits('ά', 'el') === 1]);
 checks.push(['Hangul syllable block is not split into jamo', splitOrthographicUnits('한', 'ko').length === 1]);
 checks.push(['Devanagari vowel mark stays attached to its consonant', splitOrthographicUnits('कि', 'hi').length === 1]);
-checks.push(['Bengali vowel mark stays attached to its consonant', splitOrthographicUnits('কি', 'bn').length === 1]);
-checks.push(['Thai tone/ vowel marks remain attached to the base grapheme', splitOrthographicUnits('กิ', 'th').length === 1]);
 checks.push(['Kana text is counted by grapheme rather than UTF-16 code unit', countOrthographicUnits('が', 'ja') === 1]);
 checks.push(['Orthographic profiles do not claim phonetic transcription', nativeScriptLanguages.every((language) => getOrthographicProfile(language)?.generation === 'whole-token')]);
 
@@ -51,7 +48,7 @@ const hangul = decomposeHangulSyllable('한');
 checks.push(['Hangul syllable decomposes into onset, nucleus and coda', hangul?.onset === 'ᄒ' && hangul?.nucleus === 'ᅡ' && hangul?.coda === 'ᆫ']);
 checks.push(['Non-precomposed Hangul input is not misread as a syllable block', decomposeHangulSyllable('한')?.coda === 'ᆫ']);
 checks.push(['Chinese phonetic generation stays disabled without a tone lexicon', getPhoneticModelProfile('zh')?.generationEnabled === false && getPhoneticModelProfile('zh')?.status === 'reference-data-required']);
-checks.push(['All ten native-script phonetic profiles state their implementation status', nativeScriptLanguages.every((language) => Boolean(getPhoneticModelProfile(language)))]);
+checks.push(['All five non-Arabic native-script phonetic profiles state their implementation status', nativeScriptLanguages.every((language) => Boolean(getPhoneticModelProfile(language)))]);
 
 
 checks.push(['en-GB resolves to English with explicit regional metadata', getRegionalLocaleProfile('en-gb')?.language === 'en' && getRegionalLocaleProfile('en-gb')?.region === 'GB']);
@@ -90,12 +87,12 @@ checks.push(['A punctuation-delimited Latin risk term still matches', screenName
 
 
 const phoneticReadiness = getPhoneticReadinessSummary();
-checks.push(['Phonetic readiness inventory covers exactly 28 natural languages', phoneticReadiness.totalLanguages === 28]);
+checks.push(['Phonetic readiness inventory covers exactly 16 natural languages', phoneticReadiness.totalLanguages === 16]);
 checks.push(['General phonetic generation remains disabled without full language evidence', phoneticReadiness.generationEnabled === 0]);
 checks.push(['Japanese Anime has a separately declared experimental katakana pipeline', getLanguagePhoneticReadiness('ja')?.generationEnabled === false && getLanguagePhoneticReadiness('ja')?.specializedPipelines?.some(p => p.scope === 'anime-romaji-to-katakana' && p.status === 'experimental' && p.generationEnabled) === true]);
 checks.push(['Japanese general phonetics and Korean remain explicitly partial', getLanguagePhoneticReadiness('ja')?.readiness === 'partial-segmentation' && getLanguagePhoneticReadiness('ko')?.readiness === 'partial-segmentation']);
 checks.push(['Japanese readiness explains the restricted Anime exception', getLanguagePhoneticReadiness('ja')?.limitation.includes('restricted experimental Anime') === true]);
-checks.push(['Remaining 26 languages explicitly require pronunciation references', phoneticReadiness.referenceDataRequired === 26]);
+checks.push(['Remaining 14 languages explicitly require pronunciation references', phoneticReadiness.referenceDataRequired === 14]);
 checks.push(['All language profiles explain missing phonetic evidence', Object.values(LANGUAGE_PHONETIC_READINESS).every(profile => profile.limitation.length > 20 && profile.requiredEvidence.length > 0)]);
 
 const failed = checks.filter(([, ok]) => !ok);

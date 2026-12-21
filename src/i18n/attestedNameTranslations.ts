@@ -1,6 +1,5 @@
 import { LanguageCode } from '../types';
-import { ADDED_NAME_MEANINGS, ADDED_ORIGIN_FAMILIES } from './addedNameTranslations';
-import { canonicalLanguage } from './addedLanguages';
+import { canonicalLanguage } from './localeRegistry';
 
 /**
  * Localized etymology data for the attested baby names.
@@ -142,8 +141,6 @@ function columnFor(language: LanguageCode | string): number {
 export function getLocalizedNameMeaning(meaning: string, requestedLanguage: LanguageCode | string): string {
   const language = canonicalLanguage(String(requestedLanguage));
   if (language === 'fr') return meaning;
-  const added = ADDED_NAME_MEANINGS[language]?.[meaning];
-  if (added) return added;
   const row = MEANINGS[meaning];
   return row ? row[columnFor(language)] || row[0] : meaning;
 }
@@ -157,7 +154,6 @@ export function getLocalizedNameOrigin(origin: string, requestedLanguage: Langua
   const language = canonicalLanguage(String(requestedLanguage));
   if (language === 'fr') return origin;
   const column = columnFor(language);
-  const addedFamilies = ADDED_ORIGIN_FAMILIES[language];
   const cleaned = origin
     .replace(/\s+via\s+l[’']Espagnol/i, '')
     .replace(/\s+ou\s+/g, ' / ');
@@ -169,7 +165,6 @@ export function getLocalizedNameOrigin(origin: string, requestedLanguage: Langua
     })
     .split(/([ /]+)/)
     .map((token) => {
-      if (addedFamilies?.[token]) return addedFamilies[token];
       const row = ORIGIN_FAMILIES[token];
       return row ? row[column] || row[0] : token;
     })

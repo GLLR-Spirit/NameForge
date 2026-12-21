@@ -25,11 +25,11 @@ console.log('Site metadata checks passed: sitemap URL and crawlable entries are 
 const seoMetadata = readFileSync(new URL('../src/i18n/seoMetadata.ts', import.meta.url), 'utf8');
 const appSource = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
 const localizedSeoLanguages = [...seoMetadata.matchAll(/^  ([a-z]{2}): \{ home:/gm)].map((match) => match[1]);
-assert.equal(localizedSeoLanguages.length, 28, 'SEO descriptions should cover all 28 supported languages');
+assert.equal(localizedSeoLanguages.length, 16, 'SEO descriptions should cover all 16 official priority languages');
 assert.deepEqual(
   localizedSeoLanguages,
-  ['en', 'fr', 'es', 'de', 'it', 'pt', 'ar', 'tr', 'ja', 'ko', 'zh', 'ru', 'hi', 'nl', 'pl', 'sv', 'vi', 'id', 'th', 'el', 'he', 'cs', 'ro', 'da', 'fi', 'uk', 'bn', 'nb'],
-  'SEO language coverage should match the supported 28-language list'
+  ['en', 'fr', 'es', 'de', 'it', 'pt', 'ar', 'tr', 'ja', 'ko', 'zh', 'ru', 'hi', 'nl', 'pl', 'id'],
+  'SEO language coverage should match the 16 official priority languages'
 );
 assert.ok(appSource.includes("setMetaContent('meta[name=\"description\"]', description)"), 'active page should update its description');
 assert.ok(appSource.includes("setMetaContent('meta[property=\"og:title\"]', title)"), 'active page should update Open Graph title');
@@ -38,7 +38,7 @@ assert.ok(seoMetadata.includes("const FALLBACK = COPY.en"), 'unknown languages s
 const packageJson = readFileSync(new URL('../package.json', import.meta.url), 'utf8');
 assert.ok(packageJson.includes('npx tsx scripts/generate-seo-pages.ts'), 'both production build scripts should generate static SEO pages');
 
-console.log('Dynamic SEO metadata checks passed: 28 locales and social metadata updates are covered.');
+console.log('Dynamic SEO metadata checks passed: 16 priority locales and social metadata updates are covered.');
 
 const corpusScript = readFileSync(new URL('./prepare_russian_native_bank.py', import.meta.url), 'utf8');
 assert.ok(corpusScript.includes('EXPECTED_SHA256'), 'Russian conversion must pin raw source checksum');

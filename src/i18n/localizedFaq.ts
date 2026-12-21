@@ -1,7 +1,6 @@
 import { LanguageCode } from '../types';
 import { FAQItem, COMPREHENSIVE_FAQ_LIST } from '../data/faqData';
-import { ADDED_FAQ } from './addedFaq';
-import { canonicalLanguage } from './addedLanguages';
+import { canonicalLanguage, OFFICIAL_DATA_KEYS } from './localeRegistry';
 
 /**
  * FAQ content is authored in French in faqData.ts. Keep explicit translations
@@ -510,14 +509,35 @@ const HE_FAQ: Array<Pick<FAQItem, 'q' | 'a'>> = [
 {q:'איך מדווחים על בעיה או מציעים שיפור?',a:'שתפו הצעות במאגר הפרויקט או הציעו ארכיטיפים חדשים לגרסאות הבאות.'}
 ];
 export function getLocalizedFaq(requestedLanguage: LanguageCode): FAQItem[] {
-  const language = canonicalLanguage(requestedLanguage) as LanguageCode;
+  const language = canonicalLanguage(requestedLanguage);
   if (language === 'fr') return COMPREHENSIVE_FAQ_LIST;
-  const translations = ADDED_FAQ[language] || (language === 'en' ? EN_FAQ : language === 'es' ? ES_FAQ : language === 'de' ? DE_FAQ : language === 'it' ? IT_FAQ : language === 'pt' ? PT_FAQ : language === 'nl' ? NL_FAQ : language === 'tr' ? TR_FAQ : language === 'ar' ? AR_FAQ : language === 'ja' ? JA_FAQ : language === 'ko' ? KO_FAQ : language === 'zh' ? ZH_FAQ : language === 'ru' ? RU_FAQ : language === 'hi' ? HI_FAQ : language === 'pl' ? PL_FAQ : language === 'sv' ? SV_FAQ : language === 'vi' ? VI_FAQ : language === 'id' ? ID_FAQ : language === 'th' ? TH_FAQ : language === 'el' ? EL_FAQ : language === 'ro' ? RO_FAQ : language === 'da' ? DA_FAQ : language === 'fi' ? FI_FAQ : language === 'cs' ? CS_FAQ : language === 'he' ? HE_FAQ : null);
-  if (!translations) return COMPREHENSIVE_FAQ_LIST;
+  const translations =
+    language === 'en' ? EN_FAQ :
+    language === 'es' ? ES_FAQ :
+    language === 'de' ? DE_FAQ :
+    language === 'it' ? IT_FAQ :
+    language === 'pt' ? PT_FAQ :
+    language === 'nl' ? NL_FAQ :
+    language === 'tr' ? TR_FAQ :
+    language === 'ar' ? AR_FAQ :
+    language === 'ja' ? JA_FAQ :
+    language === 'ko' ? KO_FAQ :
+    language === 'zh' ? ZH_FAQ :
+    language === 'ru' ? RU_FAQ :
+    language === 'hi' ? HI_FAQ :
+    language === 'pl' ? PL_FAQ :
+    language === 'id' ? ID_FAQ :
+    null;
+  if (!translations) {
+    return COMPREHENSIVE_FAQ_LIST.map((item, index) => ({
+      ...item,
+      ...(EN_FAQ[index] || {}),
+    }));
+  }
   return COMPREHENSIVE_FAQ_LIST.map((item, index) => ({
     ...item,
     ...(translations[index] || {}),
   }));
 }
 
-export const FAQ_TRANSLATED_LANGUAGES = ['en', 'es', 'de', 'it', 'pt', 'nl', 'tr', 'ar', 'ja', 'ko', 'zh', 'ru', 'hi', 'pl', 'sv', 'vi', 'id', 'th', 'el', 'ro', 'da', 'fi', 'cs', 'he', 'uk', 'bn', 'nb'] as const;
+export const FAQ_TRANSLATED_LANGUAGES = [...OFFICIAL_DATA_KEYS] as const;

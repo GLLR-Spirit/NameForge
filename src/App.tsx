@@ -7,9 +7,14 @@ const GeneratorsListView = lazy(() => import('./views/GeneratorsListView').then(
 const GeneratorDetailView = lazy(() => import('./views/GeneratorDetailView').then((module) => ({ default: module.GeneratorDetailView })));
 const MyNamesView = lazy(() => import('./views/MyNamesView').then((module) => ({ default: module.MyNamesView })));
 const CreativeStudioView = lazy(() => import('./views/CreativeStudioView').then((module) => ({ default: module.CreativeStudioView })));
+const CatalogExplorerView = lazy(() => import('./views/CatalogExplorerView').then((module) => ({ default: module.CatalogExplorerView })));
 import { GeneratorId } from './types';
 import { GENERATORS_METADATA, ALL_GENERATORS_LIST } from './data/generators';
-import { applySettingsToDOM, getAppSettings, subscribeToSettings, SUPPORTED_LANGUAGES } from './services/settings';
+import { CATALOG_FAMILIES_BY_ID } from './data/catalog/families/familiesData';
+import { CatalogFamilyId } from './data/catalog/catalogTypes';
+import { CATALOG_MANIFEST } from './data/catalog/catalogManifest';
+import { applySettingsToDOM, getAppSettings, subscribeToSettings } from './services/settings';
+import { resolveLocaleDirection } from './i18n/localeRegistry';
 import { getShellLabels } from './i18n/shell';
 import { getOpenGraphLocale, getSeoDescription, setMetaContent } from './i18n/seoMetadata';
 import { CreativeStudioTransferContext } from './types/nameInsight';
@@ -28,6 +33,7 @@ export const App: React.FC = () => {
   const [currentView, setCurrentView] = useState<string>('home');
   const [currentGenerator, setCurrentGenerator] = useState<GeneratorId>('fantasy');
   const [generatorsCategory, setGeneratorsCategory] = useState<string>('all');
+  const [catalogFamily, setCatalogFamily] = useState<CatalogFamilyId | 'all'>('all');
   const [styleStudioText, setStyleStudioText] = useState<string>('NameForge');
   const [studioContext, setStudioContext] = useState<CreativeStudioTransferContext | undefined>(undefined);
   const [settings, setSettings] = useState(getAppSettings());
@@ -137,6 +143,18 @@ export const App: React.FC = () => {
       setCurrentView('generators');
       return;
     }
+    if (route === 'categories' || route.startsWith('categories/')) {
+      const requestedFamily = route.startsWith('categories/')
+        ? decodeURIComponent(route.slice('categories/'.length)).split('/')[0]
+        : '';
+      if (requestedFamily && CATALOG_FAMILIES_BY_ID[requestedFamily as CatalogFamilyId]) {
+        setCatalogFamily(requestedFamily as CatalogFamilyId);
+      } else {
+        setCatalogFamily('all');
+      }
+      setCurrentView('categories');
+      return;
+    }
     if (route === 'my-names') {
       setCurrentView('my-names');
       return;
@@ -203,6 +221,19 @@ export const App: React.FC = () => {
       window.history.pushState(null, '', withAppBasePath(nextFamily === 'all' ? '/generators' : '/generators?category=' + encodeURIComponent(nextFamily)));
       setCurrentView('generators');
       scrollToTop();
+    } else if (view === 'categories') {
+      const nextFam =
+        typeof generatorId === 'string' && CATALOG_FAMILIES_BY_ID[generatorId as CatalogFamilyId]
+          ? (generatorId as CatalogFamilyId)
+          : 'all';
+      setCatalogFamily(nextFam);
+      window.history.pushState(
+        null,
+        '',
+        withAppBasePath(nextFam === 'all' ? '/categories' : '/categories/' + encodeURIComponent(nextFam))
+      );
+      setCurrentView('categories');
+      scrollToTop();
     } else if (view === 'my-names') {
       window.history.pushState(null, '', withAppBasePath('/my-names'));
       setCurrentView('my-names');
@@ -233,9 +264,8 @@ export const App: React.FC = () => {
 
   // Keep the browser's language and reading direction synchronized with the selected language.
   useEffect(() => {
-    const languageMeta = SUPPORTED_LANGUAGES.find((language) => language.code === settings.language);
     document.documentElement.lang = settings.language;
-    document.documentElement.dir = languageMeta?.dir || 'ltr';
+    document.documentElement.dir = resolveLocaleDirection(settings.language);
   }, [settings.language]);
 
   // Keep canonical metadata synchronized when the user navigates with browser history.
@@ -255,9 +285,18 @@ export const App: React.FC = () => {
   // will still see the safe default metadata from index.html.
   useEffect(() => {
     const labels = getShellLabels(settings.language);
+    const activeCatalogFamilyMeta =
+      currentView === 'categories' && catalogFamily !== 'all'
+        ? CATALOG_FAMILIES_BY_ID[catalogFamily]
+        : undefined;
+    const isFrUi = settings.language === 'fr';
+    const catalogCountLabel = CATALOG_MANIFEST.totalCategories.toLocaleString(isFrUi ? 'fr-FR' : 'en-US');
     const titles: Record<string, string> = {
-      home: `NameForge — ${ALL_GENERATORS_LIST.length} ${labels.pageTitles.home}`,
-      generators: `${labels.pageTitles.generators} (${ALL_GENERATORS_LIST.length}) — NameForge`,
+      home: `NameForge — ${catalogCountLabel} ${labels.pageTitles.home}`,
+      generators: `${labels.pageTitles.generators} (${catalogCountLabel}) — NameForge`,
+      categories: activeCatalogFamilyMeta
+        ? `${isFrUi ? activeCatalogFamilyMeta.name : activeCatalogFamilyMeta.name_en} — ${isFrUi ? 'Catégories' : 'Categories'} | NameForge`
+        : `${catalogCountLabel} ${isFrUi ? `Catégories en ${CATALOG_MANIFEST.familyCount} familles` : `Categories across ${CATALOG_MANIFEST.familyCount} families`} — NameForge`,
       'my-names': `${labels.pageTitles.myNames} — NameForge`,
       'creative-studio': `${labels.pageTitles.styleStudio} — NameForge`,
     };
@@ -268,16 +307,25 @@ export const App: React.FC = () => {
     const title = currentView === 'generator-detail'
       ? `${generatorTitle} | NameForge`
       : titles[currentView] || 'NameForge';
-    const description = getSeoDescription(
-      (currentView === 'creative-studio' ? 'style-studio' : currentView) as
-        | 'home'
-        | 'generators'
-        | 'my-names'
-        | 'style-studio'
-        | 'generator-detail',
-      settings.language,
-      currentView === 'creative-studio' ? labels.pageTitles.styleStudio : generatorTitle
-    );
+    const description =
+      currentView === 'categories'
+        ? activeCatalogFamilyMeta
+          ? isFrUi
+            ? activeCatalogFamilyMeta.description
+            : activeCatalogFamilyMeta.description_en
+          : isFrUi
+          ? `Explorez les ${CATALOG_MANIFEST.totalCategories.toLocaleString('fr-FR')} catégories de générateurs de noms NameForge réparties en ${CATALOG_MANIFEST.familyCount} familles et ${CATALOG_MANIFEST.subfamilyCount} sous-familles, reliées aux ${ALL_GENERATORS_LIST.length} générateurs actifs.`
+          : `Explore NameForge's ${CATALOG_MANIFEST.totalCategories.toLocaleString('en-US')} name generator categories across ${CATALOG_MANIFEST.familyCount} families and ${CATALOG_MANIFEST.subfamilyCount} subfamilies, transparently mapped to ${ALL_GENERATORS_LIST.length} live generators.`
+        : getSeoDescription(
+            (currentView === 'creative-studio' ? 'style-studio' : currentView) as
+              | 'home'
+              | 'generators'
+              | 'my-names'
+              | 'style-studio'
+              | 'generator-detail',
+            settings.language,
+            currentView === 'creative-studio' ? labels.pageTitles.styleStudio : generatorTitle
+          );
 
     document.title = title;
     const canonicalUrl = new URL(window.location.pathname, window.location.origin).href;
@@ -297,7 +345,7 @@ export const App: React.FC = () => {
       page_location: window.location.href,
       page_path: window.location.pathname + window.location.search,
     });
-  }, [currentView, currentGenerator, settings.language, getLocalizedGeneratorTitle]);
+  }, [currentView, currentGenerator, catalogFamily, settings.language, getLocalizedGeneratorTitle]);
 
   return (
     <div className="nf-app-shell min-h-screen flex flex-col font-sans transition-colors duration-200">
@@ -305,7 +353,7 @@ export const App: React.FC = () => {
       <button
         type="button"
         onClick={() => document.getElementById('main-content')?.focus()}
-        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:start-2 focus:z-50 focus:px-4 focus:py-2 focus:bg-blue-600 dark:focus:bg-violet-600 focus:text-white focus:rounded-xl focus:shadow-xl focus:outline-none"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:start-2 focus:z-50 focus:px-4 focus:py-2 focus:bg-[var(--nf-primary)] focus:text-[var(--nf-primary-ink)] focus:rounded-[var(--nf-radius-md)] focus:shadow-lg focus:outline-none"
       >
         {getShellLabels(settings.language).skipToMain}
       </button>
@@ -320,13 +368,16 @@ export const App: React.FC = () => {
         <Suspense
           fallback={
             <div className="flex min-h-[40vh] items-center justify-center px-6" role="status" aria-live="polite">
-              <span className="text-sm text-slate-600 dark:text-slate-400">{getShellLabels(settings.language).loading}</span>
+              <span className="text-sm font-medium text-[var(--nf-muted)]">{getShellLabels(settings.language).loading}</span>
             </div>
           }
         >
           {currentView === 'home' && <HomeView onNavigate={handleNavigate} />}
           {currentView === 'generators' && (
             <GeneratorsListView onNavigate={handleNavigate} initialCategory={generatorsCategory} />
+          )}
+          {currentView === 'categories' && (
+            <CatalogExplorerView onNavigate={handleNavigate} initialFamily={catalogFamily} />
           )}
           {currentView === 'generator-detail' && (
             <GeneratorDetailView generatorId={currentGenerator} onNavigate={handleNavigate} />

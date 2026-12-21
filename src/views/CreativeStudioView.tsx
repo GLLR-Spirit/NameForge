@@ -18,6 +18,9 @@ import {
   Layers,
   CheckSquare,
   Palette,
+  Bookmark,
+  Trash2,
+  ArrowUpRight,
 } from 'lucide-react';
 import {
   UNICODE_STYLES,
@@ -43,6 +46,7 @@ import {
 } from '../services/usernameDesigner';
 import {
   DECORATIVE_SEPARATORS,
+  applyNameToBioTemplateContent,
   getBioCaptionTemplates,
   countBioCaptionCharacters,
   countBioCaptionLines,
@@ -56,9 +60,21 @@ import {
   SymbolCategory,
 } from '../services/textArtStudio';
 import { getAppSettings, saveAppSettings, subscribeToSettings } from '../services/settings';
+import { MAX_STUDIO_DESIGNS, upsertSavedName } from '../services/storage';
 import { getStudioLabel } from '../i18n/studio';
 import { getNameInsightSectionLabels } from '../i18n/nameInsightLabels';
 import { getCreativeStudioUiCopy } from '../i18n/moduleLabels';
+import { getStudioMyNamesUiCopy } from '../i18n/studioMyNamesUi';
+import {
+  getCreativeStudioCatalogBundle,
+  getLocalizedColorPresetName,
+  getLocalizedFontOptionLabel,
+  getLocalizedSymbolCategoryLabel,
+  getLocalizedTextureFillName,
+  getLocalizedUnicodeStyleName,
+  getLocalizedUsernameValidationErrors,
+  getLocalizedVisualEffectName,
+} from '../i18n/creativeStudioCatalogLabels';
 import { resolveCanonicalLocale } from '../i18n/localeRegistry';
 import { copyToClipboard } from '../utils/clipboard';
 import { getTextDirection } from '../utils/locale';
@@ -68,9 +84,10 @@ import { stripAppBasePath, withAppBasePath } from '../utils/sitePath';
 
 function resolveFontIdForLanguage(lang?: LanguageCode): string | null {
   if (!lang) return null;
-  if (lang === 'ar') return 'arabic';
-  if (lang === 'ja' || lang === 'zh' || lang === 'ko') return 'cjk';
-  if (lang === 'hi' || lang === 'bn') return 'devanagari';
+  const canonical = resolveCanonicalLocale(lang);
+  if (canonical === 'ar') return 'arabic';
+  if (canonical === 'ja' || canonical === 'zh-CN' || canonical === 'ko') return 'cjk';
+  if (canonical === 'hi') return 'devanagari';
   return null;
 }
 
@@ -113,13 +130,20 @@ interface SavedDesign {
   useGradient?: boolean;
 }
 
-const PRESETS = [
-  { name: 'Minimal', style: 'bold-sans', effect: '', prefix: '', suffix: '' },
-  { name: 'Royal', style: 'script', effect: 'pure-gold', prefix: '꧁༺ ', suffix: ' ༻꧂' },
-  { name: 'Cyber', style: 'monospace', effect: 'cyber-neon', prefix: '⟪ ', suffix: ' ⟫' },
-  { name: 'Gothic', style: 'fraktur', effect: 'chrome-titanium', prefix: '† ', suffix: ' †' },
-  { name: 'Cosmic', style: 'double-struck', effect: '', prefix: '✧･ﾟ ', suffix: ' ･ﾟ✧' },
-  { name: 'Gaming', style: 'bold-serif', effect: 'cyber-neon', prefix: '⚡ ', suffix: ' ⚡' },
+const PRESETS: Array<{
+  id: 'minimal' | 'royal' | 'cyber' | 'gothic' | 'cosmic' | 'gaming';
+  name: string;
+  style: string;
+  effect: string;
+  prefix: string;
+  suffix: string;
+}> = [
+  { id: 'minimal', name: 'Minimal', style: 'bold-sans', effect: '', prefix: '', suffix: '' },
+  { id: 'royal', name: 'Royal', style: 'script', effect: 'pure-gold', prefix: '꧁༺ ', suffix: ' ༻꧂' },
+  { id: 'cyber', name: 'Cyber', style: 'monospace', effect: 'cyber-neon', prefix: '⟪ ', suffix: ' ⟫' },
+  { id: 'gothic', name: 'Gothic', style: 'fraktur', effect: 'chrome-titanium', prefix: '† ', suffix: ' †' },
+  { id: 'cosmic', name: 'Cosmic', style: 'double-struck', effect: '', prefix: '✧･ﾟ ', suffix: ' ･ﾟ✧' },
+  { id: 'gaming', name: 'Gaming', style: 'bold-serif', effect: 'cyber-neon', prefix: '⟦ ', suffix: ' ⟧' },
 ];
 
 const FONT_OPTIONS = [
@@ -216,8 +240,6 @@ function parseToolFromLocation(): Tool {
 const SAMPLE_NAMES = ['Nova', 'Aether', 'Vex', 'Lumen', 'Raven', 'Onyx', 'Echo', 'Astra', 'Solenne', 'Kaelith'];
 
 export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContext, onNavigate }) => {
-  void onNavigate;
-
   const [language, setLanguage] = useState<string>(() => getAppSettings().language);
   const [light, setLight] = useState<boolean>(
     () => typeof document !== 'undefined' && document.documentElement.classList.contains('light')
@@ -231,8 +253,9 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
   }, []);
 
   const canonicalLanguage = resolveCanonicalLocale(language);
-  const templateLang = canonicalLanguage === 'fr' || canonicalLanguage === 'ar' ? canonicalLanguage : 'en';
   const t = getCreativeStudioUiCopy(canonicalLanguage);
+  const ui = getStudioMyNamesUiCopy(canonicalLanguage);
+  const catalogLabels = useMemo(() => getCreativeStudioCatalogBundle(canonicalLanguage), [canonicalLanguage]);
   const insightLabels = useMemo(() => getNameInsightSectionLabels(canonicalLanguage), [canonicalLanguage]);
   const dir = getTextDirection(language);
 
@@ -403,7 +426,16 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
 
   // Saved designs & status notice
   const [notice, setNotice] = useState<string>('');
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [savedToMyNamesFlash, setSavedToMyNamesFlash] = useState<boolean>(false);
+  const [showMyNamesLinkInNotice, setShowMyNamesLinkInNotice] = useState<boolean>(false);
+  const [showAllSavedDesigns, setShowAllSavedDesigns] = useState<boolean>(false);
+  const [confirmClearDesigns, setConfirmClearDesigns] = useState<boolean>(false);
+  const [inspectorTab, setInspectorTab] = useState<'appearance' | 'export'>('appearance');
+  const [batchMode, setBatchMode] = useState<boolean>(false);
+  const [designSearch, setDesignSearch] = useState<string>('');
   const noticeTimerRef = useRef<number | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
   const [saved, setSaved] = useState<SavedDesign[]>(() => {
     try {
       const parsed = JSON.parse(localStorage.getItem('nameforge.unified-designs.v1') || '[]');
@@ -429,17 +461,27 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
   useEffect(() => {
     return () => {
       if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
     };
   }, []);
 
-  const notify = (msg: string) => {
+  const notify = (msg: string, options?: { showMyNamesLink?: boolean }) => {
     setNotice(msg);
+    setShowMyNamesLinkInNotice(Boolean(options?.showMyNamesLink));
     if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
-    noticeTimerRef.current = window.setTimeout(() => setNotice(''), 1800);
+    noticeTimerRef.current = window.setTimeout(() => {
+      setNotice('');
+      setShowMyNamesLinkInNotice(false);
+    }, options?.showMyNamesLink ? 3200 : 1800);
   };
 
-  const handleCopy = async (text: string, customMessage?: string) => {
+  const handleCopy = async (text: string, customMessage?: string, key?: string) => {
     const ok = await copyToClipboard(text);
+    if (ok && key) {
+      setCopiedKey(key);
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopiedKey(null), 1500);
+    }
     notify(ok ? customMessage || t.copied : t.copyFailed);
   };
 
@@ -449,6 +491,18 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
   const transformedCore = style.transform(name || '');
   const output = prefix + transformedCore + suffix;
   const activeOutput = tool === 'bio' ? bio : output;
+
+  const [hasGeneratedNicks, setHasGeneratedNicks] = useState<boolean>(false);
+
+  const filteredSavedDesigns = useMemo(() => {
+    const q = designSearch.trim().toLocaleLowerCase();
+    if (!q) return saved;
+    return saved.filter(
+      (d) =>
+        d.name.toLocaleLowerCase().includes(q) ||
+        d.output.toLocaleLowerCase().includes(q)
+    );
+  }, [saved, designSearch]);
 
   const studioColorConfig: StudioColorConfig = useMemo(
     () => ({
@@ -485,15 +539,25 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
     [category, query, favorites, favoritesOnly]
   );
 
-  const visibleBatchStyles = useMemo(
-    () => filterUnicodeStyles(UNICODE_STYLES, batchQuery, batchCategory),
-    [batchQuery, batchCategory]
-  );
+  const visibleBatchStyles = useMemo(() => {
+    const trimmed = batchQuery.trim();
+    if (!trimmed) return filterUnicodeStyles(UNICODE_STYLES, '', batchCategory);
+    const normalizedNeedle = trimmed.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase();
+    return UNICODE_STYLES.filter((s) => {
+      if (batchCategory !== 'all' && s.category !== batchCategory) return false;
+      if (filterUnicodeStyles([s], batchQuery, batchCategory).length > 0) return true;
+      const localized = getLocalizedUnicodeStyleName(s.id, canonicalLanguage, s.name)
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLocaleLowerCase();
+      return localized.includes(normalizedNeedle);
+    });
+  }, [batchQuery, batchCategory, canonicalLanguage]);
 
   const templates = useMemo(() => {
-    const list = getBioCaptionTemplates(templateLang, bioKind);
+    const list = getBioCaptionTemplates(canonicalLanguage, bioKind);
     return bioCategory === 'all' ? list : list.filter((item) => item.category === bioCategory);
-  }, [templateLang, bioKind, bioCategory]);
+  }, [canonicalLanguage, bioKind, bioCategory]);
 
   const usernameValidation = useMemo(
     () => validateUsername(name || '', minLen, maxLen),
@@ -502,7 +566,7 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
 
   // Render live HD export canvas synchronized with preview colors and decorations
   useEffect(() => {
-    if (tool !== 'type' || !canvasRef.current) return;
+    if (tool !== 'type' || inspectorTab !== 'export' || !canvasRef.current) return;
     renderStyledTextToCanvas(canvasRef.current, {
       text: name ? transformedCore : 'NameForge',
       prefix: name ? prefix : '',
@@ -519,6 +583,7 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
     });
   }, [
     tool,
+    inspectorTab,
     name,
     transformedCore,
     prefix,
@@ -566,8 +631,28 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
       useCustomBg,
       useGradient,
     };
-    setSaved((prev) => [snapshot, ...prev].slice(0, 25));
-    notify(t.save);
+    setSaved((prev) => [snapshot, ...prev].slice(0, MAX_STUDIO_DESIGNS));
+    notify(ui.designSaved);
+  };
+
+  const saveToMyNames = (targetText: string, styleLabel?: string) => {
+    const clean = targetText.trim();
+    if (!clean) return;
+    const res = upsertSavedName({
+      name: clean,
+      generator: 'style-studio',
+      style: styleLabel || style.id,
+      saved: true,
+    });
+    if (res.status === 'limit_reached') {
+      notify(ui.limitReachedNames, { showMyNamesLink: true });
+      return;
+    }
+    if (res.status !== 'invalid') {
+      setSavedToMyNamesFlash(true);
+      window.setTimeout(() => setSavedToMyNamesFlash(false), 1800);
+      notify(ui.savedToMyNames, { showMyNamesLink: true });
+    }
   };
 
   const restoreDesign = (snapshot: SavedDesign) => {
@@ -650,6 +735,39 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
     URL.revokeObjectURL(url);
   };
 
+  const buildCurrentSvg = () =>
+    generateSvgCode(
+      name ? transformedCore : 'NameForge',
+      canvasFontSize,
+      fontOption.family,
+      effect ? effect.id : '',
+      textureId,
+      isTransparentBg,
+      letterSpacing,
+      {
+        prefix: name ? prefix : '',
+        suffix: name ? suffix : '',
+        colors: studioColorConfig,
+        isLightTheme: light,
+      }
+    );
+
+  const downloadSvgFile = () => {
+    const svg = buildCurrentSvg();
+    const safeFile = (name || 'nameforge')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-_]+/gi, '-')
+      .replace(/^-+|-+$/g, '') || 'nameforge';
+    const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `${safeFile}-design.svg`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+    notify(ui.svgDownloaded);
+  };
+
   const tools: [Tool, string, React.ElementType][] = [
     ['type', t.type, Type],
     ['nickname', t.nick, Dices],
@@ -693,15 +811,15 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
   return (
     <section dir={dir} className="nf-page nf-page-layout nf-creative-studio py-7 sm:py-9">
       <div className="nf-container">
-        <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <header className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-[var(--nf-border)] pb-5">
           <div className="nf-studio-title-block min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[var(--nf-primary)]">
-              {t.eyebrow}
-            </p>
-            <h1 className="mt-1.5 text-3xl font-black tracking-tight text-[var(--nf-ink)] sm:text-4xl">
+            <h1
+              className="text-3xl font-bold tracking-tight text-[var(--nf-ink)] sm:text-4xl"
+              style={{ fontFamily: 'var(--nf-font-display)' }}
+            >
               {t.title}
             </h1>
-            <p className="mt-1.5 max-w-2xl text-sm text-[var(--nf-muted)]">{t.subtitle}</p>
+            <p className="mt-1.5 max-w-2xl text-sm text-[var(--nf-muted)] leading-relaxed">{t.subtitle}</p>
           </div>
 
           <div className="nf-studio-header-actions flex flex-wrap items-center gap-2">
@@ -733,23 +851,41 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
         </header>
 
         {/* Shared Primary Name Input */}
-        <div className="nf-surface nf-studio-input-card mb-5 p-4 sm:p-5">
-          <label
-            htmlFor="designer-name"
-            className="mb-2 block text-xs font-bold uppercase tracking-wider text-[var(--nf-primary)]"
-          >
-            {t.name}
-          </label>
+        <div className="nf-surface nf-studio-input-card mb-5 p-4 sm:p-5 rounded-[var(--nf-radius-card)]">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <label
+              htmlFor="designer-name"
+              className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] rtl:tracking-normal text-[var(--nf-accent-ink)]"
+            >
+              {t.name}
+            </label>
+            <span className="font-mono text-[11px] tabular-nums text-[var(--nf-subtle)]">
+              {name.length}/80
+            </span>
+          </div>
           <div className="flex flex-col gap-2.5 sm:flex-row">
-            <input
-              id="designer-name"
-              data-testid="unified-name-input"
-              value={name}
-              maxLength={80}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={t.placeholder}
-              className="nf-input min-w-0 flex-1 px-4 py-2.5 text-lg font-semibold"
-            />
+            <div className="relative min-w-0 flex-1">
+              <input
+                id="designer-name"
+                data-testid="unified-name-input"
+                value={name}
+                maxLength={80}
+                onChange={(e) => setName(e.target.value)}
+                placeholder={t.placeholder}
+                className={`nf-input w-full ps-4 ${name ? 'pe-10' : 'pe-4'} py-2.5 text-lg font-semibold`}
+                style={{ fontFamily: 'var(--nf-font-display)' }}
+              />
+              {name && (
+                <button
+                  type="button"
+                  onClick={() => setName('')}
+                  aria-label={ui.clearName}
+                  className="absolute end-2.5 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-[var(--nf-subtle)] hover:bg-[var(--nf-surface-muted)] hover:text-[var(--nf-ink)] cursor-pointer"
+                >
+                  <X size={16} aria-hidden="true" />
+                </button>
+              )}
+            </div>
             <button
               type="button"
               onClick={() => {
@@ -769,11 +905,11 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
         {activeStudioContext && (
           <div
             data-testid="studio-transferred-context"
-            className="nf-surface mb-5 p-4"
+            className="nf-surface mb-5 p-4 rounded-[var(--nf-radius-card)] border-s-4 border-s-[var(--nf-accent)]"
           >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--nf-border)] pb-3">
               <div className="min-w-0">
-                <p className="text-xs font-bold uppercase tracking-wider text-[var(--nf-primary)]">
+                <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--nf-accent-ink)]">
                   {insightLabels.studioContext.transferredTitle}
                 </p>
                 <p className="mt-0.5 text-xs text-[var(--nf-muted)]">
@@ -866,8 +1002,8 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
 
         <div className="nf-studio-workspace">
           {/* Left Navigation & Quick Presets */}
-          <aside className="nf-surface nf-studio-tools p-3.5" aria-label={t.tools}>
-            <p className="px-2.5 pb-2 text-[10px] font-bold uppercase tracking-widest text-[var(--nf-subtle)]">
+          <aside className="nf-surface nf-studio-tools p-3.5 rounded-[var(--nf-radius-card)]" aria-label={t.tools}>
+            <p className="px-2.5 pb-2 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] rtl:tracking-normal text-[var(--nf-subtle)]">
               {t.tools}
             </p>
             <nav aria-label={t.tools} className="grid grid-cols-2 gap-1.5 md:grid-cols-1">
@@ -878,7 +1014,7 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
                   onClick={() => selectTool(id)}
                   data-testid={`creative-studio-tool-${id}`}
                   aria-pressed={tool === id}
-                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-start text-sm font-semibold transition-colors cursor-pointer ${
+                  className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-start text-sm font-semibold transition-colors cursor-pointer ${
                     tool === id
                       ? 'nf-btn-primary border-transparent'
                       : 'text-[var(--nf-muted)] hover:bg-[var(--nf-surface-muted)] hover:text-[var(--nf-ink)]'
@@ -891,13 +1027,13 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
             </nav>
 
             <div className="mt-5 border-t border-[var(--nf-border)] pt-4">
-              <p className="px-1 text-[10px] font-bold uppercase tracking-widest text-[var(--nf-subtle)]">
+              <p className="px-1 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] rtl:tracking-normal text-[var(--nf-subtle)]">
                 {t.presetsHeading}
               </p>
               <div className="mt-2 grid grid-cols-2 gap-1.5">
                 {PRESETS.map((preset) => (
                   <button
-                    key={preset.name}
+                    key={preset.id}
                     type="button"
                     onClick={() => {
                       setStyleId(preset.style);
@@ -908,7 +1044,7 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
                     }}
                     className="nf-btn-secondary px-2 py-2 text-xs cursor-pointer"
                   >
-                    {preset.name}
+                    {catalogLabels.presets[preset.id]}
                   </button>
                 ))}
               </div>
@@ -917,14 +1053,16 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
 
           {/* Center Canvas & Active Tool Workspace */}
           <div className="nf-studio-canvas space-y-4">
-            {/* Live Preview Card */}
-            <section className="nf-surface nf-studio-preview overflow-hidden">
-              <div className="flex items-center justify-between border-b border-[var(--nf-border)] px-4 py-3">
-                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--nf-primary)]">
+            {/* Live Preview Specimen Stage */}
+            <section className="nf-surface nf-studio-preview overflow-hidden rounded-[var(--nf-radius-card)]">
+              <div className="flex items-center justify-between border-b border-[var(--nf-border)] bg-[var(--nf-surface-muted)] px-4 py-2.5">
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] rtl:tracking-normal text-[var(--nf-accent-ink)]">
                   {t.preview}
                 </p>
                 {tool !== 'bio' && effect && (
-                  <span className="text-xs font-medium text-[var(--nf-muted)]">{effect.name}</span>
+                  <span className="font-mono text-[11px] font-medium text-[var(--nf-muted)]">
+                    {getLocalizedVisualEffectName(effect.id, canonicalLanguage, effect.name)}
+                  </span>
                 )}
               </div>
 
@@ -973,19 +1111,29 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
                 )}
               </div>
 
-              <div className="flex flex-wrap gap-2.5 border-t border-[var(--nf-border)] p-3.5">
+              <div className="grid grid-cols-2 gap-2 border-t border-[var(--nf-border)] p-3.5 sm:flex sm:flex-wrap sm:gap-2.5">
                 <button
                   type="button"
-                  onClick={() => void handleCopy(activeOutput)}
-                  className="nf-btn-primary inline-flex flex-1 items-center justify-center gap-2 px-4 py-2.5 text-sm cursor-pointer"
+                  onClick={() => void handleCopy(activeOutput, undefined, 'main-output')}
+                  className="nf-btn-primary col-span-2 inline-flex sm:flex-1 items-center justify-center gap-2 px-4 py-2.5 text-sm cursor-pointer"
                 >
-                  <Copy size={15} />
-                  <span>{t.copy}</span>
+                  {copiedKey === 'main-output' ? <Check size={15} /> : <Copy size={15} />}
+                  <span>{copiedKey === 'main-output' ? t.copied : t.copy}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => saveToMyNames(tool === 'bio' ? bio : name || activeOutput, tool === 'bio' ? bioKind : style.id)}
+                  className={`nf-btn-secondary inline-flex items-center justify-center gap-2 px-3.5 py-2.5 text-xs sm:text-sm cursor-pointer ${
+                    savedToMyNamesFlash ? 'border-[var(--nf-primary)] text-[var(--nf-accent-ink)]' : ''
+                  }`}
+                >
+                  {savedToMyNamesFlash ? <Check size={15} /> : <Bookmark size={15} />}
+                  <span className="truncate">{savedToMyNamesFlash ? ui.savedToMyNames : ui.saveToMyNames}</span>
                 </button>
                 <button
                   type="button"
                   onClick={exportTxt}
-                  className="nf-btn-secondary inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm cursor-pointer"
+                  className="nf-btn-secondary inline-flex items-center justify-center gap-2 px-3.5 py-2.5 text-xs sm:text-sm cursor-pointer"
                 >
                   <Download size={15} />
                   <span>{t.export}</span>
@@ -993,487 +1141,413 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
               </div>
             </section>
 
-            {/* Typography Extended Workspace: Colors & Palette, Fonts, Textures, HD PNG/SVG/CSS Export + Batch Unicode Explorer */}
+            {/* Unified 2-Tab Typography Inspector: Appearance (Colors + Fonts + Textures) & Export (HD PNG/SVG/TXT/CSS) */}
             {tool === 'type' && (
-              <div className="space-y-4">
-                <section className="nf-surface p-4 sm:p-5" aria-label={t.colorsSectionTitle}>
-                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="flex items-center gap-2 text-base font-bold text-[var(--nf-ink)]">
-                      <Palette size={17} className="text-[var(--nf-primary)]" aria-hidden="true" />
-                      <span>{t.colorsSectionTitle}</span>
-                    </h2>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className="rounded-md border px-2 py-0.5 text-[11px] font-bold tabular-nums"
-                        style={
-                          contrastInfo.level === 'low'
-                            ? {
-                                backgroundColor: 'var(--nf-warning-bg)',
-                                borderColor: 'var(--nf-warning-border)',
-                                color: 'var(--nf-warning)',
-                              }
-                            : {
-                                backgroundColor: 'var(--nf-success-bg)',
-                                borderColor: 'var(--nf-success-border)',
-                                color: 'var(--nf-success)',
-                              }
-                        }
-                      >
-                        {t.contrastLabel}: {contrastInfo.ratio}:1 · {contrastInfo.level}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={resetColorsToAuto}
-                        className="nf-btn-secondary px-2.5 py-1 text-xs cursor-pointer"
-                      >
-                        {t.resetColors}
-                      </button>
-                    </div>
-                  </div>
+              <section
+                className="nf-surface overflow-hidden rounded-[var(--nf-radius-card)]"
+                aria-label={`${ui.tabAppearance} · ${ui.tabExport}`}
+              >
+                <div
+                  role="tablist"
+                  className="flex items-center border-b border-[var(--nf-border)] bg-[var(--nf-surface-muted)] p-1.5 gap-1.5"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={inspectorTab === 'appearance'}
+                    onClick={() => setInspectorTab('appearance')}
+                    className={`flex-1 inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
+                      inspectorTab === 'appearance'
+                        ? 'bg-[var(--nf-surface)] text-[var(--nf-ink)] shadow-sm border border-[var(--nf-border)]'
+                        : 'text-[var(--nf-muted)] hover:text-[var(--nf-ink)] border border-transparent'
+                    }`}
+                  >
+                    <Palette size={15} className={inspectorTab === 'appearance' ? 'text-[var(--nf-accent-ink)]' : ''} aria-hidden="true" />
+                    <span>{ui.tabAppearance}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={inspectorTab === 'export'}
+                    onClick={() => setInspectorTab('export')}
+                    className={`flex-1 inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
+                      inspectorTab === 'export'
+                        ? 'bg-[var(--nf-surface)] text-[var(--nf-ink)] shadow-sm border border-[var(--nf-border)]'
+                        : 'text-[var(--nf-muted)] hover:text-[var(--nf-ink)] border border-transparent'
+                    }`}
+                  >
+                    <Layers size={15} className={inspectorTab === 'export' ? 'text-[var(--nf-accent-ink)]' : ''} aria-hidden="true" />
+                    <span>{ui.tabExport}</span>
+                  </button>
+                </div>
 
-                  <div className="mb-3 flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      aria-pressed={colorMode === 'auto'}
-                      onClick={() => setColorMode('auto')}
-                      className={`px-3 py-1.5 text-xs cursor-pointer ${
-                        colorMode === 'auto' ? 'nf-btn-primary' : 'nf-btn-secondary'
-                      }`}
-                    >
-                      {t.colorModeAuto}
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={colorMode === 'custom'}
-                      onClick={() => setColorMode('custom')}
-                      className={`px-3 py-1.5 text-xs cursor-pointer ${
-                        colorMode === 'custom' ? 'nf-btn-primary' : 'nf-btn-secondary'
-                      }`}
-                    >
-                      {t.colorModeCustom}
-                    </button>
-                  </div>
-
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    <label className="nf-panel flex items-center justify-between gap-2 p-2.5 text-xs font-semibold text-[var(--nf-ink)]">
-                      <span>{t.primaryTextColorLabel}</span>
-                      <span className="flex items-center gap-1.5">
-                        <span className="font-mono text-[11px] text-[var(--nf-muted)]">{textColor}</span>
-                        <input
-                          type="color"
-                          aria-label={t.primaryTextColorLabel}
-                          value={textColor}
-                          onChange={(e) => {
-                            setColorMode('custom');
-                            setTextColor(e.target.value);
-                          }}
-                          className="h-7 w-9 cursor-pointer rounded border border-[var(--nf-border)] bg-transparent p-0"
-                        />
-                      </span>
-                    </label>
-
-                    <label className="nf-panel flex items-center justify-between gap-2 p-2.5 text-xs font-semibold text-[var(--nf-ink)]">
-                      <span>{t.secondaryColorLabel}</span>
-                      <span className="flex items-center gap-1.5">
-                        <span className="font-mono text-[11px] text-[var(--nf-muted)]">{secondaryColor}</span>
-                        <input
-                          type="color"
-                          aria-label={t.secondaryColorLabel}
-                          value={secondaryColor}
-                          onChange={(e) => {
-                            setColorMode('custom');
-                            setSecondaryColor(e.target.value);
-                            setUseGradient(true);
-                          }}
-                          className="h-7 w-9 cursor-pointer rounded border border-[var(--nf-border)] bg-transparent p-0"
-                        />
-                      </span>
-                    </label>
-
-                    <label className="nf-panel flex items-center justify-between gap-2 p-2.5 text-xs font-semibold text-[var(--nf-ink)]">
-                      <span>{t.accentColorLabel}</span>
-                      <span className="flex items-center gap-1.5">
-                        <span className="font-mono text-[11px] text-[var(--nf-muted)]">{accentColor}</span>
-                        <input
-                          type="color"
-                          aria-label={t.accentColorLabel}
-                          value={accentColor}
-                          onChange={(e) => {
-                            setColorMode('custom');
-                            setAccentColor(e.target.value);
-                          }}
-                          className="h-7 w-9 cursor-pointer rounded border border-[var(--nf-border)] bg-transparent p-0"
-                        />
-                      </span>
-                    </label>
-
-                    <label className="nf-panel flex items-center justify-between gap-2 p-2.5 text-xs font-semibold text-[var(--nf-ink)]">
-                      <span>{t.backgroundColorLabel}</span>
-                      <span className="flex items-center gap-1.5">
-                        <span className="font-mono text-[11px] text-[var(--nf-muted)]">{backgroundColor}</span>
-                        <input
-                          type="color"
-                          aria-label={t.backgroundColorLabel}
-                          value={backgroundColor}
-                          onChange={(e) => {
-                            setUseCustomBg(true);
-                            setBackgroundColor(e.target.value);
-                          }}
-                          className="h-7 w-9 cursor-pointer rounded border border-[var(--nf-border)] bg-transparent p-0"
-                        />
-                      </span>
-                    </label>
-                  </div>
-
-                  <div className="mt-3 flex flex-wrap items-center gap-4">
-                    <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--nf-ink)] cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={useGradient}
-                        onChange={(e) => {
-                          setColorMode('custom');
-                          setUseGradient(e.target.checked);
-                        }}
-                        className="h-4 w-4 accent-[var(--nf-primary)]"
-                      />
-                      <span>{t.gradientToggleLabel}</span>
-                    </label>
-                    <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--nf-ink)] cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={useCustomBg}
-                        onChange={(e) => setUseCustomBg(e.target.checked)}
-                        className="h-4 w-4 accent-[var(--nf-primary)]"
-                      />
-                      <span>{t.customBgToggleLabel}</span>
-                    </label>
-                  </div>
-
-                  {contrastInfo.level === 'low' && (
-                    <p
-                      role="note"
-                      className="mt-2.5 text-xs font-medium"
-                      style={{ color: 'var(--nf-warning)' }}
-                    >
-                      {t.contrastLowTip}
-                    </p>
-                  )}
-
-                  <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[var(--nf-border)] pt-3">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--nf-subtle)] me-1">
-                      {t.palettePresetsLabel}:
-                    </span>
-                    {STUDIO_COLOR_PRESETS.map((preset) => (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        onClick={() => {
-                          setColorMode('custom');
-                          setTextColor(preset.textColor);
-                          setSecondaryColor(preset.secondaryColor);
-                          setAccentColor(preset.accentColor);
-                          setBackgroundColor(preset.backgroundColor);
-                          setUseCustomBg(true);
-                          setUseGradient(preset.useGradient);
-                        }}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--nf-border)] bg-[var(--nf-surface-muted)] px-2.5 py-1 text-xs font-semibold text-[var(--nf-ink)] hover:border-[var(--nf-primary)] cursor-pointer"
-                      >
-                        <span
-                          className="inline-block h-3 w-3 rounded-full border border-black/20"
-                          style={{
-                            background: preset.useGradient
-                              ? `linear-gradient(135deg, ${preset.textColor}, ${preset.secondaryColor})`
-                              : preset.textColor,
-                          }}
-                        />
-                        <span>{preset.name}</span>
-                      </button>
-                    ))}
-                  </div>
-                </section>
-
-                <section className="nf-surface p-4 sm:p-5">
-                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="flex items-center gap-2 text-base font-bold text-[var(--nf-ink)]">
-                      <Layers size={17} className="text-[var(--nf-primary)]" />
-                      <span>{t.canvasSectionTitle}</span>
-                    </h2>
-                    <span className="text-xs text-[var(--nf-muted)]">
-                      {getStudioLabel(language, 'exportTab')}
-                    </span>
-                  </div>
-
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <label className="block text-xs font-semibold text-[var(--nf-muted)]">
-                      {t.fontStackLabel}
-                      <select
-                        value={fontId}
-                        onChange={(e) => setFontId(e.target.value)}
-                        className="nf-input mt-1.5 w-full px-3 text-sm"
-                      >
-                        {FONT_OPTIONS.map((font) => (
-                          <option key={font.id} value={font.id}>
-                            {font.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-
-                    <label className="block text-xs font-semibold text-[var(--nf-muted)]">
-                      {getStudioLabel(language, 'textureMask')}
-                      <select
-                        value={textureId}
-                        onChange={(e) => setTextureId(e.target.value)}
-                        className="nf-input mt-1.5 w-full px-3 text-sm"
-                      >
-                        {TEXTURE_FILLS.map((tex) => (
-                          <option key={tex.id} value={tex.id}>
-                            {tex.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-
-                    <label className="block text-xs font-semibold text-[var(--nf-muted)]">
-                      {t.outlineSize}: {canvasFontSize}px
-                      <input
-                        type="range"
-                        min={24}
-                        max={84}
-                        value={canvasFontSize}
-                        onChange={(e) => setCanvasFontSize(Number(e.target.value))}
-                        className="mt-2 block w-full accent-[var(--nf-primary)]"
-                      />
-                    </label>
-
-                    <label className="block text-xs font-semibold text-[var(--nf-muted)]">
-                      {t.letterSpacingLabel}: {letterSpacing}px
-                      <input
-                        type="range"
-                        min={0}
-                        max={12}
-                        value={letterSpacing}
-                        onChange={(e) => setLetterSpacing(Number(e.target.value))}
-                        className="mt-2 block w-full accent-[var(--nf-primary)]"
-                      />
-                    </label>
-                  </div>
-
-                  <div className="mt-4 flex flex-wrap items-center gap-4 border-t border-[var(--nf-border)] pt-4">
-                    <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--nf-ink)] cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={isTransparentBg}
-                        onChange={(e) => setIsTransparentBg(e.target.checked)}
-                        className="h-4 w-4 accent-[var(--nf-primary)]"
-                      />
-                      <span>{getStudioLabel(language, 'transparentBg')}</span>
-                    </label>
-
-                    <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--nf-muted)]">
-                      <span>{getStudioLabel(language, 'exportQuality')}</span>
-                      <select
-                        value={exportScale}
-                        onChange={(e) => setExportScale(Number(e.target.value))}
-                        className="nf-input px-2.5 py-1 text-xs"
-                      >
-                        <option value={2}>2x Retina</option>
-                        <option value={3}>3x Ultra HD</option>
-                      </select>
-                    </label>
-                  </div>
-
-                  <div className="nf-panel mt-4 flex items-center justify-center overflow-hidden p-3">
-                    <canvas
-                      ref={canvasRef}
-                      className="max-h-40 w-auto object-contain"
-                      aria-label={t.canvasSectionTitle}
-                    />
-                  </div>
-
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (canvasRef.current) {
-                          downloadCanvasAsPng(canvasRef.current, activeOutput || 'nameforge');
-                        }
-                      }}
-                      className="nf-btn-primary inline-flex items-center gap-2 px-4 py-2 text-xs cursor-pointer"
-                    >
-                      <Download size={14} />
-                      <span>{getStudioLabel(language, 'exportPng')}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void handleCopy(
-                          generateSvgCode(
-                            name ? transformedCore : 'NameForge',
-                            canvasFontSize,
-                            fontOption.family,
-                            effect ? effect.id : '',
-                            textureId,
-                            isTransparentBg,
-                            letterSpacing,
-                            {
-                              prefix: name ? prefix : '',
-                              suffix: name ? suffix : '',
-                              colors: studioColorConfig,
-                              isLightTheme: light,
-                            }
-                          ),
-                          getStudioLabel(language, 'svgCopied')
-                        )
-                      }
-                      className="nf-btn-secondary inline-flex items-center gap-2 px-3.5 py-2 text-xs cursor-pointer"
-                    >
-                      <Code size={14} />
-                      <span>{getStudioLabel(language, 'copySvg')}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void handleCopy(
-                          generateCssCode(
-                            canvasFontSize,
-                            fontOption.family,
-                            letterSpacing,
-                            effect ? effect.id : '',
-                            textureId,
-                            studioColorConfig,
-                            light
-                          ),
-                          getStudioLabel(language, 'cssCopied')
-                        )
-                      }
-                      className="nf-btn-secondary inline-flex items-center gap-2 px-3.5 py-2 text-xs cursor-pointer"
-                    >
-                      <Code size={14} />
-                      <span>{getStudioLabel(language, 'copyCss')}</span>
-                    </button>
-                  </div>
-                </section>
-
-                {/* Batch Unicode Filter & Multi-Copy Explorer */}
-                <section className="nf-surface p-4 sm:p-5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="text-base font-bold text-[var(--nf-ink)]">{t.batchStylesTitle}</h2>
-                    {selectedBatchIds.length > 0 && (
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const joined = UNICODE_STYLES.filter((s) => selectedBatchIds.includes(s.id))
-                              .map((s) => `${prefix}${s.transform(name || 'NameForge')}${suffix}`)
-                              .join('\n');
-                            void handleCopy(joined);
-                          }}
-                          className="nf-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer"
-                        >
-                          <CheckSquare size={13} />
-                          <span>
-                            {getStudioLabel(language, 'copySelected')} ({selectedBatchIds.length})
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedBatchIds([])}
-                          className="nf-btn-secondary px-2.5 py-1.5 text-xs cursor-pointer"
-                        >
-                          {getStudioLabel(language, 'clearSelection')}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="mt-3 grid gap-2.5 sm:grid-cols-[minmax(0,1fr)_180px]">
-                    <div className="relative">
-                      <input
-                        type="text"
-                        value={batchQuery}
-                        onChange={(e) => setBatchQuery(e.target.value)}
-                        placeholder={getStudioLabel(language, 'styleSearchPlaceholder')}
-                        aria-label={getStudioLabel(language, 'styleSearchLabel')}
-                        className={`nf-input w-full px-3 ${batchQuery ? 'pe-9' : ''} text-sm`}
-                      />
-                      {batchQuery && (
-                        <button
-                          type="button"
-                          onClick={() => setBatchQuery('')}
-                          aria-label={getStudioLabel(language, 'clearInput')}
-                          className="absolute end-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-[var(--nf-subtle)] hover:text-[var(--nf-ink)] cursor-pointer"
-                        >
-                          <X size={14} aria-hidden="true" />
-                        </button>
-                      )}
-                    </div>
-                    <select
-                      value={batchCategory}
-                      onChange={(e) => setBatchCategory(e.target.value as UnicodeStyleFilterCategory)}
-                      aria-label={getStudioLabel(language, 'filterCategory')}
-                      className="nf-input px-3 text-sm"
-                    >
-                      <option value="all">{getStudioLabel(language, 'allCategories')}</option>
-                      <option value="formal">Formal</option>
-                      <option value="creative">Creative</option>
-                      <option value="gothic">Gothic</option>
-                      <option value="symbols">Symbols</option>
-                      <option value="fun">Fun</option>
-                    </select>
-                  </div>
-
-                  <div className="mt-3 grid max-h-72 gap-2 overflow-y-auto sm:grid-cols-2">
-                    {visibleBatchStyles.map((item) => {
-                      const previewText = prefix + item.transform(name || 'NameForge') + suffix;
-                      const isBatchChecked = selectedBatchIds.includes(item.id);
-                      return (
-                        <div
-                          key={item.id}
-                          className="nf-panel flex items-center justify-between gap-2 p-2.5"
-                        >
-                          <label className="flex min-w-0 flex-1 items-center gap-2 cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={isBatchChecked}
-                              onChange={() => toggleBatchSelect(item.id)}
-                              className="h-4 w-4 shrink-0 accent-[var(--nf-primary)]"
-                            />
-                            <span className="min-w-0">
-                              <span className="block truncate text-[11px] font-medium text-[var(--nf-muted)]">
-                                {item.name}
-                              </span>
-                              <span className="block truncate text-sm font-semibold text-[var(--nf-ink)]">
-                                {previewText}
-                              </span>
-                            </span>
-                          </label>
+                {inspectorTab === 'appearance' && (
+                  <div className="p-4 sm:p-5 space-y-5">
+                    {/* Colors & Palette */}
+                    <div>
+                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <button
                             type="button"
-                            onClick={() => void handleCopy(previewText)}
-                            aria-label={`${t.copy}: ${item.name}`}
-                            className="nf-btn-secondary shrink-0 px-2.5 py-1.5 text-xs cursor-pointer"
+                            aria-pressed={colorMode === 'auto'}
+                            onClick={() => setColorMode('auto')}
+                            className={`px-3 py-1.5 text-xs cursor-pointer ${
+                              colorMode === 'auto' ? 'nf-btn-primary' : 'nf-btn-secondary'
+                            }`}
                           >
-                            <Copy size={13} />
+                            {t.colorModeAuto}
+                          </button>
+                          <button
+                            type="button"
+                            aria-pressed={colorMode === 'custom'}
+                            onClick={() => setColorMode('custom')}
+                            className={`px-3 py-1.5 text-xs cursor-pointer ${
+                              colorMode === 'custom' ? 'nf-btn-primary' : 'nf-btn-secondary'
+                            }`}
+                          >
+                            {t.colorModeCustom}
                           </button>
                         </div>
-                      );
-                    })}
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums"
+                            style={
+                              contrastInfo.level === 'low'
+                                ? {
+                                    backgroundColor: 'var(--nf-warning-bg)',
+                                    borderColor: 'var(--nf-warning-border)',
+                                    color: 'var(--nf-warning)',
+                                  }
+                                : {
+                                    backgroundColor: 'var(--nf-success-bg)',
+                                    borderColor: 'var(--nf-success-border)',
+                                    color: 'var(--nf-success)',
+                                  }
+                            }
+                          >
+                            {t.contrastLabel}: {contrastInfo.ratio}:1
+                          </span>
+                          <button
+                            type="button"
+                            onClick={resetColorsToAuto}
+                            className="nf-btn-secondary px-2.5 py-1 text-xs cursor-pointer"
+                          >
+                            {t.resetColors}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid gap-2.5 sm:grid-cols-2">
+                        <label className="nf-panel flex items-center justify-between gap-2.5 px-3 py-2.5 text-xs font-semibold text-[var(--nf-ink)]">
+                          <span className="truncate">{t.primaryTextColorLabel}</span>
+                          <span className="flex shrink-0 items-center gap-2">
+                            <span className="font-mono text-[11px] whitespace-nowrap text-[var(--nf-muted)]">{textColor}</span>
+                            <input
+                              type="color"
+                              aria-label={t.primaryTextColorLabel}
+                              value={textColor}
+                              onChange={(e) => {
+                                setColorMode('custom');
+                                setTextColor(e.target.value);
+                              }}
+                              className="h-7 w-9 shrink-0 cursor-pointer rounded border border-[var(--nf-border)] bg-transparent p-0"
+                            />
+                          </span>
+                        </label>
+
+                        <label className="nf-panel flex items-center justify-between gap-2.5 px-3 py-2.5 text-xs font-semibold text-[var(--nf-ink)]">
+                          <span className="truncate">{t.secondaryColorLabel}</span>
+                          <span className="flex shrink-0 items-center gap-2">
+                            <span className="font-mono text-[11px] whitespace-nowrap text-[var(--nf-muted)]">{secondaryColor}</span>
+                            <input
+                              type="color"
+                              aria-label={t.secondaryColorLabel}
+                              value={secondaryColor}
+                              onChange={(e) => {
+                                setColorMode('custom');
+                                setSecondaryColor(e.target.value);
+                                setUseGradient(true);
+                              }}
+                              className="h-7 w-9 shrink-0 cursor-pointer rounded border border-[var(--nf-border)] bg-transparent p-0"
+                            />
+                          </span>
+                        </label>
+
+                        <label className="nf-panel flex items-center justify-between gap-2.5 px-3 py-2.5 text-xs font-semibold text-[var(--nf-ink)]">
+                          <span className="truncate">{t.accentColorLabel}</span>
+                          <span className="flex shrink-0 items-center gap-2">
+                            <span className="font-mono text-[11px] whitespace-nowrap text-[var(--nf-muted)]">{accentColor}</span>
+                            <input
+                              type="color"
+                              aria-label={t.accentColorLabel}
+                              value={accentColor}
+                              onChange={(e) => {
+                                setColorMode('custom');
+                                setAccentColor(e.target.value);
+                              }}
+                              className="h-7 w-9 shrink-0 cursor-pointer rounded border border-[var(--nf-border)] bg-transparent p-0"
+                            />
+                          </span>
+                        </label>
+
+                        <label className="nf-panel flex items-center justify-between gap-2.5 px-3 py-2.5 text-xs font-semibold text-[var(--nf-ink)]">
+                          <span className="truncate">{t.backgroundColorLabel}</span>
+                          <span className="flex shrink-0 items-center gap-2">
+                            <span className="font-mono text-[11px] whitespace-nowrap text-[var(--nf-muted)]">{backgroundColor}</span>
+                            <input
+                              type="color"
+                              aria-label={t.backgroundColorLabel}
+                              value={backgroundColor}
+                              onChange={(e) => {
+                                setUseCustomBg(true);
+                                setBackgroundColor(e.target.value);
+                              }}
+                              className="h-7 w-9 shrink-0 cursor-pointer rounded border border-[var(--nf-border)] bg-transparent p-0"
+                            />
+                          </span>
+                        </label>
+                      </div>
+
+                      <div className="mt-3 flex flex-wrap items-center gap-4">
+                        <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--nf-ink)] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={useGradient}
+                            onChange={(e) => {
+                              setColorMode('custom');
+                              setUseGradient(e.target.checked);
+                            }}
+                            className="h-4 w-4 accent-[var(--nf-primary)]"
+                          />
+                          <span>{t.gradientToggleLabel}</span>
+                        </label>
+                        <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--nf-ink)] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={useCustomBg}
+                            onChange={(e) => setUseCustomBg(e.target.checked)}
+                            className="h-4 w-4 accent-[var(--nf-primary)]"
+                          />
+                          <span>{t.customBgToggleLabel}</span>
+                        </label>
+                      </div>
+
+                      {contrastInfo.level === 'low' && (
+                        <p
+                          role="note"
+                          className="mt-2.5 text-xs font-medium"
+                          style={{ color: 'var(--nf-warning)' }}
+                        >
+                          {t.contrastLowTip}
+                        </p>
+                      )}
+
+                      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                        <span className="text-[11px] font-bold uppercase tracking-wider rtl:tracking-normal text-[var(--nf-subtle)] me-1">
+                          {t.palettePresetsLabel}:
+                        </span>
+                        {STUDIO_COLOR_PRESETS.map((preset) => (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() => {
+                              setColorMode('custom');
+                              setTextColor(preset.textColor);
+                              setSecondaryColor(preset.secondaryColor);
+                              setAccentColor(preset.accentColor);
+                              setBackgroundColor(preset.backgroundColor);
+                              setUseCustomBg(true);
+                              setUseGradient(preset.useGradient);
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--nf-border)] bg-[var(--nf-surface-muted)] px-2.5 py-1 text-xs font-semibold text-[var(--nf-ink)] hover:border-[var(--nf-primary)] cursor-pointer"
+                          >
+                            <span
+                              className="inline-block h-3 w-3 rounded-sm border border-black/20"
+                              style={{
+                                background: preset.useGradient
+                                  ? `linear-gradient(135deg, ${preset.textColor}, ${preset.secondaryColor})`
+                                  : preset.textColor,
+                              }}
+                            />
+                            <span>{getLocalizedColorPresetName(preset.id, canonicalLanguage, preset.name)}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Typography: Font Family, Texture Mask, Size & Spacing */}
+                    <div className="border-t border-[var(--nf-border)] pt-4 grid gap-3 sm:grid-cols-2">
+                      <label className="block text-xs font-semibold text-[var(--nf-muted)]">
+                        {t.fontStackLabel}
+                        <select
+                          value={fontId}
+                          onChange={(e) => setFontId(e.target.value)}
+                          className="nf-input mt-1.5 w-full px-3 text-sm"
+                        >
+                          {FONT_OPTIONS.map((font) => (
+                            <option key={font.id} value={font.id}>
+                              {getLocalizedFontOptionLabel(font.id, canonicalLanguage, font.name)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+
+                      <label className="block text-xs font-semibold text-[var(--nf-muted)]">
+                        {getStudioLabel(language, 'textureMask')}
+                        <select
+                          value={textureId}
+                          onChange={(e) => setTextureId(e.target.value)}
+                          className="nf-input mt-1.5 w-full px-3 text-sm"
+                        >
+                          {TEXTURE_FILLS.map((tex) => (
+                            <option key={tex.id} value={tex.id}>
+                              {getLocalizedTextureFillName(tex.id, canonicalLanguage, tex.name)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+
+                      <label className="block text-xs font-semibold text-[var(--nf-muted)]">
+                        {t.outlineSize}: {canvasFontSize}px
+                        <input
+                          type="range"
+                          min={24}
+                          max={84}
+                          value={canvasFontSize}
+                          onChange={(e) => setCanvasFontSize(Number(e.target.value))}
+                          className="mt-2 block w-full accent-[var(--nf-primary)]"
+                        />
+                      </label>
+
+                      <label className="block text-xs font-semibold text-[var(--nf-muted)]">
+                        {t.letterSpacingLabel}: {letterSpacing}px
+                        <input
+                          type="range"
+                          min={0}
+                          max={12}
+                          value={letterSpacing}
+                          onChange={(e) => setLetterSpacing(Number(e.target.value))}
+                          className="mt-2 block w-full accent-[var(--nf-primary)]"
+                        />
+                      </label>
+                    </div>
                   </div>
-                </section>
-              </div>
+                )}
+
+                {inspectorTab === 'export' && (
+                  <div className="p-4 sm:p-5 space-y-4">
+                    <div className="nf-panel flex min-h-[152px] items-center justify-center overflow-hidden p-3">
+                      <canvas
+                        ref={canvasRef}
+                        className="max-h-44 w-auto object-contain"
+                        aria-label={t.canvasSectionTitle}
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--nf-ink)] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={isTransparentBg}
+                          onChange={(e) => setIsTransparentBg(e.target.checked)}
+                          className="h-4 w-4 accent-[var(--nf-primary)]"
+                        />
+                        <span>{getStudioLabel(language, 'transparentBg')}</span>
+                      </label>
+
+                      <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--nf-muted)]">
+                        <span>{getStudioLabel(language, 'exportQuality')}</span>
+                        <select
+                          value={exportScale}
+                          onChange={(e) => setExportScale(Number(e.target.value))}
+                          className="nf-input ps-3 pe-8 py-1 text-xs"
+                        >
+                          <option value={2}>{catalogLabels.exportScales.scale2x}</option>
+                          <option value={3}>{catalogLabels.exportScales.scale3x}</option>
+                        </select>
+                      </label>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (canvasRef.current) {
+                            downloadCanvasAsPng(canvasRef.current, activeOutput || 'nameforge');
+                          }
+                        }}
+                        className="nf-btn-primary col-span-2 inline-flex items-center justify-center gap-2 px-4 py-2 text-xs cursor-pointer"
+                      >
+                        <Download size={14} />
+                        <span>{getStudioLabel(language, 'exportPng')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={downloadSvgFile}
+                        className="nf-btn-secondary inline-flex items-center justify-center gap-2 px-3.5 py-2 text-xs cursor-pointer"
+                      >
+                        <Download size={14} />
+                        <span>{ui.downloadSvg}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={exportTxt}
+                        className="nf-btn-secondary inline-flex items-center justify-center gap-2 px-3.5 py-2 text-xs cursor-pointer"
+                      >
+                        <Download size={14} />
+                        <span>{t.export}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopy(buildCurrentSvg(), getStudioLabel(language, 'svgCopied'), 'svg-copy')}
+                        className="nf-btn-secondary inline-flex items-center justify-center gap-2 px-3.5 py-2 text-xs cursor-pointer"
+                      >
+                        {copiedKey === 'svg-copy' ? <Check size={14} className="text-[var(--nf-success)]" /> : <Code size={14} />}
+                        <span>{getStudioLabel(language, 'copySvg')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void handleCopy(
+                            generateCssCode(
+                              canvasFontSize,
+                              fontOption.family,
+                              letterSpacing,
+                              effect ? effect.id : '',
+                              textureId,
+                              studioColorConfig,
+                              light
+                            ),
+                            getStudioLabel(language, 'cssCopied'),
+                            'css-copy'
+                          )
+                        }
+                        className="nf-btn-secondary inline-flex items-center justify-center gap-2 px-3.5 py-2 text-xs cursor-pointer"
+                      >
+                        {copiedKey === 'css-copy' ? <Check size={14} className="text-[var(--nf-success)]" /> : <Code size={14} />}
+                        <span>{getStudioLabel(language, 'copyCss')}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </section>
             )}
 
             {/* Nicknames Generator */}
             {tool === 'nickname' && (
-              <section className="nf-surface p-4 sm:p-5">
+              <section className="nf-surface p-4 sm:p-5 rounded-[var(--nf-radius-card)]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-lg font-bold text-[var(--nf-ink)]">{t.nick}</h2>
+                  <h2
+                    className="text-lg font-bold text-[var(--nf-ink)]"
+                    style={{ fontFamily: 'var(--nf-font-display)' }}
+                  >
+                    {t.nick}
+                  </h2>
                   {name && (
-                    <span className="text-xs font-medium text-[var(--nf-muted)]">
+                    <span className="font-mono text-xs font-medium text-[var(--nf-muted)]">
                       {usernameValidation.valid
                         ? `${t.validHandle} (${usernameValidation.length})`
-                        : `${usernameValidation.length} · ${usernameValidation.errors.join(', ')}`}
+                        : `${usernameValidation.length} · ${getLocalizedUsernameValidationErrors(usernameValidation.errors, canonicalLanguage).join(', ')}`}
                     </span>
                   )}
                 </div>
@@ -1485,13 +1559,13 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
                       type="button"
                       aria-pressed={nickStyle === v}
                       onClick={() => setNickStyle(v)}
-                      className={`rounded-lg border px-3 py-1.5 text-xs font-semibold capitalize cursor-pointer transition-colors ${
+                      className={`rounded-lg border px-3 py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
                         nickStyle === v
                           ? 'border-[var(--nf-primary)] bg-[var(--nf-primary-soft)] text-[var(--nf-primary)]'
                           : 'border-[var(--nf-border)] bg-[var(--nf-surface)] text-[var(--nf-muted)] hover:text-[var(--nf-ink)]'
                       }`}
                     >
-                      {v}
+                      {catalogLabels.usernameStyles[v]}
                     </button>
                   ))}
                 </div>
@@ -1549,7 +1623,8 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
                 <div className="mt-4 flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
+                      setHasGeneratedNicks(true);
                       setSuggestions(
                         generateUsernameSuggestions({
                           baseName: name,
@@ -1560,8 +1635,8 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
                           maxLength: maxLen,
                           quantity: 16,
                         })
-                      )
-                    }
+                      );
+                    }}
                     className="nf-btn-primary px-4 py-2 text-sm cursor-pointer"
                   >
                     {t.generate}
@@ -1569,10 +1644,11 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
                   {suggestions.length > 0 && (
                     <button
                       type="button"
-                      onClick={() => void handleCopy(suggestions.join('\n'))}
-                      className="nf-btn-secondary px-3.5 py-2 text-sm cursor-pointer"
+                      onClick={() => void handleCopy(suggestions.join('\n'), undefined, 'all-nicks')}
+                      className="nf-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-sm cursor-pointer"
                     >
-                      {t.copyAll}
+                      {copiedKey === 'all-nicks' ? <Check size={14} className="text-[var(--nf-success)]" /> : <Copy size={14} />}
+                      <span>{t.copyAll}</span>
                     </button>
                   )}
                 </div>
@@ -1587,11 +1663,20 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
                       <div className="flex shrink-0 items-center gap-1.5">
                         <button
                           type="button"
-                          onClick={() => void handleCopy(suggestion)}
+                          onClick={() => saveToMyNames(suggestion, nickStyle)}
+                          title={ui.saveNickname}
+                          aria-label={`${ui.saveNickname}: ${suggestion}`}
+                          className="nf-btn-secondary p-1.5 text-xs cursor-pointer"
+                        >
+                          <Bookmark size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopy(suggestion, undefined, `nick-${suggestion}`)}
                           aria-label={`${t.copy} ${suggestion}`}
                           className="nf-btn-secondary p-1.5 text-xs cursor-pointer"
                         >
-                          <Copy size={13} />
+                          {copiedKey === `nick-${suggestion}` ? <Check size={13} className="text-[var(--nf-success)]" /> : <Copy size={13} />}
                         </button>
                         <button
                           type="button"
@@ -1605,14 +1690,16 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
                   ))}
                 </div>
                 {suggestions.length === 0 && (
-                  <p className="mt-3 text-sm text-[var(--nf-muted)]">{t.noResults}</p>
+                  <p className="mt-3 text-sm text-[var(--nf-muted)]">
+                    {hasGeneratedNicks ? t.noResults : ui.nicknameHint}
+                  </p>
                 )}
               </section>
             )}
 
             {/* Bio & Captions Composer */}
             {tool === 'bio' && (
-              <section className="nf-surface p-4 sm:p-5">
+              <section className="nf-surface p-4 sm:p-5 rounded-[var(--nf-radius-card)]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex gap-2">
                     <button
@@ -1644,13 +1731,15 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
                         type="button"
                         aria-pressed={bioCategory === cat}
                         onClick={() => setBioCategory(cat)}
-                        className={`rounded-lg border px-2.5 py-1 text-xs capitalize cursor-pointer ${
+                        className={`rounded-lg border px-2.5 py-1 text-xs cursor-pointer ${
                           bioCategory === cat
                             ? 'border-[var(--nf-primary)] bg-[var(--nf-primary-soft)] text-[var(--nf-primary)]'
                             : 'border-[var(--nf-border)] text-[var(--nf-muted)]'
                         }`}
                       >
-                        {cat === 'all' ? t.allCategories : cat}
+                        {cat === 'all'
+                          ? t.allCategories
+                          : catalogLabels.bioCategories[cat as keyof typeof catalogLabels.bioCategories] ?? cat}
                       </button>
                     ))}
                   </div>
@@ -1662,14 +1751,7 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
                     <button
                       key={tpl.id}
                       type="button"
-                      onClick={() =>
-                        setBio(
-                          tpl.content.replace(
-                            /\[(?:Name|Nom|Brand name|Nom de la marque|اسم العلامة|product name|nom du produit|اسم المنتج)\]/gi,
-                            name || 'NameForge'
-                          )
-                        )
-                      }
+                      onClick={() => setBio(applyNameToBioTemplateContent(tpl.content, name || 'NameForge'))}
                       className="nf-panel p-3 text-start transition-colors hover:border-[var(--nf-primary)] cursor-pointer"
                     >
                       <b className="block text-sm text-[var(--nf-ink)]">{tpl.title}</b>
@@ -1705,27 +1787,79 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
                   ))}
                 </div>
 
-                <p className="mt-2.5 text-xs text-[var(--nf-muted)] tabular-nums">
-                  {bioCharCount} {t.characters} · {bioLineCount} {t.lines}
-                </p>
+                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs text-[var(--nf-muted)] tabular-nums">
+                    {bioCharCount} {t.characters} · {bioLineCount} {t.lines}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {([
+                      ['TikTok', 80],
+                      ['Instagram', 150],
+                      ['X', 160],
+                      ['YouTube', 1000],
+                    ] as const).map(([platform, limit]) => {
+                      const over = bioCharCount > limit;
+                      return (
+                        <span
+                          key={platform}
+                          className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
+                            over
+                              ? 'border-[var(--nf-danger-border)] bg-[var(--nf-danger-bg)] text-[var(--nf-danger)]'
+                              : bioCharCount > 0
+                                ? 'border-[var(--nf-success-border)] bg-[var(--nf-success-bg)] text-[var(--nf-success)]'
+                                : 'border-[var(--nf-border)] text-[var(--nf-subtle)]'
+                          }`}
+                        >
+                          {platform} {bioCharCount}/{limit}
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
 
-                <button
-                  type="button"
-                  onClick={() => void handleCopy(bio)}
-                  className="nf-btn-primary mt-3 inline-flex items-center gap-2 px-4 py-2 text-sm cursor-pointer"
-                >
-                  <Copy size={14} />
-                  <span>{t.copy}</span>
-                </button>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleCopy(bio, undefined, 'bio-copy')}
+                    className="nf-btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm cursor-pointer"
+                  >
+                    {copiedKey === 'bio-copy' ? <Check size={14} /> : <Copy size={14} />}
+                    <span>{copiedKey === 'bio-copy' ? t.copied : t.copy}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => saveToMyNames(bio, bioKind)}
+                    disabled={!bio.trim()}
+                    className="nf-btn-secondary inline-flex items-center gap-2 px-3.5 py-2 text-sm cursor-pointer disabled:opacity-50"
+                  >
+                    <Bookmark size={14} />
+                    <span>{ui.saveBio}</span>
+                  </button>
+                  {bio && (
+                    <button
+                      type="button"
+                      onClick={() => setBio('')}
+                      className="nf-btn-secondary inline-flex items-center gap-1.5 px-3 py-2 text-sm cursor-pointer"
+                    >
+                      <X size={14} />
+                      <span>{ui.clearBio}</span>
+                    </button>
+                  )}
+                </div>
               </section>
             )}
           </div>
 
           {/* Right Settings Sidebar (preserving deterministic QA locator order for Effect select and Prefix/Suffix inputs) */}
-          <aside className="nf-surface nf-studio-settings p-4" aria-label={t.style}>
+          <aside className="nf-surface nf-studio-settings p-4 rounded-[var(--nf-radius-card)]" aria-label={t.style}>
             {tool === 'type' && (
               <>
-                <h2 className="text-base font-bold text-[var(--nf-ink)]">{t.type}</h2>
+                <h2
+                  className="text-lg font-bold text-[var(--nf-ink)]"
+                  style={{ fontFamily: 'var(--nf-font-display)' }}
+                >
+                  {ui.stylesAndFraming}
+                </h2>
 
                 <label className="mt-3 block text-xs font-semibold text-[var(--nf-muted)]">
                   {t.effect}
@@ -1737,7 +1871,7 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
                     <option value="">{t.none}</option>
                     {VISUAL_EFFECTS.map((v) => (
                       <option key={v.id} value={v.id}>
-                        {v.name}
+                        {getLocalizedVisualEffectName(v.id, canonicalLanguage, v.name)}
                       </option>
                     ))}
                   </select>
@@ -1762,40 +1896,162 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
                   </label>
                 </div>
 
-                <label className="mt-4 block text-xs font-semibold text-[var(--nf-muted)]">
-                  {t.style}
-                </label>
-                <div className="mt-2 max-h-[340px] space-y-2 overflow-y-auto pe-1">
-                  {UNICODE_STYLES.map((v) => (
+                <div className="mt-4 flex items-center justify-between gap-2">
+                  <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] rtl:tracking-normal text-[var(--nf-subtle)]">
+                    {t.style} ({visibleBatchStyles.length})
+                  </span>
+                  <button
+                    type="button"
+                    aria-pressed={batchMode}
+                    onClick={() => {
+                      setBatchMode((prev) => {
+                        if (prev) setSelectedBatchIds([]);
+                        return !prev;
+                      });
+                    }}
+                    className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold cursor-pointer ${
+                      batchMode
+                        ? 'border-[var(--nf-primary)] bg-[var(--nf-primary-soft)] text-[var(--nf-accent-ink)]'
+                        : 'border-[var(--nf-border)] bg-[var(--nf-surface)] text-[var(--nf-muted)] hover:text-[var(--nf-ink)]'
+                    }`}
+                  >
+                    <CheckSquare size={12} aria-hidden="true" />
+                    <span>{ui.batchMode}</span>
+                  </button>
+                </div>
+
+                <div className="mt-2 space-y-2">
+                  <div className="nf-input flex items-center gap-2 px-2.5">
+                    <Search size={14} className="shrink-0 text-[var(--nf-subtle)]" aria-hidden="true" />
+                    <input
+                      type="text"
+                      value={batchQuery}
+                      onChange={(e) => setBatchQuery(e.target.value)}
+                      placeholder={ui.filterStylesPlaceholder}
+                      aria-label={getStudioLabel(language, 'styleSearchLabel')}
+                      className="min-w-0 flex-1 bg-transparent py-1.5 text-xs text-[var(--nf-ink)] outline-none placeholder:text-[var(--nf-subtle)]"
+                    />
+                    {batchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setBatchQuery('')}
+                        aria-label={getStudioLabel(language, 'clearInput')}
+                        className="shrink-0 rounded p-0.5 text-[var(--nf-subtle)] hover:text-[var(--nf-ink)] cursor-pointer"
+                      >
+                        <X size={13} aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+
+                  <select
+                    value={batchCategory}
+                    onChange={(e) => setBatchCategory(e.target.value as UnicodeStyleFilterCategory)}
+                    aria-label={getStudioLabel(language, 'filterCategory')}
+                    className="nf-input w-full px-2.5 py-1.5 text-xs font-semibold"
+                  >
+                    <option value="all">{getStudioLabel(language, 'allCategories')}</option>
+                    <option value="formal">{catalogLabels.unicodeCategories.formal}</option>
+                    <option value="creative">{catalogLabels.unicodeCategories.creative}</option>
+                    <option value="gothic">{catalogLabels.unicodeCategories.gothic}</option>
+                    <option value="symbols">{catalogLabels.unicodeCategories.symbols}</option>
+                    <option value="fun">{catalogLabels.unicodeCategories.fun}</option>
+                  </select>
+                </div>
+
+                {batchMode && selectedBatchIds.length > 0 && (
+                  <div className="mt-2 flex items-center gap-1.5">
                     <button
-                      key={v.id}
                       type="button"
-                      onClick={() => setStyleId(v.id)}
-                      aria-pressed={styleId === v.id}
-                      className={`flex w-full items-center justify-between gap-2 rounded-xl border p-3 text-start transition-colors cursor-pointer ${
-                        styleId === v.id
-                          ? 'border-[var(--nf-primary)] bg-[var(--nf-primary-soft)] text-[var(--nf-ink)]'
-                          : 'border-[var(--nf-border)] bg-[var(--nf-surface)] text-[var(--nf-ink)] hover:border-[var(--nf-primary)]'
-                      }`}
+                      onClick={() => {
+                        const joined = UNICODE_STYLES.filter((s) => selectedBatchIds.includes(s.id))
+                          .map((s) => `${prefix}${s.transform(name || 'NameForge')}${suffix}`)
+                          .join('\n');
+                        void handleCopy(joined, undefined, 'batch-copy');
+                      }}
+                      className="nf-btn-primary flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-[11px] cursor-pointer"
                     >
-                      <span className="min-w-0">
-                        <b className="block text-sm">{v.name}</b>
-                        <span className="mt-0.5 block truncate text-xs text-[var(--nf-muted)]">
-                          {v.transform(name || 'NameForge')}
-                        </span>
+                      <Copy size={12} />
+                      <span>
+                        {getStudioLabel(language, 'copySelected')} ({selectedBatchIds.length})
                       </span>
-                      {styleId === v.id && (
-                        <Check size={15} className="shrink-0 text-[var(--nf-primary)]" />
-                      )}
                     </button>
-                  ))}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedBatchIds([])}
+                      className="nf-btn-secondary px-2 py-1.5 text-[11px] cursor-pointer"
+                    >
+                      {getStudioLabel(language, 'clearSelection')}
+                    </button>
+                  </div>
+                )}
+
+                <div className="mt-2.5 max-h-[380px] space-y-1.5 overflow-y-auto pe-1">
+                  {visibleBatchStyles.map((v) => {
+                    const localizedStyleName = getLocalizedUnicodeStyleName(v.id, canonicalLanguage, v.name);
+                    const transformed = prefix + v.transform(name || 'NameForge') + suffix;
+                    const isSelected = styleId === v.id;
+                    const isChecked = selectedBatchIds.includes(v.id);
+                    const copyKey = `style-${v.id}`;
+                    return (
+                      <div
+                        key={v.id}
+                        className={`flex items-center gap-1.5 rounded-lg border p-2 transition-colors ${
+                          isSelected
+                            ? 'border-[var(--nf-primary)] bg-[var(--nf-primary-soft)] text-[var(--nf-ink)]'
+                            : 'border-[var(--nf-border)] bg-[var(--nf-surface)] text-[var(--nf-ink)] hover:border-[var(--nf-primary)]'
+                        }`}
+                      >
+                        {batchMode && (
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleBatchSelect(v.id)}
+                            aria-label={localizedStyleName}
+                            className="h-4 w-4 shrink-0 accent-[var(--nf-primary)] cursor-pointer"
+                          />
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setStyleId(v.id)}
+                          aria-pressed={isSelected}
+                          className="min-w-0 flex-1 text-start cursor-pointer"
+                        >
+                          <b className="block truncate text-xs font-semibold">{localizedStyleName}</b>
+                          <span className="mt-0.5 block truncate text-xs text-[var(--nf-muted)]">
+                            {transformed}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopy(transformed, undefined, copyKey)}
+                          aria-label={`${t.copy}: ${localizedStyleName}`}
+                          title={`${t.copy}: ${localizedStyleName}`}
+                          className="shrink-0 rounded-md p-1.5 text-[var(--nf-subtle)] hover:bg-[var(--nf-surface-muted)] hover:text-[var(--nf-ink)] cursor-pointer"
+                        >
+                          {copiedKey === copyKey ? (
+                            <Check size={13} className="text-[var(--nf-success)]" />
+                          ) : (
+                            <Copy size={13} />
+                          )}
+                        </button>
+                      </div>
+                    );
+                  })}
+                  {visibleBatchStyles.length === 0 && (
+                    <p className="py-4 text-center text-xs text-[var(--nf-muted)]">{ui.noStylesMatch}</p>
+                  )}
                 </div>
               </>
             )}
 
             {tool === 'symbols' && (
               <>
-                <h2 className="text-base font-bold text-[var(--nf-ink)]">{t.symbols}</h2>
+                <h2
+                  className="text-lg font-bold text-[var(--nf-ink)]"
+                  style={{ fontFamily: 'var(--nf-font-display)' }}
+                >
+                  {t.symbols}
+                </h2>
                 <div className="nf-input mt-3 flex items-center gap-2 px-3">
                   <Search size={15} className="shrink-0 text-[var(--nf-subtle)]" />
                   <input
@@ -1825,7 +2081,7 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
                   <option value="all">{t.allCategories}</option>
                   {SYMBOL_CATEGORIES.map((v) => (
                     <option key={v} value={v}>
-                      {v}
+                      {getLocalizedSymbolCategoryLabel(v, canonicalLanguage)}
                     </option>
                   ))}
                 </select>
@@ -1844,40 +2100,54 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
                     {t.favorites} ({favorites.length})
                   </span>
                 </button>
-                <div className="mt-3 grid max-h-[420px] grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3">
+                <div className="mt-3 grid max-h-[420px] grid-cols-2 gap-2 overflow-y-auto">
                   {symbols.map((v) => {
                     const isFav = favorites.includes(v.id);
+                    const symCopyKey = `sym-${v.id}`;
                     return (
                       <div
                         key={v.id}
-                        className="nf-panel flex min-w-0 items-center gap-1 p-1.5"
+                        className="nf-panel flex min-w-0 items-center gap-0.5 p-1"
                       >
                         <button
                           type="button"
                           title={`${t.appendSymbol}: ${v.label}`}
                           onClick={() => setSuffix((s) => s + v.value)}
-                          className="min-w-0 flex-1 rounded-lg p-2 text-center text-xl text-[var(--nf-ink)] hover:bg-[var(--nf-primary-soft)] cursor-pointer"
+                          className="min-w-0 flex-1 rounded-lg py-1.5 px-1 text-center text-lg text-[var(--nf-ink)] hover:bg-[var(--nf-primary-soft)] cursor-pointer"
                         >
                           {v.value}
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`${ui.copySymbol}: ${v.label}`}
+                          title={ui.copySymbol}
+                          onClick={() => void handleCopy(v.value, undefined, symCopyKey)}
+                          className="rounded-lg p-1 text-[var(--nf-subtle)] hover:text-[var(--nf-ink)] cursor-pointer"
+                        >
+                          {copiedKey === symCopyKey ? (
+                            <Check size={13} className="text-[var(--nf-success)]" />
+                          ) : (
+                            <Copy size={13} />
+                          )}
                         </button>
                         <button
                           type="button"
                           aria-label={isFav ? t.unfavorite : t.favorite}
                           aria-pressed={isFav}
                           onClick={() => toggleFavorite(v.id)}
-                          className={`rounded-lg p-1.5 cursor-pointer ${
+                          className={`rounded-lg p-1 cursor-pointer ${
                             isFav
                               ? 'text-[var(--nf-warning)]'
                               : 'text-[var(--nf-subtle)] hover:text-[var(--nf-warning)]'
                           }`}
                         >
-                          <Star size={15} fill={isFav ? 'currentColor' : 'none'} />
+                          <Star size={13} fill={isFav ? 'currentColor' : 'none'} />
                         </button>
                       </div>
                     );
                   })}
                 </div>
-                <p className="mt-2 text-xs text-[var(--nf-muted)]">
+                <p className="mt-2 font-mono text-xs text-[var(--nf-muted)] tabular-nums">
                   {symbols.length} {t.symbolCount}
                 </p>
                 {symbols.length === 0 && (
@@ -1895,14 +2165,80 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
             )}
 
             <div className="mt-5 border-t border-[var(--nf-border)] pt-4">
-              <h3 className="text-xs font-bold uppercase tracking-widest text-[var(--nf-subtle)]">
-                {t.saved}
-              </h3>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] rtl:tracking-normal text-[var(--nf-subtle)] tabular-nums">
+                  {t.saved} ({saved.length}/{MAX_STUDIO_DESIGNS})
+                </h3>
+                {saved.length > 0 && !confirmClearDesigns && (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClearDesigns(true)}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--nf-danger)] hover:underline cursor-pointer"
+                  >
+                    <Trash2 size={12} />
+                    <span>{ui.clearDesigns}</span>
+                  </button>
+                )}
+              </div>
+
+              {confirmClearDesigns && (
+                <div className="mt-2 rounded-lg border border-[var(--nf-danger-border)] bg-[var(--nf-danger-bg)] p-2.5 space-y-2">
+                  <p className="text-xs font-semibold text-[var(--nf-danger)]">{ui.confirmClearDesigns}</p>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSaved([]);
+                        setDesignSearch('');
+                        setConfirmClearDesigns(false);
+                      }}
+                      className="rounded-md bg-[#b42338] px-2.5 py-1 text-xs font-bold text-white cursor-pointer"
+                    >
+                      {ui.clearDesigns}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmClearDesigns(false)}
+                      className="nf-btn-secondary px-2.5 py-1 text-xs cursor-pointer"
+                    >
+                      {ui.cancel}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {saved.length > 6 && (
+                <div className="nf-input mt-2 flex items-center gap-2 px-2.5">
+                  <Search size={13} className="shrink-0 text-[var(--nf-subtle)]" aria-hidden="true" />
+                  <input
+                    type="text"
+                    value={designSearch}
+                    onChange={(e) => setDesignSearch(e.target.value)}
+                    placeholder={ui.searchDesignsPlaceholder}
+                    aria-label={ui.searchDesignsPlaceholder}
+                    className="min-w-0 flex-1 bg-transparent py-1 text-xs text-[var(--nf-ink)] outline-none placeholder:text-[var(--nf-subtle)]"
+                  />
+                  {designSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setDesignSearch('')}
+                      aria-label={ui.clearName}
+                      className="shrink-0 rounded p-0.5 text-[var(--nf-subtle)] hover:text-[var(--nf-ink)] cursor-pointer"
+                    >
+                      <X size={12} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              )}
+
               {saved.length === 0 ? (
                 <p className="mt-2 text-xs text-[var(--nf-muted)]">{t.noSaved}</p>
               ) : (
-                <div className="mt-2 space-y-2">
-                  {saved.slice(0, 6).map((v) => (
+                <div className="mt-2 max-h-[340px] space-y-2 overflow-y-auto pe-0.5">
+                  {(showAllSavedDesigns || designSearch.trim()
+                    ? filteredSavedDesigns.slice(0, 200)
+                    : filteredSavedDesigns.slice(0, 6)
+                  ).map((v) => (
                     <div
                       key={v.id}
                       className="nf-panel flex items-center gap-2 p-2"
@@ -1925,8 +2261,30 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
                       </button>
                     </div>
                   ))}
+                  {filteredSavedDesigns.length === 0 && designSearch.trim() && (
+                    <p className="py-2 text-center text-xs text-[var(--nf-muted)]">{ui.noStylesMatch}</p>
+                  )}
+                  {!designSearch.trim() && saved.length > 6 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllSavedDesigns((v) => !v)}
+                      className="w-full rounded-lg border border-[var(--nf-border)] py-1.5 text-xs font-semibold text-[var(--nf-accent-ink)] hover:bg-[var(--nf-surface-muted)] cursor-pointer"
+                    >
+                      {showAllSavedDesigns ? ui.showFewerDesigns : `${ui.showAllDesigns} (${saved.length})`}
+                    </button>
+                  )}
                 </div>
               )}
+
+              <button
+                type="button"
+                onClick={() => onNavigate('my-names')}
+                className="nf-btn-secondary mt-3 inline-flex w-full items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold cursor-pointer"
+              >
+                <Bookmark size={13} />
+                <span>{ui.openMyNames}</span>
+                <ArrowUpRight size={13} className="rtl:-scale-x-100" />
+              </button>
             </div>
           </aside>
         </div>
@@ -1935,9 +2293,22 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
           <div
             role="status"
             aria-live="polite"
-            className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-xl border border-[var(--nf-border-strong)] bg-[var(--nf-ink)] px-4 py-2 text-sm font-semibold text-[var(--nf-page-bg)] shadow-xl"
+            className="fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-[var(--nf-radius-card)] border border-[var(--nf-border-strong)] bg-[var(--nf-ink)] px-4 py-2 text-sm font-semibold text-[var(--nf-page-bg)] shadow-xl max-w-[92vw]"
           >
-            {notice}
+            <span className="truncate">{notice}</span>
+            {showMyNamesLinkInNotice && (
+              <button
+                type="button"
+                onClick={() => {
+                  setNotice('');
+                  setShowMyNamesLinkInNotice(false);
+                  onNavigate('my-names');
+                }}
+                className="shrink-0 underline underline-offset-2 text-xs font-bold opacity-95 hover:opacity-100 cursor-pointer"
+              >
+                {ui.openMyNames}
+              </button>
+            )}
           </div>
         )}
       </div>

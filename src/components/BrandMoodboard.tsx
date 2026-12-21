@@ -15,16 +15,16 @@ interface BrandMoodboardProps {
 function getFontFamilyForMood(mood: VisualDirectionProfile['typographyMood']): string {
   switch (mood) {
     case 'serif':
-      return 'Georgia, "Times New Roman", Cambria, serif';
+      return 'var(--nf-font-display), Georgia, "Times New Roman", serif';
     case 'monospace':
-      return 'ui-monospace, SFMono-Regular, Consolas, monospace';
+      return 'var(--nf-font-mono), ui-monospace, SFMono-Regular, Consolas, monospace';
     case 'humanist':
-      return 'Optima, "Segoe UI", system-ui, sans-serif';
+      return 'var(--nf-font-sans), Optima, "Segoe UI", sans-serif';
     case 'display':
-      return 'Futura, "Trebuchet MS", system-ui, sans-serif';
+      return 'var(--nf-font-display), Futura, "Trebuchet MS", sans-serif';
     case 'geometric-sans':
     default:
-      return 'system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
+      return 'var(--nf-font-sans), system-ui, -apple-system, sans-serif';
   }
 }
 
@@ -113,20 +113,20 @@ export const BrandMoodboard: React.FC<BrandMoodboardProps> = ({
   const effective = activePreset ?? visualDirection;
   const [primary, secondary, surface, accent] = effective.colors;
   const surfaceInk = surface.contrastInk;
-  const mutedInk = surfaceInk === '#ffffff' ? 'rgba(248, 250, 252, 0.78)' : 'rgba(15, 23, 42, 0.72)';
-  const subtleBorder = surfaceInk === '#ffffff' ? 'rgba(255, 255, 255, 0.14)' : 'rgba(15, 23, 42, 0.12)';
+  const mutedInk = surfaceInk === '#ffffff' ? 'rgba(245, 239, 229, 0.78)' : 'rgba(36, 23, 17, 0.74)';
+  const subtleBorder = surfaceInk === '#ffffff' ? 'rgba(245, 239, 229, 0.16)' : 'rgba(36, 23, 17, 0.14)';
   const fontFamily = getFontFamilyForMood(effective.typographyMood);
 
   const isAtmosphericDark = effective.archetype === 'cyber-kinetic' || effective.archetype === 'arcane-heritage' || effective.archetype === 'modern-tech';
   const stageBackground = isAtmosphericDark && surface.contrastInk === '#ffffff'
-    ? `radial-gradient(circle at 85% 18%, ${secondary.hex}55 0%, transparent 52%), linear-gradient(145deg, ${surface.hex} 0%, ${primary.hex} 100%)`
-    : `radial-gradient(circle at 90% 15%, ${accent.hex}22 0%, transparent 48%), linear-gradient(150deg, ${surface.hex} 0%, ${surface.hex} 72%, ${secondary.hex}14 100%)`;
+    ? `linear-gradient(145deg, ${surface.hex} 0%, ${primary.hex} 100%)`
+    : `linear-gradient(155deg, ${surface.hex} 0%, ${surface.hex} 78%, ${secondary.hex}18 100%)`;
 
   return (
     <div
       dir={dir}
       data-testid="brand-moodboard-preview"
-      className="ni-moodboard relative overflow-hidden rounded-2xl border p-4 sm:p-5"
+      className="ni-moodboard relative overflow-hidden rounded-xl border p-4 sm:p-5"
       style={{
         background: stageBackground,
         borderColor: subtleBorder,
@@ -152,7 +152,7 @@ export const BrandMoodboard: React.FC<BrandMoodboardProps> = ({
             y="10"
             width="380"
             height="200"
-            rx="10"
+            rx="8"
             fill="none"
             stroke={accent.hex}
             strokeWidth="1"
@@ -170,7 +170,7 @@ export const BrandMoodboard: React.FC<BrandMoodboardProps> = ({
       <div className="relative z-10 flex flex-col gap-4">
         {/* Top editorial metadata bar */}
         <div
-          className="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5 text-[11px] font-semibold uppercase tracking-[0.14em]"
+          className="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5 font-mono text-[11px] font-semibold uppercase tracking-[0.14em]"
           style={{ borderColor: subtleBorder, color: mutedInk }}
         >
           <span>{labels.archetypeLabels[effective.archetype]}</span>
@@ -187,7 +187,7 @@ export const BrandMoodboard: React.FC<BrandMoodboardProps> = ({
           />
           <div className="min-w-0 flex-1">
             <p
-              className="break-words text-2xl font-extrabold tracking-tight sm:text-3xl"
+              className="break-words text-2xl font-bold tracking-tight sm:text-3xl"
               style={{
                 fontFamily,
                 color: surfaceInk,
@@ -196,7 +196,7 @@ export const BrandMoodboard: React.FC<BrandMoodboardProps> = ({
                     ? '-0.015em'
                     : effective.typographyMood === 'monospace'
                       ? '0.02em'
-                      : '-0.03em',
+                      : '-0.025em',
               }}
             >
               {name}
@@ -205,7 +205,7 @@ export const BrandMoodboard: React.FC<BrandMoodboardProps> = ({
               {categoryLabel}
             </p>
             <div
-              className="mt-3 h-0.5 w-12 rounded-full"
+              className="mt-3 h-0.5 w-12"
               style={{ backgroundColor: accent.hex }}
             />
             <p className="mt-2.5 text-sm font-medium leading-snug" style={{ color: surfaceInk }}>
@@ -217,7 +217,7 @@ export const BrandMoodboard: React.FC<BrandMoodboardProps> = ({
         {/* Proportional 4-tone visual identity bar preview */}
         <div className="flex flex-col gap-1.5 pt-1">
           <div
-            className="flex h-2.5 w-full overflow-hidden rounded-full border"
+            className="flex h-2.5 w-full overflow-hidden rounded-sm border"
             style={{ borderColor: subtleBorder }}
             aria-label={labels.paletteHarmony}
           >

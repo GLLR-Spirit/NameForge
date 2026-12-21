@@ -1,5 +1,5 @@
 import { GeneratorId } from '../types';
-import { resolveCanonicalLocale } from '../i18n/localeRegistry';
+import { canonicalLanguage, resolveCanonicalLocale } from '../i18n/localeRegistry';
 import {
   BrandPersonalityTrait,
   NameInsightCategory,
@@ -418,7 +418,7 @@ export function getLocalizedNameInsightCategoryLabel(
   language?: string
 ): string {
   const canonical = resolveCanonicalLocale(language || 'en');
-  const map = NAME_INSIGHT_CATEGORY_LABELS_LOCALIZED[canonical] || NAME_INSIGHT_CATEGORY_LABELS;
+  const map = NAME_INSIGHT_CATEGORY_LABELS_LOCALIZED[canonicalLanguage(canonical)] || NAME_INSIGHT_CATEGORY_LABELS;
   return map[category] || NAME_INSIGHT_CATEGORY_LABELS[category];
 }
 

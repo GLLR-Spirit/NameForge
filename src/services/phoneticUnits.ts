@@ -18,12 +18,7 @@ export const PHONETIC_MODEL_PROFILES: Partial<Record<GenLanguageCode, PhoneticMo
   ko: { language: 'ko', status: 'hangul-syllable-structure', generationEnabled: false, note: 'Unicode Hangul onset/nucleus/coda decomposition; phonological alternations not yet modelled' },
   zh: { language: 'zh', status: 'reference-data-required', generationEnabled: false, note: 'Requires a licensed pronunciation lexicon with pinyin/tones and character readings' },
   ru: { language: 'ru', status: 'reference-data-required', generationEnabled: false, note: 'Requires stress, reduction and palatalization data' },
-  uk: { language: 'uk', status: 'reference-data-required', generationEnabled: false, note: 'Requires stress and language-specific palatalization data' },
-  el: { language: 'el', status: 'reference-data-required', generationEnabled: false, note: 'Requires modern Greek pronunciation and stress data' },
-  he: { language: 'he', status: 'reference-data-required', generationEnabled: false, note: 'Requires vowel-pointing/reading data; unpointed text is ambiguous' },
   hi: { language: 'hi', status: 'reference-data-required', generationEnabled: false, note: 'Requires schwa deletion, aspiration and vowel-length modelling' },
-  bn: { language: 'bn', status: 'reference-data-required', generationEnabled: false, note: 'Requires Bengali pronunciation and regional variation data' },
-  th: { language: 'th', status: 'reference-data-required', generationEnabled: false, note: 'Requires tone, syllable class and vowel-length modelling' },
 };
 
 const SMALL_KANA = new Set(Array.from('ぁぃぅぇぉゃゅょゎァィゥェォャュョヮ'));

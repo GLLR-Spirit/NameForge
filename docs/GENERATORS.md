@@ -40,7 +40,7 @@ through a 100-name sliding window stored locally.
 ## Adding a generator or phrase bank
 
 1. Add the metadata to `generators.ts` and vocabularies to `subcategories.ts`.
-2. Add its subject word per language in `i18n/generatorTitles.ts` (and `i18n/addedGeneratorTitles.ts` for uk/bn/nb).
-3. For a sentence-like generator, add a bank to `RAW_BANKS` in `phraseBanks.ts` (28 languages, equal size) and its id to
+2. Add its subject word per language in `i18n/generatorTitles.ts` (16 official languages; data key `zh` for `zh-CN`).
+3. For a sentence-like generator, add a bank to `RAW_BANKS` in `phraseBanks.ts` (16 languages, equal size) and its id to
    `isSentenceLikeGenerator` in the engine.
 4. Run `npm test`; the regression suite scans every generator and style for assembly defects.

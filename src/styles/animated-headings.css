@@ -1,39 +1,51 @@
-/* Restrained heading accent styling — respects both Dark & Light contrast ratios and reduced motion */
+/* Editorial Display Typography — high-contrast ink without descender-clipping gradient fills */
 .nf-animated-heading {
-  display: inline-block;
+  display: block;
+  font-family: var(--nf-font-display);
   color: var(--nf-ink);
   text-wrap: balance;
 }
 
-.nf-page h1.nf-animated-heading {
-  color: transparent;
-  background-image: linear-gradient(105deg, #a78bfa 0%, #38bdf8 100%);
-  background-clip: text;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+.nf-band-espresso .nf-animated-heading,
+.nf-band-espresso .nf-footer-heading,
+.nf-band-espresso h1,
+.nf-band-espresso h2,
+.nf-band-espresso h3 {
+  color: #f5efe5;
 }
 
-html.light .nf-page h1.nf-animated-heading {
+.nf-page h1.nf-animated-heading,
+h1.nf-display-title {
+  font-family: var(--nf-font-display);
   color: var(--nf-ink);
-  background-image: none;
-  background-clip: border-box;
-  -webkit-background-clip: border-box;
-  -webkit-text-fill-color: currentColor;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  padding-block: 0.04em;
 }
 
 .nf-brand-title {
-  background-image: linear-gradient(100deg, #a78bfa, #38bdf8);
-  background-clip: text;
-  -webkit-background-clip: text;
-  color: transparent;
+  font-family: var(--nf-font-display);
+  color: var(--nf-ink);
+  line-height: 1.18;
+  padding-block: 0.06em;
 }
 
-html.light .nf-brand-title {
-  background-image: linear-gradient(100deg, #1d4ed8, #0284c7);
+.nf-brand-title--inverted {
+  color: #f5efe5;
+}
+
+.nf-font-display {
+  font-family: var(--nf-font-display);
+}
+
+.nf-font-mono {
+  font-family: var(--nf-font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .nf-footer-heading {
-  color: var(--nf-ink);
+  color: #f5efe5;
 }
 
 @media (prefers-reduced-motion: reduce) {

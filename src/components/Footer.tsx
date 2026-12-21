@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { useGeneratorLocalization } from '../hooks/useGeneratorLocalization';
-import { ALL_GENERATORS_LIST, GENERATOR_FAMILIES_CONFIG } from '../data/generators';
+import { ALL_GENERATORS_LIST } from '../data/generators';
 import { GeneratorId } from '../types';
 import { Logo } from './Logo';
 import { getAppSettings, subscribeToSettings, SUPPORTED_LANGUAGES } from '../services/settings';
 import { getTranslations } from '../i18n';
 import { ShieldAlert, Facebook, Globe } from 'lucide-react';
 import { getEnhancementsLabels } from '../i18n/enhancementsLabels';
+import { canonicalLanguage, resolveCanonicalLocale } from '../i18n/localeRegistry';
+import { CATALOG_MANIFEST } from '../data/catalog/catalogManifest';
 
 interface FooterProps {
   onNavigate: (view: string, generatorId?: GeneratorId) => void;
@@ -14,7 +16,7 @@ interface FooterProps {
 }
 
 export const Footer: React.FC<FooterProps> = ({ onNavigate, currentView }) => {
-  const { title: getLocalizedGeneratorTitle, shortTitle: getLocalizedGeneratorShortTitle, description: getLocalizedGeneratorDescription } = useGeneratorLocalization();
+  const { shortTitle: getLocalizedGeneratorShortTitle } = useGeneratorLocalization();
   const [settings, setSettings] = useState(getAppSettings());
 
   useEffect(() => subscribeToSettings(setSettings), []);
@@ -26,31 +28,20 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, currentView }) => {
     ar: { studio: 'استوديو الأنماط (Unicode وCanvas)', favorites: 'المفضلة والملاحظات', catalog: 'الفهرس', home: 'الرئيسية', all: 'جميع المولدات', names: 'أسمائي', generators: 'مولدات الأسماء', styles: 'الأنماط', free: 'مجاني ومحلي 100٪' },
     es: { studio: 'Estudio de estilo (Unicode y Canvas)', favorites: 'Favoritos y notas', catalog: 'Catálogo', home: 'Inicio', all: 'Todos los generadores', names: 'Mis nombres', generators: 'Generadores', styles: 'Estilos', free: '100 % gratis y local' },
     de: { studio: 'Style-Studio (Unicode & Canvas)', favorites: 'Favoriten & Notizen', catalog: 'Katalog', home: 'Startseite', all: 'Alle Generatoren', names: 'Meine Namen', generators: 'Generatoren', styles: 'Stile', free: '100 % kostenlos & lokal' },
-    it: { studio: 'Studio Stile (Unicode & Canvas)', favorites: 'Preferiti e note', catalog: 'Catalogo', home: 'Home', all: 'Tutti i generatori', names: 'I miei nomi', generators: 'Generatori', styles: 'Stili', free: '100% gratuito e locale' },
+    it: { studio: 'Studio Stile (Unicode e Canvas)', favorites: 'Preferiti e note', catalog: 'Catalogo', home: 'Home', all: 'Tutti i generatori', names: 'I miei nomi', generators: 'Generatori', styles: 'Stili', free: '100% gratuito e locale' },
     pt: { studio: 'Estúdio de estilo (Unicode & Canvas)', favorites: 'Favoritos e notas', catalog: 'Catálogo', home: 'Início', all: 'Todos os geradores', names: 'Meus nomes', generators: 'Geradores', styles: 'Estilos', free: '100% gratuito e local' },
     tr: { studio: 'Stil Stüdyosu (Unicode & Canvas)', favorites: 'Favoriler ve Notlar', catalog: 'Katalog', home: 'Ana sayfa', all: 'Tüm oluşturucular', names: 'İsimlerim', generators: 'Oluşturucular', styles: 'Stiller', free: '%100 ücretsiz ve yerel' },
     ja: { studio: 'スタイルスタジオ (Unicode & Canvas)', favorites: 'お気に入りとメモ', catalog: 'カタログ', home: 'ホーム', all: 'すべてのジェネレーター', names: 'マイネーム', generators: 'ジェネレーター', styles: 'スタイル', free: '完全無料・ローカル' },
     ko: { studio: '스타일 스튜디오 (Unicode & Canvas)', favorites: '즐겨찾기 및 메모', catalog: '카탈로그', home: '홈', all: '모든 생성기', names: '내 이름', generators: '생성기', styles: '스타일', free: '100% 무료 및 로컬' },
     nl: { studio: 'Stijlstudio (Unicode & Canvas)', favorites: 'Favorieten en notities', catalog: 'Catalogus', home: 'Home', all: 'Alle generatoren', names: 'Mijn namen', generators: 'Generatoren', styles: 'Stijlen', free: '100% gratis en lokaal' },
     pl: { studio: 'Studio stylu (Unicode i Canvas)', favorites: 'Ulubione i notatki', catalog: 'Katalog', home: 'Strona główna', all: 'Wszystkie generatory', names: 'Moje nazwy', generators: 'Generatory', styles: 'Style', free: '100% bezpłatnie i lokalnie' },
-    sv: { studio: 'Stilstudio (Unicode och Canvas)', favorites: 'Favoriter och anteckningar', catalog: 'Katalog', home: 'Hem', all: 'Alla generatorer', names: 'Mina namn', generators: 'Generatorer', styles: 'Stilar', free: '100 % gratis och lokalt' },
-    vi: { studio: 'Studio phong cách (Unicode & Canvas)', favorites: 'Yêu thích và ghi chú', catalog: 'Danh mục', home: 'Trang chủ', all: 'Tất cả trình tạo', names: 'Tên của tôi', generators: 'Trình tạo', styles: 'Kiểu', free: 'Miễn phí và cục bộ 100%' },
     id: { studio: 'Studio Gaya (Unicode & Canvas)', favorites: 'Favorit & Catatan', catalog: 'Katalog', home: 'Beranda', all: 'Semua generator', names: 'Nama saya', generators: 'Generator', styles: 'Gaya', free: '100% gratis dan lokal' },
-    th: { studio: 'สตูดิโอสไตล์ (Unicode & Canvas)', favorites: 'รายการโปรดและบันทึก', catalog: 'แค็ตตาล็อก', home: 'หน้าแรก', all: 'เครื่องมือสร้างทั้งหมด', names: 'ชื่อของฉัน', generators: 'เครื่องมือสร้าง', styles: 'สไตล์', free: 'ฟรีและทำงานในเครื่อง 100%' },
-    el: { studio: 'Εργαστήριο στυλ (Unicode & Canvas)', favorites: 'Αγαπημένα και σημειώσεις', catalog: 'Κατάλογος', home: 'Αρχική', all: 'Όλες οι γεννήτριες', names: 'Τα ονόματά μου', generators: 'Γεννήτριες', styles: 'Στυλ', free: '100% δωρεάν και τοπικά' },
-    he: { studio: 'סטודיו סגנון (Unicode ו-Canvas)', favorites: 'מועדפים והערות', catalog: 'קטלוג', home: 'דף הבית', all: 'כל המחוללים', names: 'השמות שלי', generators: 'מחוללים', styles: 'סגנונות', free: 'חינם ומקומי ב-100%' },
-    cs: { studio: 'Studio stylu (Unicode a Canvas)', favorites: 'Oblíbené a poznámky', catalog: 'Katalog', home: 'Domů', all: 'Všechny generátory', names: 'Moje názvy', generators: 'Generátory', styles: 'Styly', free: '100% zdarma a lokálně' },
-    ro: { studio: 'Studio de stil (Unicode și Canvas)', favorites: 'Favorite și notițe', catalog: 'Catalog', home: 'Acasă', all: 'Toate generatoarele', names: 'Numele mele', generators: 'Generatoare', styles: 'Stiluri', free: '100% gratuit și local' },
-    da: { studio: 'Stilstudie (Unicode og Canvas)', favorites: 'Favoritter og noter', catalog: 'Katalog', home: 'Hjem', all: 'Alle generatorer', names: 'Mine navne', generators: 'Generatorer', styles: 'Stilarter', free: '100 % gratis og lokalt' },
-    fi: { studio: 'Tyylistudio (Unicode ja Canvas)', favorites: 'Suosikit ja muistiinpanot', catalog: 'Luettelo', home: 'Etusivu', all: 'Kaikki generaattorit', names: 'Omat nimet', generators: 'Generaattorit', styles: 'Tyylit', free: '100 % maksuton ja paikallinen' },
-    uk: { studio: 'Студія стилів (Unicode і полотно)', favorites: 'Улюблені та нотатки', catalog: 'Каталог', home: 'Головна', all: 'Усі генератори', names: 'Мої імена', generators: 'Генератори', styles: 'Стилі', free: '100% безкоштовно й локально' },
-    bn: { studio: 'স্টাইল স্টুডিও (ইউনিকোড ও ক্যানভাস)', favorites: 'প্রিয় ও নোট', catalog: 'ক্যাটালগ', home: 'হোম', all: 'সব জেনারেটর', names: 'আমার নাম', generators: 'জেনারেটর', styles: 'স্টাইল', free: '১০০% বিনামূল্যে ও স্থানীয়' },
-    nb: { studio: 'Stilstudio (Unicode og lerret)', favorites: 'Favoritter og notater', catalog: 'Katalog', home: 'Hjem', all: 'Alle generatorer', names: 'Mine navn', generators: 'Generatorer', styles: 'Stiler', free: '100 % gratis og lokalt' },
     zh: { studio: '样式工作室 (Unicode 与 Canvas)', favorites: '收藏与备注', catalog: '目录', home: '首页', all: '所有生成器', names: '我的名称', generators: '生成器', styles: '样式', free: '100% 免费且本地运行' },
     ru: { studio: 'Студия стилей (Unicode и Canvas)', favorites: 'Избранное и заметки', catalog: 'Каталог', home: 'Главная', all: 'Все генераторы', names: 'Мои имена', generators: 'Генераторы', styles: 'Стили', free: 'Бесплатно и локально на 100%' },
     hi: { studio: 'स्टाइल स्टूडियो (Unicode और Canvas)', favorites: 'पसंदीदा और नोट्स', catalog: 'कैटलॉग', home: 'होम', all: 'सभी जनरेटर', names: 'मेरे नाम', generators: 'जनरेटर', styles: 'शैलियाँ', free: '100% मुफ़्त और स्थानीय' },
   };
-  const labels = footerLabels[settings.language] || footerLabels.en;
+  const canonicalLang = resolveCanonicalLocale(settings.language);
+  const labels = footerLabels[canonicalLanguage(canonicalLang)] || footerLabels.en;
   const currentLangMeta = SUPPORTED_LANGUAGES.find((language) => language.code === settings.language) || SUPPORTED_LANGUAGES[0];
 
   const fantasyGens = ALL_GENERATORS_LIST.filter((g) => g.category === 'fantasy').slice(0, 5);
@@ -61,57 +52,60 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, currentView }) => {
     <footer
       lang={settings.language}
       dir={currentLangMeta.dir}
-      className="nf-site-footer border-t border-slate-200 dark:border-slate-800/80 bg-slate-100 dark:bg-[#050811] py-14 mt-20 text-slate-700 dark:text-slate-300"
+      className="nf-site-footer nf-band-espresso border-t-2 border-[#ad7952]/45 py-16 mt-20 text-[#cbb99d]"
     >
       <div className="nf-container">
-        <div className="nf-footer-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10 mb-12">
-          {/* Brand Col */}
+        <div className="nf-footer-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10 pb-12">
+          {/* Brand Column */}
           <div className="sm:col-span-2 lg:col-span-1 space-y-4">
             <button
               onClick={() => onNavigate('home')}
               className="cursor-pointer text-start focus:outline-none"
             >
-              <Logo size="lg" />
+              <Logo size="lg" variant="inverted" />
             </button>
-            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed max-w-sm">
+            <p className="text-xs text-[#cbb99d] leading-relaxed max-w-sm">
               {t.tagline}
             </p>
 
-            <a
-              href="https://web.facebook.com/profile.php?id=61593116982219"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Facebook — NameForge"
-              className="nf-footer-social-link inline-flex items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800/60 px-3.5 py-2 text-xs font-semibold text-slate-800 dark:text-slate-200 transition hover:border-blue-500 dark:hover:border-violet-400"
-            >
-              <Facebook className="h-4 w-4 text-blue-600 dark:text-sky-400" aria-hidden="true" />
-              <span>Facebook</span>
-              <span className="sr-only"> — NameForge</span>
-            </a>
-            <div className="text-xs text-blue-700 dark:text-violet-300 font-semibold pt-1">
-              {ALL_GENERATORS_LIST.length} {labels.generators} · {getTranslations(settings.language).hero.fastStatStyles} · {labels.free}
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <a
+                href="https://web.facebook.com/profile.php?id=61593116982219"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Facebook — NameForge"
+                className="nf-footer-social-link inline-flex items-center gap-2 rounded-[var(--nf-radius-md)] border border-[#e9ddc9]/22 bg-[#301f17] px-3 py-1.5 text-xs font-semibold text-[#f5efe5] transition hover:border-[#c99364]"
+              >
+                <Facebook className="h-3.5 w-3.5 text-[#dfa978]" aria-hidden="true" />
+                <span>Facebook</span>
+                <span className="sr-only"> — NameForge</span>
+              </a>
             </div>
+
+            <div className="font-mono text-[11px] text-[#dfa978] font-medium pt-1">
+              {CATALOG_MANIFEST.totalCategories.toLocaleString(settings.language === 'fr' ? 'fr-FR' : 'en-US')} {labels.generators} · {getTranslations(settings.language).hero.fastStatStyles} · {labels.free}
+            </div>
+
             {/* Legal Notice */}
-            <div className="p-3 rounded-xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed flex items-start gap-2 max-w-md">
-              <ShieldAlert className="w-4 h-4 text-sky-600 dark:text-cyan-400 flex-shrink-0 mt-0.5" />
+            <div className="pt-3.5 border-t border-[#e9ddc9]/14 text-[11px] text-[#b7a387] leading-relaxed flex items-start gap-2 max-w-md">
+              <ShieldAlert className="w-4 h-4 text-[#9fad8d] shrink-0 mt-0.5" aria-hidden="true" />
               <span>{t.legalNote}</span>
             </div>
           </div>
 
           {/* Fantasy Column */}
           <div>
-            <h2 className="nf-footer-heading text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100 mb-4">
+            <h2 className="nf-footer-heading nf-stamp-kicker text-[11px] text-[#f5efe5] mb-4 pb-2 border-b border-[#e9ddc9]/18">
               {t.exploreTitle}
             </h2>
-            <ul className="space-y-2 text-xs">
+            <ul className="space-y-2.5 text-xs">
               {fantasyGens.map((gen) => (
                 <li key={gen.id}>
                   <button
                     onClick={() => onNavigate('generator-detail', gen.id)}
-                    className="hover:text-blue-700 dark:hover:text-violet-300 transition flex items-center gap-1.5 cursor-pointer text-start"
+                    className="text-[#cbb99d] hover:text-[#f5efe5] transition cursor-pointer text-start"
                   >
-                    <span>{gen.icon}</span>
-                    <span>{getLocalizedGeneratorShortTitle(gen.id, settings.language, gen.shortTitle)}</span>
+                    {getLocalizedGeneratorShortTitle(gen.id, settings.language, gen.shortTitle)}
                   </button>
                 </li>
               ))}
@@ -120,18 +114,17 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, currentView }) => {
 
           {/* Business Column */}
           <div>
-            <h2 className="nf-footer-heading text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100 mb-4">
+            <h2 className="nf-footer-heading nf-stamp-kicker text-[11px] text-[#f5efe5] mb-4 pb-2 border-b border-[#e9ddc9]/18">
               {t.businessTitle}
             </h2>
-            <ul className="space-y-2 text-xs">
+            <ul className="space-y-2.5 text-xs">
               {businessGens.map((gen) => (
                 <li key={gen.id}>
                   <button
                     onClick={() => onNavigate('generator-detail', gen.id)}
-                    className="hover:text-blue-700 dark:hover:text-violet-300 transition flex items-center gap-1.5 cursor-pointer text-start"
+                    className="text-[#cbb99d] hover:text-[#f5efe5] transition cursor-pointer text-start"
                   >
-                    <span>{gen.icon}</span>
-                    <span>{getLocalizedGeneratorShortTitle(gen.id, settings.language, gen.shortTitle)}</span>
+                    {getLocalizedGeneratorShortTitle(gen.id, settings.language, gen.shortTitle)}
                   </button>
                 </li>
               ))}
@@ -140,102 +133,119 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, currentView }) => {
 
           {/* Creative & Tools Column */}
           <div>
-            <h2 className="nf-footer-heading text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100 mb-4">
+            <h2 className="nf-footer-heading nf-stamp-kicker text-[11px] text-[#f5efe5] mb-4 pb-2 border-b border-[#e9ddc9]/18">
               {t.creativeTitle}
             </h2>
-            <ul className="space-y-2 text-xs mb-6">
+            <ul className="space-y-2.5 text-xs mb-6">
               {creativeGens.map((gen) => (
                 <li key={gen.id}>
                   <button
                     onClick={() => onNavigate('generator-detail', gen.id)}
-                    className="hover:text-blue-700 dark:hover:text-violet-300 transition flex items-center gap-1.5 cursor-pointer text-start"
+                    className="text-[#cbb99d] hover:text-[#f5efe5] transition cursor-pointer text-start"
                   >
-                    <span>{gen.icon}</span>
-                    <span>{getLocalizedGeneratorShortTitle(gen.id, settings.language, gen.shortTitle)}</span>
+                    {getLocalizedGeneratorShortTitle(gen.id, settings.language, gen.shortTitle)}
                   </button>
                 </li>
               ))}
             </ul>
 
-            <h2 className="nf-footer-heading text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100 mb-2">
+            <h2 className="nf-footer-heading nf-stamp-kicker text-[11px] text-[#f5efe5] mb-3 pb-1.5 border-b border-[#e9ddc9]/18">
               {t.toolsTitle}
             </h2>
-            <ul className="space-y-2 text-xs">
+            <ul className="space-y-2.5 text-xs">
               <li>
                 <button
                   onClick={() => onNavigate('style-studio')}
-                  className="hover:underline transition flex items-center gap-1.5 cursor-pointer text-blue-700 dark:text-violet-300 font-semibold"
+                  className="hover:underline transition cursor-pointer text-[#dfa978] font-semibold"
                 >
-                  <span>✨</span>
-                  <span>{labels.studio}</span>
+                  {labels.studio}
                 </button>
               </li>
               <li>
                 <button
                   onClick={() => onNavigate('my-names')}
-                  className="hover:text-blue-700 dark:hover:text-violet-300 transition flex items-center gap-1.5 cursor-pointer"
+                  className="text-[#cbb99d] hover:text-[#f5efe5] transition cursor-pointer"
                 >
-                  <span>📁</span>
-                  <span>{labels.favorites}</span>
+                  {labels.favorites}
                 </button>
               </li>
               <li>
                 <button
-                  onClick={() => onNavigate('generators')}
-                  className="hover:text-blue-700 dark:hover:text-violet-300 transition flex items-center gap-1.5 cursor-pointer"
+                  onClick={() => onNavigate('categories')}
+                  className="text-[#cbb99d] hover:text-[#f5efe5] transition cursor-pointer"
                 >
-                  <span>🔍</span>
-                  <span>{labels.all} ({ALL_GENERATORS_LIST.length})</span>
+                  {labels.all} ({CATALOG_MANIFEST.totalCategories.toLocaleString(settings.language === 'fr' ? 'fr-FR' : 'en-US')})
+                </button>
+              </li>
+              <li>
+                <button
+                  onClick={() => onNavigate('categories')}
+                  className="text-[#cbb99d] hover:text-[#f5efe5] transition cursor-pointer"
+                >
+                  {settings.language === 'fr'
+                    ? `Catégories (${CATALOG_MANIFEST.totalCategories.toLocaleString('fr-FR')})`
+                    : `Categories (${CATALOG_MANIFEST.totalCategories.toLocaleString('en-US')})`}
                 </button>
               </li>
             </ul>
           </div>
         </div>
 
-        {/* Language & Generator Compatibility Educational Notice */}
+        {/* Language & Generator Compatibility Notice */}
         <div
           data-testid="footer-language-notice"
-          className="mb-8 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/70 px-4 py-3 text-xs text-slate-600 dark:text-slate-300 flex items-start gap-2.5 leading-relaxed"
+          className="py-4 mb-6 border-y border-[#e9ddc9]/14 text-xs text-[#cbb99d] flex items-start gap-2.5 leading-relaxed"
         >
-          <Globe className="w-4 h-4 text-blue-700 dark:text-sky-400 shrink-0 mt-0.5" aria-hidden="true" />
+          <Globe className="w-4 h-4 text-[#9fad8d] shrink-0 mt-0.5" aria-hidden="true" />
           <span>{getEnhancementsLabels(settings.language).compatibility.footerNotice}</span>
         </div>
 
-        {/* Bottom Bar */}
-        <div className="pt-8 border-t border-slate-200 dark:border-slate-800/80 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-600 dark:text-slate-400 gap-4">
-          <div>
-            © {new Date().getFullYear()} NameForge. {t.rights}
+        {/* Bottom Colophon Bar */}
+        <div className="flex flex-col sm:flex-row items-center justify-between text-xs text-[#b7a387] gap-4">
+          <div className="font-mono text-[11px]">
+            © {new Date().getFullYear()} NameForge · {t.rights}
           </div>
-          <div className="flex items-center gap-6">
+          <div className="flex flex-wrap items-center justify-center gap-6">
             <button
               onClick={() => onNavigate('home')}
               aria-current={currentView === 'home' ? 'page' : undefined}
               className={`nf-footer-link transition cursor-pointer ${
                 currentView === 'home'
-                  ? 'text-blue-700 dark:text-violet-300 font-bold'
-                  : 'hover:text-slate-950 dark:hover:text-white'
+                  ? 'text-[#dfa978] font-bold'
+                  : 'text-[#cbb99d] hover:text-[#f5efe5]'
               }`}
             >
               {labels.home}
             </button>
             <button
-              onClick={() => onNavigate('generators')}
-              aria-current={currentView === 'generators' ? 'page' : undefined}
+              onClick={() => onNavigate('categories')}
+              aria-current={currentView === 'categories' ? 'page' : undefined}
               className={`nf-footer-link transition cursor-pointer ${
-                currentView === 'generators'
-                  ? 'text-blue-700 dark:text-violet-300 font-bold'
-                  : 'hover:text-slate-950 dark:hover:text-white'
+                currentView === 'categories'
+                  ? 'text-[#dfa978] font-bold'
+                  : 'text-[#cbb99d] hover:text-[#f5efe5]'
               }`}
             >
               {labels.all}
+            </button>
+            <button
+              onClick={() => onNavigate('categories')}
+              aria-current={currentView === 'categories' ? 'page' : undefined}
+              className={`nf-footer-link transition cursor-pointer ${
+                currentView === 'categories'
+                  ? 'text-[#dfa978] font-bold'
+                  : 'text-[#cbb99d] hover:text-[#f5efe5]'
+              }`}
+            >
+              {settings.language === 'fr' ? 'Catégories' : 'Categories'}
             </button>
             <button
               onClick={() => onNavigate('my-names')}
               aria-current={currentView === 'my-names' ? 'page' : undefined}
               className={`nf-footer-link transition cursor-pointer ${
                 currentView === 'my-names'
-                  ? 'text-blue-700 dark:text-violet-300 font-bold'
-                  : 'hover:text-slate-950 dark:hover:text-white'
+                  ? 'text-[#dfa978] font-bold'
+                  : 'text-[#cbb99d] hover:text-[#f5efe5]'
               }`}
             >
               {labels.names}

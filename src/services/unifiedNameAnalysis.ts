@@ -23,6 +23,7 @@ import { getLocalizedGeneratorDescription } from '../i18n/generatorContent';
 import { getLocalizedGeneratorShortTitle } from '../i18n/generatorTitles';
 import { getLocalizedNameMeaning, getLocalizedNameOrigin } from '../i18n/attestedNameTranslations';
 import { getLocalizedStyleLabel } from '../i18n/styleLabels';
+import { resolveCanonicalLocale } from '../i18n/localeRegistry';
 import {
   getLocalizedQualityFindingMessage,
   type UnifiedAnalysisStatus,
@@ -235,7 +236,7 @@ function getEffectiveGenLanguage(
 }
 
 export function analyzeNameCompletely(input: UnifiedNameAnalysisInput): UnifiedNameAnalysisResult {
-  const interfaceLanguage = input.interfaceLanguage || getAppSettings().language || 'en';
+  const interfaceLanguage = resolveCanonicalLocale(input.interfaceLanguage || getAppSettings().language || 'en');
   const requestedGenLang = input.generationLanguage ?? getAppSettings().defaultGenLanguage ?? 'auto';
   const effectiveGenLang = getEffectiveGenLanguage(requestedGenLang, interfaceLanguage);
   const meta = GENERATORS_METADATA[input.generatorId] || GENERATORS_METADATA.fantasy;

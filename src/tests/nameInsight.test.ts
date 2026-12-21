@@ -12,7 +12,7 @@ const base = {
   generatorId: 'brand' as const,
   style: 'modern',
   description: 'A concise creative description.',
-  language: 'en'
+  language: 'en' as const
 };
 
 const first = createNameInsight(base);
@@ -130,10 +130,8 @@ const japaneseWords = createNameInsight({ ...base, language: 'ja', name: '私は
 assert.equal(japaneseWords?.metrics.wordCount, 4, 'Japanese word count should use locale-aware segmentation without spaces');
 assert.equal(japaneseWords?.metrics.hasMixedScripts, false, 'The conventional Han and Hiragana combination in Japanese should not be flagged as unusual mixed scripts');
 assert.deepEqual(japaneseWords?.metrics.writingSystems, ['han', 'hiragana'], 'Japanese script inventory should still expose its component writing systems');
-const chineseWords = createNameInsight({ ...base, language: 'zh', name: '我喜欢学习' });
+const chineseWords = createNameInsight({ ...base, language: 'zh-CN', name: '我喜欢学习' });
 assert.equal(chineseWords?.metrics.wordCount, 3, 'Chinese word count should use locale-aware segmentation without spaces');
-const thaiWords = createNameInsight({ ...base, language: 'th', name: 'ฉันรักภาษาไทย' });
-assert.equal(thaiWords?.metrics.wordCount, 4, 'Thai word count should use locale-aware segmentation without spaces');
 
 const mixedScripts = createNameInsight({ ...base, name: 'طارقNova' });
 assert.equal(mixedScripts?.metrics.hasMixedScripts, true, 'Mixed Arabic and Latin scripts must be detected');
@@ -226,8 +224,8 @@ for (const generator of ALL_GENERATORS_LIST) {
 }
 
 const completeLanguages = [
-  'en','fr','es','de','it','pt','ar','tr','ja','ko','zh','ru','hi','nl',
-  'pl','sv','vi','id','th','el','he','cs','ro','da','fi','uk','bn','nb'
+  'en', 'fr', 'es', 'de', 'pt', 'ja', 'zh-CN', 'ko',
+  'ar', 'ru', 'it', 'hi', 'tr', 'pl', 'nl', 'id'
 ] as const;
 for (const language of completeLanguages) {
   assert.ok(FULL_TRANSLATION_LANGUAGES.includes(language), `Missing complete translation pack: ${language}`);
@@ -245,4 +243,4 @@ assert.equal(frLabels.visualDirection, 'Direction visuelle');
 assert.equal(frLabels.customizeInStudio, 'Personnaliser dans l’Atelier Créatif');
 assert.equal(frLabels.suggestedVariations, 'Déclinaisons de marque suggérées');
 
-console.log('Name Insight tests passed for visual direction, palettes, context-aware variations, 234 generators, and 28 UI languages.');
+console.log('Name Insight tests passed for visual direction, palettes, context-aware variations, 234 generators, and 16 official UI languages.');

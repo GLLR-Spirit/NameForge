@@ -1,7 +1,6 @@
 import { GeneratorMeta, LanguageCode } from '../types';
 import { getLocalizedGeneratorShortTitle } from './generatorTitles';
-import { ADDED_CATEGORY_DESCRIPTIONS, ADDED_DESCRIPTION_OVERRIDES, ADDED_DESCRIPTION_TEMPLATES } from './addedGeneratorContent';
-import { canonicalLanguage } from './addedLanguages';
+import { canonicalLanguage, OFFICIAL_DATA_KEYS } from './localeRegistry';
 
 const LOCALIZED_DESCRIPTIONS: Record<string, Record<string, string>> = {
   "en": {
@@ -2054,7 +2053,7 @@ const GENERATOR_DESCRIPTION_OVERRIDES: Record<string, Record<string, string>> = 
   },
 };
 
-export const LOCALIZED_GENERATOR_DESCRIPTION_LANGUAGES = [...Object.keys(LOCALIZED_DESCRIPTIONS), ...Object.keys(ADDED_CATEGORY_DESCRIPTIONS)];
+export const LOCALIZED_GENERATOR_DESCRIPTION_LANGUAGES = [...OFFICIAL_DATA_KEYS];
 export const LOCALIZED_GENERATOR_DESCRIPTION_IDS = Object.keys(GENERATOR_DESCRIPTION_OVERRIDES);
 
 /** Localized, honest category-level summary. Detailed editorial guides remain in their authored source language. */
@@ -2074,21 +2073,12 @@ const LOCALIZED_GENERATOR_DESCRIPTION_TEMPLATES: Record<string, string> = {
   hi: 'अपनी शैली और दर्शकों के अनुसार {subject} के लिए नामों के विचार बनाएँ।',
   nl: 'Genereer naamideeën voor {subject}, afgestemd op je stijl en doelgroep.',
   pl: 'Twórz pomysły na nazwy dla kategorii „{subject}”, dopasowane do stylu i odbiorców.',
-  sv: 'Skapa namnidéer för {subject} som passar din stil och målgrupp.',
-  vi: 'Tạo ý tưởng tên cho {subject}, phù hợp với phong cách và đối tượng của bạn.',
   id: 'Buat ide nama untuk {subject} yang sesuai dengan gaya dan audiens Anda.',
-  th: 'สร้างไอเดียชื่อสำหรับ{subject}ให้เหมาะกับสไตล์และกลุ่มเป้าหมายของคุณ',
-  el: 'Δημιούργησε ιδέες ονομάτων για {subject}, προσαρμοσμένες στο στιλ και το κοινό σου.',
-  he: 'צרו רעיונות לשמות עבור {subject}, בהתאם לסגנון ולקהל היעד שלכם.',
-  cs: 'Vytvářejte nápady na názvy pro kategorii „{subject}“ podle svého stylu a publika.',
-  ro: 'Generează idei de nume pentru {subject}, potrivite stilului și publicului tău.',
-  da: 'Skab navneidéer til {subject}, der passer til din stil og målgruppe.',
-  fi: 'Luo nimiehdotuksia aiheelle {subject} omaan tyyliisi ja kohdeyleisöösi sopiviksi.',
 };
 
 function specificDescription(generatorId: string, language: string): string | undefined {
   const code = canonicalLanguage(language);
-  return GENERATOR_DESCRIPTION_OVERRIDES[generatorId]?.[code] || ADDED_DESCRIPTION_OVERRIDES[generatorId]?.[code];
+  return GENERATOR_DESCRIPTION_OVERRIDES[generatorId]?.[code];
 }
 
 export function getLocalizedGeneratorDescription(meta: GeneratorMeta, language: LanguageCode): string {
@@ -2097,14 +2087,27 @@ export function getLocalizedGeneratorDescription(meta: GeneratorMeta, language: 
   if (generatorSpecific) return generatorSpecific;
 
   const localizedSubject = getLocalizedGeneratorShortTitle(meta.id, code as LanguageCode, '');
-  const localizedTemplate = LOCALIZED_GENERATOR_DESCRIPTION_TEMPLATES[code] || ADDED_DESCRIPTION_TEMPLATES[code];
+  const localizedTemplate = LOCALIZED_GENERATOR_DESCRIPTION_TEMPLATES[code];
   if (localizedSubject && localizedTemplate) {
     return localizedTemplate.replace('{subject}', localizedSubject);
   }
 
-  const locale = LOCALIZED_DESCRIPTIONS[code] || ADDED_CATEGORY_DESCRIPTIONS[code];
-  if (!locale) return meta.description;
-  return locale[meta.category] || locale.creative || meta.description;
+  const locale = LOCALIZED_DESCRIPTIONS[code];
+  if (locale) {
+    const map = locale as Record<string, string>;
+    return map[meta.category] || locale.creative || meta.description;
+  }
+
+  const enSpecific = specificDescription(meta.id, 'en');
+  if (enSpecific) return enSpecific;
+
+  const enSubject = getLocalizedGeneratorShortTitle(meta.id, 'en', '');
+  if (enSubject && LOCALIZED_GENERATOR_DESCRIPTION_TEMPLATES.en) {
+    return LOCALIZED_GENERATOR_DESCRIPTION_TEMPLATES.en.replace('{subject}', enSubject);
+  }
+
+  const enLocale = LOCALIZED_DESCRIPTIONS.en;
+  return enLocale[meta.category] || enLocale.creative || meta.description;
 }
 
 export type GeneratorDescriptionCoverage = 'generator-specific' | 'category-fallback' | 'source-fallback';
@@ -2114,10 +2117,10 @@ export function getGeneratorDescriptionCoverage(meta: GeneratorMeta, language: L
   const code = canonicalLanguage(language);
   if (specificDescription(meta.id, code)) return 'generator-specific';
   // A localized template is readable and avoids source-language fallback, but it is still generic copy rather than reviewed generator-specific prose.
-  const template = LOCALIZED_GENERATOR_DESCRIPTION_TEMPLATES[code] || ADDED_DESCRIPTION_TEMPLATES[code];
+  const template = LOCALIZED_GENERATOR_DESCRIPTION_TEMPLATES[code];
   if (getLocalizedGeneratorShortTitle(meta.id, code as LanguageCode, '') && template) return 'category-fallback';
-  const locale = LOCALIZED_DESCRIPTIONS[code] || ADDED_CATEGORY_DESCRIPTIONS[code];
-  if (locale && (locale[meta.category] || locale.creative)) return 'category-fallback';
+  const locale = LOCALIZED_DESCRIPTIONS[code];
+  if (locale && ((locale as Record<string, string>)[meta.category] || locale.creative)) return 'category-fallback';
   return 'source-fallback';
 }
 

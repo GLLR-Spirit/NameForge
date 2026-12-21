@@ -1,11 +1,17 @@
 import { AppSettings, GenLanguageCode, LanguageCode, TextSizeMode, ThemeMode } from '../types';
 import {
   LOCALE_REGISTRY,
+  getLocaleEntry,
+  getLocalizedLanguageDisplayName,
   isCatalogLocale,
   resolveCanonicalLocale,
   resolveDefaultGenLanguageForLocale,
   resolveLocaleDirection,
 } from '../i18n/localeRegistry';
+import {
+  getLocalizedGenLanguageDescription,
+  getLocalizedSpecialGenLanguage,
+} from '../i18n/generatedMetadata';
 
 const SETTINGS_KEY = 'nameforge_settings';
 
@@ -29,10 +35,12 @@ export const SUPPORTED_LANGUAGES: LanguageMeta[] = LOCALE_REGISTRY.map(
   })
 );
 
-export function getAlphabeticalLanguages(): LanguageMeta[] {
-  return [...SUPPORTED_LANGUAGES].sort((a, b) => {
-    return a.label.localeCompare(b.label, 'fr', { sensitivity: 'base' });
-  });
+export function getAlphabeticalLanguages(interfaceLanguage: LanguageCode = 'en'): LanguageMeta[] {
+  const sortLocale = resolveCanonicalLocale(interfaceLanguage);
+  return SUPPORTED_LANGUAGES.map((lang) => ({
+    ...lang,
+    label: getLocalizedLanguageDisplayName(lang.code, sortLocale),
+  })).sort((a, b) => a.label.localeCompare(b.label, sortLocale, { sensitivity: 'base' }));
 }
 
 export const GEN_LANGUAGES: {
@@ -59,20 +67,31 @@ export const GEN_LANGUAGES: {
   { code: 'hi', label: 'हिन्दी (Hindi)', desc: 'Devanagari roots and Sanskrit heritage' },
   { code: 'nl', label: 'Nederlands', desc: 'Dutch phonetics and word stems' },
   { code: 'pl', label: 'Polski', desc: 'Polish stems and Slavic endings' },
-  { code: 'sv', label: 'Svenska', desc: 'Swedish stems and Nordic forms' },
-  { code: 'vi', label: 'Tiếng Việt', desc: 'Vietnamese syllables and compound names' },
   { code: 'id', label: 'Bahasa Indonesia', desc: 'Indonesian roots and forms' },
-  { code: 'th', label: 'ไทย (Thai)', desc: 'Thai syllables and traditional forms' },
-  { code: 'el', label: 'Ελληνικά (Greek)', desc: 'Hellenic roots and Greek script' },
-  { code: 'he', label: 'עברית (Hebrew)', desc: 'Hebrew roots and traditional forms' },
-  { code: 'cs', label: 'Čeština', desc: 'Czech roots and endings' },
-  { code: 'ro', label: 'Română', desc: 'Romanian stems and cadence' },
-  { code: 'da', label: 'Dansk', desc: 'Danish stems and compounds' },
-  { code: 'fi', label: 'Suomi', desc: 'Finnish phonetics and stems' },
-  { code: 'uk', label: 'Українська', desc: 'Ukrainian roots and Cyrillic forms' },
-  { code: 'bn', label: 'বাংলা (Bengali)', desc: 'Bengali roots and poetic compounds' },
-  { code: 'nb', label: 'Norsk bokmål', desc: 'Norwegian roots and compounds' },
 ];
+
+export function getLocalizedGenLanguages(
+  interfaceLanguage: LanguageCode
+): { code: GenLanguageCode; label: string; desc: string }[] {
+  const uiLocale = resolveCanonicalLocale(interfaceLanguage);
+  return GEN_LANGUAGES.map((item) => {
+    const special = getLocalizedSpecialGenLanguage(item.code, uiLocale);
+    if (special) {
+      return { code: item.code, label: special.label, desc: special.desc };
+    }
+    const entry = getLocaleEntry(item.code);
+    const localizedName = getLocalizedLanguageDisplayName(entry.code, uiLocale);
+    const label =
+      localizedName && localizedName.toLowerCase() !== entry.native.toLowerCase()
+        ? `${entry.native} (${localizedName})`
+        : entry.native;
+    const desc =
+      uiLocale === 'en'
+        ? item.desc
+        : getLocalizedGenLanguageDescription(localizedName || entry.native, uiLocale);
+    return { code: item.code, label, desc };
+  });
+}
 
 const DEFAULT_SETTINGS: AppSettings = {
   language: 'en',
@@ -110,23 +129,26 @@ export function normalizeAppSettings(raw: unknown): AppSettings {
   };
 }
 
-/** Interface languages that ship complete translations (used for first-visit browser detection). */
-const DETECTABLE_LANGUAGES = [
-  'en', 'fr', 'es', 'de', 'it', 'pt', 'ar', 'tr', 'ja', 'ko', 'zh', 'ru', 'hi', 'nl', 'pl', 'sv',
-  'vi', 'id', 'th', 'el', 'he', 'cs', 'ro', 'da', 'fi', 'uk', 'bn', 'nb',
+/** The 16 official interface languages used for first-visit browser detection. */
+const DETECTABLE_LANGUAGES: readonly LanguageCode[] = [
+  'en', 'fr', 'es', 'de', 'pt', 'ja', 'zh-CN', 'ko',
+  'ar', 'ru', 'it', 'hi', 'tr', 'pl', 'nl', 'id',
 ];
 
 /**
  * Picks the interface language for a first visit from the browser preferences.
- * Norwegian variants (no, nn, nb) map to Bokmål; Chinese variants map to the simplified-Chinese pack;
+ * Chinese Simplified variants (zh, zh-CN, zh-Hans, zh-SG) map to canonical `zh-CN`;
  * anything unsupported keeps the default (English). An explicit choice saved later always wins.
  */
 export function detectBrowserLanguage(preferred?: readonly string[]): LanguageCode {
   const list = preferred ?? (typeof navigator !== 'undefined' ? navigator.languages || [navigator.language] : []);
   for (const entry of list) {
-    const primary = String(entry || '').toLowerCase().split('-')[0];
-    const code = primary === 'no' || primary === 'nn' ? 'nb' : primary === 'iw' ? 'he' : primary;
-    if (DETECTABLE_LANGUAGES.includes(code)) return code as LanguageCode;
+    const raw = String(entry || '').trim().replace(/_/g, '-');
+    if (!raw) continue;
+    if (isCatalogLocale(raw)) {
+      const canonical = resolveCanonicalLocale(raw);
+      if (DETECTABLE_LANGUAGES.includes(canonical)) return canonical;
+    }
   }
   return DEFAULT_SETTINGS.language;
 }

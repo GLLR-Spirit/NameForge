@@ -88,10 +88,6 @@ function inferLanguageForExternalEntry(
   if (/[\u4E00-\u9FFF]/.test(name)) return 'zh';
   if (/[\u0400-\u04FF]/.test(name)) return 'ru';
   if (/[\u0900-\u097F]/.test(name)) return 'hi';
-  if (/[\u0590-\u05FF]/.test(name)) return 'he';
-  if (/[\u0370-\u03FF]/.test(name)) return 'el';
-  if (/[\u0E00-\u0E7F]/.test(name)) return 'th';
-  if (/[\u0980-\u09FF]/.test(name)) return 'bn';
   return fallbackLanguage;
 }
 
@@ -387,7 +383,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
   return (
     <div
       data-modal-layer="top"
-      className="fixed inset-0 z-[70] flex items-center justify-center p-2.5 sm:p-6 bg-slate-950/65 dark:bg-black/80 backdrop-blur-md overflow-y-auto"
+      className="fixed inset-0 z-[70] flex items-center justify-center p-2.5 sm:p-6 bg-black/65 backdrop-blur-md overflow-y-auto"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -401,19 +397,23 @@ export const CompareModal: React.FC<CompareModalProps> = ({
         data-testid="compare-modal-dialog"
         dir={dir}
         lang={language}
-        className="w-full max-w-6xl bg-white dark:bg-[#0d1424] border border-slate-200 dark:border-slate-700/80 rounded-3xl p-4 sm:p-7 shadow-2xl relative text-start my-auto text-slate-900 dark:text-slate-100 max-h-[92vh] overflow-y-auto"
+        className="w-full max-w-6xl bg-[var(--nf-surface)] border border-[var(--nf-border-strong)] rounded-2xl p-4 sm:p-7 shadow-2xl relative text-start my-auto text-[var(--nf-ink)] max-h-[92vh] overflow-y-auto"
       >
         {/* Header */}
-        <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
+        <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[var(--nf-border)]">
           <div className="flex items-start gap-3 min-w-0">
-            <div className="w-10 h-10 shrink-0 rounded-xl bg-blue-50 dark:bg-sky-500/15 text-blue-700 dark:text-sky-300 border border-blue-200/70 dark:border-sky-500/30 flex items-center justify-center">
+            <div className="w-10 h-10 shrink-0 rounded-xl bg-[var(--nf-surface-muted)] text-[var(--nf-accent-ink)] border border-[var(--nf-border)] flex items-center justify-center">
               <Scale className="w-5 h-5" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <h2 id="compare-modal-title" className="text-lg sm:text-2xl font-black text-slate-950 dark:text-white">
+              <h2
+                id="compare-modal-title"
+                className="text-lg sm:text-2xl font-bold text-[var(--nf-ink)]"
+                style={{ fontFamily: 'var(--nf-font-display)' }}
+              >
                 {t.title}
               </h2>
-              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-[var(--nf-muted)] mt-0.5">
                 {t.subtitle}
               </p>
             </div>
@@ -430,7 +430,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                 >
                   {comparisonCopied ? (
                     <>
-                      <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                      <Check className="w-3.5 h-3.5 text-[var(--nf-success)]" aria-hidden="true" />
                       <span>{enh.compare.comparisonCopied}</span>
                     </>
                   ) : (
@@ -464,7 +464,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="p-2.5 shrink-0 text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer"
+              className="p-2.5 shrink-0 text-[var(--nf-muted)] hover:text-[var(--nf-ink)] rounded-lg bg-[var(--nf-surface-muted)] border border-[var(--nf-border)] hover:border-[var(--nf-border-strong)] transition cursor-pointer"
               aria-label={common.close}
             >
               <X className="w-5 h-5" />
@@ -476,12 +476,12 @@ export const CompareModal: React.FC<CompareModalProps> = ({
         <section
           data-testid="compare-selector-panel"
           aria-label={enh.compare.compareWithCollectionsTitle}
-          className="mt-4 rounded-2xl bg-slate-50 dark:bg-[#090f1e] border border-slate-200 dark:border-slate-800 p-3.5 sm:p-4 space-y-3"
+          className="mt-4 rounded-xl bg-[var(--nf-surface-muted)] border border-[var(--nf-border)] p-3.5 sm:p-4 space-y-3"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <FolderOpen className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" aria-hidden="true" />
-              <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+              <FolderOpen className="w-4 h-4 text-[var(--nf-accent-ink)] shrink-0" aria-hidden="true" />
+              <h3 className="text-xs sm:text-sm font-bold text-[var(--nf-ink)]">
                 {enh.compare.compareWithCollectionsTitle}
               </h3>
             </div>
@@ -489,7 +489,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
             <div className="flex items-center gap-2">
               <span
                 data-testid="compare-selected-counter"
-                className="text-xs font-bold tabular-nums px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200"
+                className="font-mono text-xs font-bold tabular-nums px-2.5 py-1 rounded-lg bg-[var(--nf-surface)] border border-[var(--nf-border)] text-[var(--nf-ink)]"
               >
                 {enh.compare.selectedCounter
                   .replace('{count}', String(comparedNames.length))
@@ -500,7 +500,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                   type="button"
                   data-testid="compare-clear-selection"
                   onClick={() => setComparedNames([])}
-                  className="nf-btn-ghost px-2.5 py-1 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 inline-flex items-center gap-1 cursor-pointer rounded-lg"
+                  className="px-2.5 py-1 text-xs font-semibold text-[var(--nf-danger)] bg-[var(--nf-danger-bg)] border border-[var(--nf-danger-border)] inline-flex items-center gap-1 cursor-pointer rounded-lg"
                 >
                   <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>{enh.compare.clearSelection}</span>
@@ -513,7 +513,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
             <div className="md:col-span-4 relative">
               <Search
-                className="w-3.5 h-3.5 text-slate-500 absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                className="w-3.5 h-3.5 text-[var(--nf-subtle)] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none"
                 aria-hidden="true"
               />
               <input
@@ -596,8 +596,8 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                   onClick={() => setSourceFilter(tab.key)}
                   className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer ${
                     active
-                      ? 'bg-rose-700 text-white border-rose-700 dark:bg-rose-600 dark:border-rose-500'
-                      : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400'
+                      ? 'bg-[var(--nf-primary)] text-[var(--nf-primary-ink)] border-[var(--nf-primary)]'
+                      : 'bg-[var(--nf-surface)] text-[var(--nf-muted)] border-[var(--nf-border)] hover:border-[var(--nf-border-strong)] hover:text-[var(--nf-ink)]'
                   }`}
                 >
                   {tab.label}
@@ -606,7 +606,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
             })}
 
             {comparedNames.length >= MAX_COMPARE_NAMES && (
-              <span className="ms-auto text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+              <span className="ms-auto text-[11px] font-semibold text-[var(--nf-warning)]">
                 {enh.compare.maxSelectedHint}
               </span>
             )}
@@ -628,35 +628,35 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                     key={`${item.source}-${item.name}`}
                     className={`flex items-start gap-2.5 p-2.5 rounded-xl border text-xs transition ${
                       checked
-                        ? 'bg-rose-50/90 dark:bg-rose-950/35 border-rose-300 dark:border-rose-700 text-slate-950 dark:text-white'
-                        : 'bg-white dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200'
-                    } ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:border-slate-300 dark:hover:border-slate-600'}`}
+                        ? 'bg-[var(--nf-primary-soft)] border-[var(--nf-primary)] text-[var(--nf-ink)]'
+                        : 'bg-[var(--nf-surface)] border-[var(--nf-border)] text-[var(--nf-ink)]'
+                    } ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:border-[var(--nf-primary)]'}`}
                   >
                     <input
                       type="checkbox"
                       checked={checked}
                       disabled={disabled}
                       onChange={() => handleToggleCandidate(item.name)}
-                      className="mt-0.5 w-4 h-4 rounded border-slate-300 text-rose-700 focus:ring-rose-600 shrink-0"
+                      className="mt-0.5 w-4 h-4 rounded border-[var(--nf-border-strong)] accent-[var(--nf-primary)] shrink-0"
                     />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-1.5">
                         <span className="font-bold truncate">{item.name}</span>
                         {item.rating > 0 && (
-                          <span className="inline-flex items-center gap-0.5 text-[11px] tabular-nums text-amber-600 dark:text-amber-400 shrink-0">
+                          <span className="inline-flex items-center gap-0.5 text-[11px] tabular-nums text-[var(--nf-warning)] shrink-0">
                             <Star className="w-3 h-3 fill-current" aria-hidden="true" />
                             <span>{item.rating}</span>
                           </span>
                         )}
                       </div>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-slate-600 dark:text-slate-400">
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-[var(--nf-muted)]">
                         <span className="inline-flex items-center gap-1 font-semibold">
                           {item.source === 'collection' ? (
-                            <FolderOpen className="w-3 h-3 text-rose-600 dark:text-rose-400" aria-hidden="true" />
+                            <FolderOpen className="w-3 h-3 text-[var(--nf-accent-ink)]" aria-hidden="true" />
                           ) : item.source === 'saved' ? (
-                            <Bookmark className="w-3 h-3 text-rose-600 dark:text-rose-400" aria-hidden="true" />
+                            <Bookmark className="w-3 h-3 text-[var(--nf-accent-ink)]" aria-hidden="true" />
                           ) : (
-                            <Sparkles className="w-3 h-3 text-blue-600 dark:text-sky-400" aria-hidden="true" />
+                            <Sparkles className="w-3 h-3 text-[var(--nf-secondary-ink)]" aria-hidden="true" />
                           )}
                           <span>{getSourceLabel(item.source, item.collectionName)}</span>
                         </span>
@@ -669,7 +669,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
               })}
             </div>
           ) : (
-            <p className="text-xs text-slate-500 dark:text-slate-400 py-2">
+            <p className="text-xs text-[var(--nf-muted)] py-2">
               {enh.compare.noCandidatesFound}
             </p>
           )}
@@ -680,19 +680,19 @@ export const CompareModal: React.FC<CompareModalProps> = ({
           <div
             data-testid="compare-cross-context-warning"
             role="note"
-            className="mt-4 rounded-2xl border border-amber-300 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/35 px-4 py-3 text-xs text-amber-950 dark:text-amber-200 flex items-start gap-2.5"
+            className="mt-4 rounded-xl border border-[var(--nf-warning-border)] bg-[var(--nf-warning-bg)] px-4 py-3 text-xs text-[var(--nf-warning)] flex items-start gap-2.5"
           >
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700 dark:text-amber-300" aria-hidden="true" />
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             <div className="space-y-0.5">
               <p className="font-bold">{enh.compare.crossContextTitle}</p>
-              <p className="leading-relaxed">{comparisonReport.crossContextWarning}</p>
+              <p className="leading-relaxed text-[var(--nf-ink)]">{comparisonReport.crossContextWarning}</p>
             </div>
           </div>
         )}
 
         {/* Empty state */}
         {comparisonReport.entries.length === 0 ? (
-          <div className="text-center py-12 text-slate-600 dark:text-slate-400 text-sm">
+          <div className="text-center py-12 text-[var(--nf-muted)] text-sm">
             {t.empty}
           </div>
         ) : (
@@ -712,12 +712,12 @@ export const CompareModal: React.FC<CompareModalProps> = ({
               {comparisonReport.entries.map((entry) => (
                 <div
                   key={entry.name}
-                  className="p-4 rounded-2xl bg-slate-50 dark:bg-[#11192c] border border-slate-200 dark:border-slate-700/80 flex flex-col justify-between space-y-3 relative"
+                  className="p-4 rounded-xl bg-[var(--nf-surface-muted)] border border-[var(--nf-border)] flex flex-col justify-between space-y-3 relative"
                 >
                   <button
                     type="button"
                     onClick={() => handleRemove(entry.name)}
-                    className="absolute top-3 end-3 text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 p-1.5 rounded-lg transition cursor-pointer"
+                    className="absolute top-3 end-3 text-[var(--nf-subtle)] hover:text-[var(--nf-danger)] p-1.5 rounded-lg transition cursor-pointer"
                     title={t.remove}
                     aria-label={`${t.remove}: ${entry.name}`}
                   >
@@ -725,35 +725,38 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                   </button>
 
                   <div>
-                    <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-rose-700 dark:text-rose-300 pe-8">
+                    <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--nf-accent-ink)] pe-8">
                       {entry.source === 'collection' ? (
                         <FolderOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       ) : entry.source === 'saved' ? (
                         <Bookmark className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       ) : (
-                        <Sparkles className="w-3.5 h-3.5 shrink-0 text-blue-700 dark:text-sky-300" aria-hidden="true" />
+                        <Sparkles className="w-3.5 h-3.5 shrink-0 text-[var(--nf-secondary-ink)]" aria-hidden="true" />
                       )}
                       <span className="truncate">{getSourceLabel(entry.source, entry.collectionName)}</span>
                     </div>
 
-                    <div className="text-[11px] font-semibold text-blue-700 dark:text-sky-300 pe-6 mt-1 truncate">
+                    <div className="font-mono text-[11px] font-semibold text-[var(--nf-secondary-ink)] pe-6 mt-1 truncate">
                       {getLocalizedGeneratorShortTitle(entry.generatorId, language, entry.generatorId)} ·{' '}
                       {entry.targetLanguageLabel || entry.report.identification.targetLanguage}
                     </div>
 
-                    <h3 className="text-xl font-black text-slate-950 dark:text-white break-words mt-1 pe-6">
+                    <h3
+                      className="text-xl font-bold text-[var(--nf-ink)] break-words mt-1 pe-6"
+                      style={{ fontFamily: 'var(--nf-font-display)' }}
+                    >
                       {entry.name}
                     </h3>
 
-                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums text-slate-600 dark:text-slate-300">
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums text-[var(--nf-muted)]">
                       <span>
                         {intel.comparison.lengthMetric}:{' '}
-                        <strong className="text-slate-900 dark:text-white">{entry.letterCount}</strong>
+                        <strong className="text-[var(--nf-ink)]">{entry.letterCount}</strong>
                       </span>
                       <span aria-hidden="true">·</span>
                       <span>
                         {intel.comparison.measuredAvgMetric}:{' '}
-                        <strong className="text-slate-900 dark:text-white">
+                        <strong className="text-[var(--nf-ink)]">
                           {entry.measuredAverage !== null
                             ? `${entry.measuredAverage}/100`
                             : enh.compare.notEvaluated}
@@ -768,32 +771,32 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                           key={star}
                           type="button"
                           onClick={() => handleRate(entry.name, star, entry.rating)}
-                          className="p-0.5 text-slate-400 dark:text-slate-600 hover:text-amber-500 transition cursor-pointer"
+                          className="p-0.5 text-[var(--nf-subtle)] hover:text-amber-500 transition cursor-pointer"
                           title={t.rate.replace('{count}', String(star))}
                           aria-label={t.rate.replace('{count}', String(star))}
                         >
                           <Star
                             className={`w-3.5 h-3.5 ${
                               star <= entry.rating
-                                ? 'text-amber-500 dark:text-amber-400 fill-amber-500 dark:fill-amber-400'
-                                : 'text-slate-400 dark:text-slate-600'
+                                ? 'text-amber-500 fill-amber-500'
+                                : 'text-[var(--nf-border-strong)]'
                             }`}
                           />
                         </button>
                       ))}
-                      <span className="text-[11px] tabular-nums text-slate-600 dark:text-slate-400 ms-1">
+                      <span className="font-mono text-[11px] tabular-nums text-[var(--nf-muted)] ms-1">
                         {entry.rating > 0 ? `${entry.rating}/5` : t.unrated}
                       </span>
                     </div>
 
                     {entry.note && (
-                      <p className="mt-2.5 text-xs text-slate-600 dark:text-slate-300 italic line-clamp-2">
+                      <p className="mt-2.5 text-xs text-[var(--nf-muted)] italic line-clamp-2">
                         “{entry.note}”
                       </p>
                     )}
                   </div>
 
-                  <div className="pt-2.5 border-t border-slate-200 dark:border-slate-800 flex items-center gap-2">
+                  <div className="pt-2.5 border-t border-[var(--nf-border)] flex items-center gap-2">
                     {onInspectReport && (
                       <button
                         type="button"
@@ -828,20 +831,20 @@ export const CompareModal: React.FC<CompareModalProps> = ({
             </div>
 
             {/* Side-by-side Criteria Matrix Table (md+ screens) */}
-            <div className="hidden md:block overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+            <div className="hidden md:block overflow-x-auto rounded-xl border border-[var(--nf-border)]">
               <table className="w-full text-start border-collapse text-xs">
                 <thead>
-                  <tr className="bg-slate-50 dark:bg-[#11192c] border-b border-slate-200 dark:border-slate-800">
-                    <th className="py-3 px-4 font-bold text-slate-700 dark:text-slate-200 text-start">
+                  <tr className="bg-[var(--nf-surface-muted)] border-b border-[var(--nf-border)]">
+                    <th className="py-3 px-4 font-bold text-[var(--nf-ink)] text-start">
                       {intel.comparison.tableCriterion}
                     </th>
                     {comparisonReport.entries.map((entry) => (
                       <th
                         key={entry.name}
-                        className="py-3 px-4 font-black text-slate-950 dark:text-white text-start"
+                        className="py-3 px-4 font-bold text-[var(--nf-ink)] text-start"
                       >
                         <div>{entry.name}</div>
-                        <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                        <div className="text-[10px] font-medium text-[var(--nf-subtle)]">
                           {getLocalizedGeneratorShortTitle(entry.generatorId, language, entry.generatorId)} ·{' '}
                           {entry.targetLanguageLabel}
                         </div>
@@ -849,10 +852,10 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                <tbody className="divide-y divide-[var(--nf-border)]">
                   {COMPARISON_CRITERIA.map((criterionKey) => (
-                    <tr key={criterionKey} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
-                      <td className="py-2.5 px-4 font-semibold text-slate-700 dark:text-slate-200">
+                    <tr key={criterionKey} className="hover:bg-[var(--nf-surface-muted)]">
+                      <td className="py-2.5 px-4 font-semibold text-[var(--nf-muted)]">
                         {intel.criteriaLabels[criterionKey]}
                       </td>
                       {comparisonReport.entries.map((entry) => {
@@ -860,11 +863,11 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                         return (
                           <td key={`${entry.name}-${criterionKey}`} className="py-2.5 px-4 align-top">
                             <div className="flex flex-wrap items-center gap-1.5 tabular-nums">
-                              <span className="font-bold text-slate-900 dark:text-white">
+                              <span className="font-bold text-[var(--nf-ink)]">
                                 {formatScoreOrFallback(c?.score ?? null, c?.verificationStatus)}
                               </span>
                               {c && c.score !== null && (
-                                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                                <span className="text-[11px] text-[var(--nf-subtle)]">
                                   · {intel.verificationStatuses[c.verificationStatus]}
                                 </span>
                               )}
@@ -874,14 +877,14 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                       })}
                     </tr>
                   ))}
-                  <tr className="bg-slate-50/50 dark:bg-[#11192c]/50">
-                    <td className="py-2.5 px-4 font-semibold text-slate-700 dark:text-slate-200">
+                  <tr className="bg-[var(--nf-surface-muted)]">
+                    <td className="py-2.5 px-4 font-semibold text-[var(--nf-ink)]">
                       {intel.labels.overallStatus}
                     </td>
                     {comparisonReport.entries.map((entry) => (
                       <td
                         key={`${entry.name}-overall`}
-                        className="py-2.5 px-4 font-semibold text-slate-700 dark:text-slate-300"
+                        className="py-2.5 px-4 font-semibold text-[var(--nf-muted)]"
                       >
                         {intel.verificationStatuses[entry.report.identification.overallVerificationStatus]}
                       </td>
@@ -896,9 +899,9 @@ export const CompareModal: React.FC<CompareModalProps> = ({
               {COMPARISON_CRITERIA.map((criterionKey) => (
                 <div
                   key={criterionKey}
-                  className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#11192c] p-3 space-y-2"
+                  className="rounded-xl border border-[var(--nf-border)] bg-[var(--nf-surface-muted)] p-3 space-y-2"
                 >
-                  <p className="text-xs font-bold text-slate-900 dark:text-white">
+                  <p className="text-xs font-bold text-[var(--nf-ink)]">
                     {intel.criteriaLabels[criterionKey]}
                   </p>
                   <div className="space-y-1.5">
@@ -909,10 +912,10 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                           key={`${entry.name}-${criterionKey}`}
                           className="flex items-center justify-between gap-2 text-xs"
                         >
-                          <span className="font-medium text-slate-700 dark:text-slate-300 truncate">
+                          <span className="font-medium text-[var(--nf-muted)] truncate">
                             {entry.name}
                           </span>
-                          <span className="tabular-nums font-bold text-slate-900 dark:text-white shrink-0">
+                          <span className="tabular-nums font-bold text-[var(--nf-ink)] shrink-0">
                             {formatScoreOrFallback(c?.score ?? null, c?.verificationStatus)}
                           </span>
                         </div>
@@ -924,38 +927,38 @@ export const CompareModal: React.FC<CompareModalProps> = ({
             </div>
 
             {/* Honest Comparative Summary */}
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#090f1e] p-4 space-y-2 text-xs">
-              <p className="font-bold text-slate-900 dark:text-white">
+            <div className="rounded-xl border border-[var(--nf-border)] bg-[var(--nf-surface-muted)] p-4 space-y-2 text-xs">
+              <p className="font-bold text-[var(--nf-ink)]">
                 {intel.comparison.summaryTitle}
               </p>
-              <div className="flex flex-wrap gap-x-4 gap-y-1 text-slate-700 dark:text-slate-300">
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-[var(--nf-muted)]">
                 <span>
                   {intel.comparison.compactLeader}{' '}
-                  <strong className="text-slate-950 dark:text-white">
+                  <strong className="text-[var(--nf-ink)]">
                     {comparisonReport.mostCompactNames.join(', ') || '—'}
                   </strong>
                 </span>
                 <span>
                   {intel.comparison.readabilityLeader}{' '}
-                  <strong className="text-slate-950 dark:text-white">
+                  <strong className="text-[var(--nf-ink)]">
                     {comparisonReport.bestReadabilityNames.join(', ') || '—'}
                   </strong>
                 </span>
                 {comparisonReport.highestRatedNames.length > 0 && (
                   <span>
                     {intel.comparison.ratingLeader}{' '}
-                    <strong className="text-slate-950 dark:text-white">
+                    <strong className="text-[var(--nf-ink)]">
                       {comparisonReport.highestRatedNames.join(', ')}
                     </strong>
                   </span>
                 )}
               </div>
               {comparisonReport.summaryObservations.map((obs, idx) => (
-                <p key={idx} className="text-slate-600 dark:text-slate-400">
+                <p key={idx} className="text-[var(--nf-muted)]">
                   {obs}
                 </p>
               ))}
-              <p className="flex items-start gap-2 pt-1 text-[11px] text-amber-700 dark:text-amber-300">
+              <p className="flex items-start gap-2 pt-1 text-[11px] text-[var(--nf-warning)]">
                 <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
                 <span>{comparisonReport.verificationCaveat}</span>
               </p>

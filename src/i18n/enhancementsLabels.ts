@@ -1,4 +1,4 @@
-import { resolveCanonicalLocale } from './localeRegistry';
+import { canonicalLanguage, resolveCanonicalLocale } from './localeRegistry';
 
 export type EnhancementLocale =
   | 'en' | 'fr' | 'es' | 'de' | 'it' | 'pt' | 'ar' | 'tr'
@@ -3880,6 +3880,6 @@ function hydrateEnhancementLabels(): Record<EnhancementLocale, EnhancementLabels
 const FULL_ENHANCEMENT_LABELS = hydrateEnhancementLabels();
 
 export function getEnhancementsLabels(language: string): EnhancementLabels {
-  const canonical = resolveCanonicalLocale(language) as EnhancementLocale;
-  return FULL_ENHANCEMENT_LABELS[canonical] || FULL_ENHANCEMENT_LABELS.en;
+  const key = canonicalLanguage(resolveCanonicalLocale(language)) as EnhancementLocale;
+  return FULL_ENHANCEMENT_LABELS[key] || FULL_ENHANCEMENT_LABELS.en;
 }

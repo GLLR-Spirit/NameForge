@@ -267,24 +267,13 @@ export type FormatOption = 'title' | 'full' | 'group' | 'minimal' | 'compound';
 export type GenderOption = 'any' | 'female' | 'male' | 'neutral';
 
 export type LanguageCode =
-  | 'fr' | 'en' | 'ar' | 'tr' | 'es' | 'de' | 'it' | 'pt' | 'ja' | 'ko'
-  | 'zh' | 'ru' | 'hi' | 'nl' | 'pl' | 'sv' | 'vi' | 'id' | 'th' | 'el'
-  | 'he' | 'cs' | 'ro' | 'da' | 'fi'
-  | 'nb'
-  | 'af' | 'sq' | 'am' | 'hy' | 'az' | 'eu' | 'be' | 'bn' | 'my' | 'bg'
-  | 'ca' | 'si' | 'hr' | 'et' | 'fil' | 'ka' | 'cy' | 'hu' | 'is' | 'ig'
-  | 'ga' | 'kn' | 'kk' | 'km' | 'ky' | 'lo' | 'lv' | 'lt' | 'mk' | 'ml'
-  | 'mr' | 'mn' | 'ne' | 'no' | 'or' | 'uz' | 'pa' | 'fa' | 'sr' | 'sk'
-  | 'sl' | 'sw' | 'ta' | 'te' | 'ti' | 'tk' | 'uk' | 'ur' | 'yo' | 'zu'
-  | 'ms' | 'bs' | 'gl' | 'mt' | 'so' | 'ku' | 'ps' | 'yi'
-  | (string & {});
+  | 'en' | 'fr' | 'es' | 'de' | 'pt' | 'ja' | 'zh-CN' | 'ko'
+  | 'ar' | 'ru' | 'it' | 'hi' | 'tr' | 'pl' | 'nl' | 'id';
 
 export type GenLanguageCode =
   | 'auto'
-  | 'fr' | 'en' | 'es' | 'de' | 'it' | 'pt' | 'ar' | 'tr' | 'ja' | 'ko'
-  | 'zh' | 'ru' | 'hi' | 'nl' | 'pl' | 'sv' | 'vi' | 'id' | 'th' | 'el'
-  | 'he' | 'cs' | 'ro' | 'da' | 'fi'
-  | 'uk' | 'bn' | 'nb'
+  | 'en' | 'fr' | 'es' | 'de' | 'pt' | 'ja' | 'zh' | 'ko'
+  | 'ar' | 'ru' | 'it' | 'hi' | 'tr' | 'pl' | 'nl' | 'id'
   | 'latin'
   | 'nordic'
   | 'tech';
@@ -318,6 +307,14 @@ export interface GeneratedName {
   isAttested?: boolean;
   variants?: string[];
   gender?: GenderOption;
+  // Next-gen engine traceable fields (all optional for full backward compatibility)
+  explanation?: import('../engine/types').NameExplanation;
+  qualityScore?: number;
+  qualityBreakdown?: import('../engine/types').QualityAxisScores;
+  subcategoryId?: string;
+  subcategoryLabel?: string;
+  methodUsed?: import('../engine/types').GenerationMethod;
+  originBasis?: import('../engine/types').OriginBasis;
 }
 
 export interface NamedCollection {

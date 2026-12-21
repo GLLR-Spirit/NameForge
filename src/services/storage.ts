@@ -11,6 +11,7 @@ import {
 import { getAppSettings } from './settings';
 import { buildCsvContent } from '../utils/csv';
 import { getLocalizedStorageError, getStorageCsvLabels, StorageErrorKey } from '../i18n/moduleLabels';
+import { canonicalLanguage, resolveCanonicalLocale } from '../i18n/localeRegistry';
 
 const STORAGE_KEY = 'nameforge_saved_names';
 const COLLECTIONS_KEY = 'nameforge_collections';
@@ -313,6 +314,167 @@ export function toggleSaveName(
   }
 }
 
+export const MAX_SAVED_NAMES = 2000;
+export const MAX_HISTORY_ENTRIES = 1000;
+export const MAX_STUDIO_DESIGNS = 1000;
+
+export interface UpsertSavedNameOptions {
+  name: string;
+  generator?: GeneratorId | string;
+  style?: string;
+  note?: string;
+  collectionId?: string;
+  saved?: boolean;
+  liked?: boolean;
+}
+
+/** Idempotent save: ensures a name is stored in My Names without toggling it off. */
+export function upsertSavedName(options: UpsertSavedNameOptions): {
+  status: 'added' | 'updated' | 'limit_reached' | 'invalid';
+  entry: SavedNameEntry | null;
+} {
+  const clean = safeTrim(options.name);
+  if (!clean) return { status: 'invalid', entry: null };
+
+  const names = getSavedNames();
+  const generator = safeTrim(options.generator) || 'fantasy';
+  const style = safeTrim(options.style) || 'default';
+  const existing = findInList(names, clean, options.generator);
+
+  if (existing) {
+    existing.saved = options.saved !== undefined ? options.saved : true;
+    if (options.liked !== undefined) existing.liked = options.liked;
+    if (options.generator) existing.generator = generator;
+    if (options.style) existing.style = style;
+    if (options.note !== undefined) existing.note = safeTrim(options.note);
+    if (options.collectionId !== undefined) {
+      existing.collectionId = options.collectionId ? safeTrim(options.collectionId) : undefined;
+    }
+    saveAllNames(names);
+    return { status: 'updated', entry: existing };
+  }
+
+  if (names.length >= MAX_SAVED_NAMES) {
+    return { status: 'limit_reached', entry: null };
+  }
+
+  const newEntry: SavedNameEntry = {
+    id: generateId(),
+    name: clean,
+    generator,
+    style,
+    saved: options.saved !== undefined ? options.saved : true,
+    liked: options.liked === true,
+    note: safeTrim(options.note),
+    collectionId: options.collectionId ? safeTrim(options.collectionId) : undefined,
+    rating: getStoredRating(clean),
+    createdAt: new Date().toISOString(),
+  };
+  names.unshift(newEntry);
+  saveAllNames(names);
+  return { status: 'added', entry: newEntry };
+}
+
+/** Batch upsert multiple names (e.g. from pasted list or history) while honoring MAX_SAVED_NAMES. */
+export function bulkUpsertSavedNames(
+  rawItems: Array<{ name: string; generator?: string; style?: string; note?: string }>,
+  defaults?: { generator?: string; style?: string; collectionId?: string }
+): { added: number; updated: number; skippedLimit: number; skippedEmpty: number } {
+  const names = getSavedNames();
+  let added = 0;
+  let updated = 0;
+  let skippedLimit = 0;
+  let skippedEmpty = 0;
+  let changed = false;
+
+  const seenInBatch = new Set<string>();
+  for (const raw of rawItems) {
+    const clean = safeTrim(raw.name);
+    if (!clean) {
+      skippedEmpty++;
+      continue;
+    }
+    const key = clean.toLowerCase();
+    if (seenInBatch.has(key)) continue;
+    seenInBatch.add(key);
+
+    const generator = safeTrim(raw.generator) || safeTrim(defaults?.generator) || 'custom';
+    const style = safeTrim(raw.style) || safeTrim(defaults?.style) || 'manual';
+    const existing = findInList(names, clean, raw.generator);
+
+    if (existing) {
+      existing.saved = true;
+      if (raw.note !== undefined && safeTrim(raw.note)) existing.note = safeTrim(raw.note);
+      if (defaults?.collectionId !== undefined) {
+        existing.collectionId = defaults.collectionId ? safeTrim(defaults.collectionId) : undefined;
+      }
+      updated++;
+      changed = true;
+      continue;
+    }
+
+    if (names.length >= MAX_SAVED_NAMES) {
+      skippedLimit++;
+      continue;
+    }
+
+    names.unshift({
+      id: generateId(),
+      name: clean,
+      generator,
+      style,
+      saved: true,
+      liked: false,
+      note: safeTrim(raw.note),
+      collectionId: defaults?.collectionId ? safeTrim(defaults.collectionId) : undefined,
+      rating: getStoredRating(clean),
+      createdAt: new Date().toISOString(),
+    });
+    added++;
+    changed = true;
+  }
+
+  if (changed) saveAllNames(names);
+  return { added, updated, skippedLimit, skippedEmpty };
+}
+
+export function bulkDeleteSavedNames(ids: string[]): number {
+  if (!ids.length) return 0;
+  const idSet = new Set(ids);
+  const names = getSavedNames();
+  const remaining: SavedNameEntry[] = [];
+  let deleted = 0;
+
+  for (const entry of names) {
+    if (idSet.has(entry.id)) {
+      deleted++;
+      try {
+        localStorage.removeItem('nameforge_rating_' + entry.name);
+      } catch {}
+    } else {
+      remaining.push(entry);
+    }
+  }
+  if (deleted > 0) saveAllNames(remaining);
+  return deleted;
+}
+
+export function bulkAssignCollection(ids: string[], collectionId?: string): number {
+  if (!ids.length) return 0;
+  const idSet = new Set(ids);
+  const names = getSavedNames();
+  const normalizedCol = collectionId ? safeTrim(collectionId) : undefined;
+  let updated = 0;
+  for (const entry of names) {
+    if (idSet.has(entry.id)) {
+      entry.collectionId = normalizedCol;
+      updated++;
+    }
+  }
+  if (updated > 0) saveAllNames(names);
+  return updated;
+}
+
 export function toggleLikeName(name: string, generator: GeneratorId | string, style: string): boolean {
   const clean = safeTrim(name);
   if (!clean) return false;
@@ -425,15 +587,61 @@ export function deleteSavedName(name: string, generator?: string): boolean {
    COLLECTIONS CRUD
 ===================================================================== */
 
+const UNTITLED_COLLECTION_LABELS: Record<string, string> = {
+  en: 'Untitled collection',
+  fr: 'Collection sans nom',
+  es: 'Colección sin nombre',
+  de: 'Unbenannte Sammlung',
+  it: 'Raccolta senza nome',
+  pt: 'Coleção sem nome',
+  ar: 'مجموعة بدون اسم',
+  tr: 'Adsız koleksiyon',
+  ja: '無題のコレクション',
+  ko: '제목 없는 컬렉션',
+  zh: '未命名合集',
+  ru: 'Коллекция без названия',
+  hi: 'बिना नाम का संग्रह',
+  nl: 'Naamloze verzameling',
+  pl: 'Kolekcja bez nazwy',
+  sv: 'Namnlös samling',
+  vi: 'Bộ sưu tập chưa đặt tên',
+  id: 'Koleksi tanpa nama',
+  th: 'คอลเลกชันไม่มีชื่อ',
+  el: 'Συλλογή χωρίς όνομα',
+  he: 'אוסף ללא שם',
+  cs: 'Nepojmenovaná kolekce',
+  ro: 'Colecție fără nume',
+  da: 'Unavngiven samling',
+  fi: 'Nimetön kokoelma',
+  uk: 'Добірка без назви',
+  bn: 'শিরোনামহীন সংগ্রহ',
+  nb: 'Samling uten navn',
+};
+
+function getUntitledCollectionLabel(): string {
+  try {
+    const raw = localStorage.getItem('nameforge_settings');
+    if (raw) {
+      const parsed = JSON.parse(raw) as { language?: string };
+      const normalized = canonicalLanguage(resolveCanonicalLocale(parsed.language || 'en'));
+      if (UNTITLED_COLLECTION_LABELS[normalized]) return UNTITLED_COLLECTION_LABELS[normalized];
+    }
+  } catch {
+    // ignore storage read errors
+  }
+  return UNTITLED_COLLECTION_LABELS.en;
+}
+
 export function getCollections(): NamedCollection[] {
   try {
     const raw = localStorage.getItem(COLLECTIONS_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
+    const fallbackName = getUntitledCollectionLabel();
     return parsed.map((c) => ({
       id: safeTrim(c.id) || generateId(),
-      name: safeTrim(c.name) || 'Collection sans nom',
+      name: safeTrim(c.name) || fallbackName,
       description: safeTrim(c.description),
       color: safeTrim(c.color) || '#8b5cf6',
       createdAt: safeTrim(c.createdAt) || new Date().toISOString(),
@@ -496,7 +704,7 @@ export function deleteCollection(id: string): boolean {
 }
 
 /* =====================================================================
-   GENERATION HISTORY (50 RECENT NAMES)
+   GENERATION HISTORY (100 RECENT NAMES)
 ===================================================================== */
 
 export function getGenerationHistory(): HistoryEntry[] {
@@ -543,11 +751,24 @@ export function addGenerationHistory(
       }
     }
 
-    const updated = [...newItems, ...current].slice(0, 50);
+    const updated = [...newItems, ...current].slice(0, MAX_HISTORY_ENTRIES);
     localStorage.setItem(HISTORY_KEY, JSON.stringify(updated));
     notifyStorageChange();
   } catch (e) {
     console.error('Error saving generation history', e);
+  }
+}
+
+export function deleteHistoryEntry(id: string): boolean {
+  try {
+    const current = getGenerationHistory();
+    const filtered = current.filter((x) => x.id !== id);
+    if (filtered.length === current.length) return false;
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(filtered));
+    notifyStorageChange();
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -952,7 +1173,7 @@ export function importDataJSON(jsonStr: string): ImportResult {
         new Date(b.generatedAt || 0).getTime() - new Date(a.generatedAt || 0).getTime()
       );
       try {
-        localStorage.setItem(HISTORY_KEY, JSON.stringify(mergedHistory.slice(0, 50)));
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(mergedHistory.slice(0, MAX_HISTORY_ENTRIES)));
         notifyStorageChange();
       } catch {
         return failImport(getStorageError('restoreHistoryFailed'));

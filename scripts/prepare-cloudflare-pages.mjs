@@ -5,11 +5,18 @@ import { fileURLToPath } from 'node:url';
 const root = dirname(fileURLToPath(import.meta.url));
 const dist = join(root, '..', 'dist');
 
-for (const required of ['index.html', 'sitemap.xml', 'seo/generators/fantasy/index.html']) {
+for (const required of [
+  'index.html',
+  'sitemap.xml',
+  '_redirects',
+  'seo/generators/fantasy/index.html',
+  'seo/zh-CN/generators/fantasy/index.html',
+  'seo/removed/index.html',
+]) {
   await access(join(dist, required));
 }
 
 const githubPagesFallback = join(dist, '404.html');
 await rm(githubPagesFallback, { force: true });
 
-console.log('Cloudflare Pages output verified: SPA fallback enabled; GitHub Pages 404 handler excluded.');
+console.log('Cloudflare Pages output verified: 16-locale SEO pages, _redirects, removed-locale 404 target, and SPA fallback enabled.');

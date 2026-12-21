@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>NameForge — 234+ Free & Professional Name Generators</title>
+    <title>NameForge — 3,500 Free & Professional Name Generators</title>
     <meta
       name="description"
-      content="NameForge is a professional suite of 234+ free name generators for brands, businesses, characters, fantasy lore, gaming tags, tech startups, and scientific naming."
+      content="NameForge is a professional suite of 3,500 free name generators for brands, businesses, characters, fantasy lore, gaming tags, tech startups, and scientific naming."
     />
     <meta
       name="keywords"
@@ -33,9 +33,17 @@
       gtag('js', new Date());
       gtag('config', 'G-4S7DYXJR75', { send_page_view: false });
     </script>
-    <meta name="theme-color" content="#f8fafc" />
+    <meta name="theme-color" content="#f5efe5" />
     <meta name="color-scheme" content="dark light" />
     <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
+
+    <!-- Editorial Western Coffeehouse Typography Pairing -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Zilla+Slab:wght@500;600;700&display=swap"
+    />
 
     <!-- Favicon -->
     <link rel="icon" type="image/png" sizes="32x32" href="%BASE_URL%images/icon-32.png" />
@@ -43,7 +51,7 @@
     <link
       rel="icon"
       type="image/svg+xml"
-      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230f172a'/><path d='M7 21h18v3H7z' fill='%2306b6d4'/><path d='M5 13h18a3 3 0 0 1 3 3v2H5z' fill='%238b5cf6'/><path d='M17 5l-6 9h5l-1 7 7-10h-5l2-6z' fill='%2338bdf8'/></svg>"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='4' fill='%23241711'/><rect x='2.5' y='2.5' width='27' height='27' rx='2.5' fill='none' stroke='%23ad7952' stroke-width='1.2'/><path d='M9 21.5h14v2H9z' fill='%23ad7952'/><path d='M10.5 19V9h2.8l5.9 6.8V9h2.5v10h-2.7l-6-6.9V19z' fill='%23f5efe5'/></svg>"
     />
 
     <!-- Prevent Theme & Language Flash -->
@@ -51,10 +59,19 @@
       (function() {
         try {
           var raw = localStorage.getItem('nameforge_settings');
+          var supported = ['en','fr','es','de','pt','ja','zh-CN','ko','ar','ru','it','hi','tr','pl','nl','id'];
           var lang = 'en';
           if (raw) {
             var s = JSON.parse(raw);
-            if (typeof s.language === 'string' && /^[a-z]{2,3}$/.test(s.language)) lang = s.language;
+            if (typeof s.language === 'string') {
+              var cleaned = s.language.trim().replace(/_/g, '-').toLowerCase();
+              if (cleaned === 'zh' || cleaned === 'zh-cn' || cleaned === 'zh-hans' || cleaned === 'zh-sg') {
+                lang = 'zh-CN';
+              } else {
+                var base = cleaned.split('-')[0];
+                if (supported.indexOf(base) !== -1) lang = base;
+              }
+            }
             var isDark = s.theme === 'dark';
             if (s.theme === 'light') isDark = false;
             else if (s.theme === 'system') {
@@ -67,7 +84,7 @@
               document.documentElement.classList.add('light');
               document.documentElement.classList.remove('dark');
             }
-            if (['ar', 'he', 'fa', 'ur', 'ps'].indexOf(lang) !== -1) {
+            if (lang === 'ar') {
               document.documentElement.dir = 'rtl';
             } else {
               document.documentElement.dir = 'ltr';
@@ -95,7 +112,7 @@
     <meta property="og:url" content="https://nameforge-bhk.pages.dev/" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="en_US" />
-    <meta property="og:title" content="NameForge — 234+ Free & Professional Name Generators" />
+    <meta property="og:title" content="NameForge — 3,500 Free & Professional Name Generators" />
     <meta
       property="og:description"
       content="Discover free name generators for brands, businesses, characters, fantasy worlds, gaming, startups, and creative projects."
@@ -106,7 +123,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="NameForge — 234+ Free & Professional Name Generators" />
+    <meta name="twitter:title" content="NameForge — 3,500 Free & Professional Name Generators" />
     <meta name="twitter:description" content="Discover free name generators for brands, businesses, characters, fantasy worlds, gaming, startups, and creative projects." />
     <meta name="twitter:image" content="https://nameforge-bhk.pages.dev/images/og-image.jpg" />
 

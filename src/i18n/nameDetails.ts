@@ -1,5 +1,5 @@
 import { LanguageCode } from '../types';
-import { getAddedLanguageLabels } from './addedLanguages';
+import { canonicalLanguage, resolveCanonicalLocale } from './localeRegistry';
 
 type NameDetailsLabels = {
   header:string; listen:string; archetype:string; phonetics:string; rating:string;
@@ -9,7 +9,7 @@ type NameDetailsLabels = {
   style:string; copy:string; copied:string; idealFor:string; close:string; save:string; saved:string; like:string; liked:string; adviceText:string; fallbackStrength:string; fallbackWatchout:string;
 };
 
-const LABELS: Partial<Record<LanguageCode, NameDetailsLabels>> = {
+const LABELS: Record<string, NameDetailsLabels> = {
 en:{header:'Linguistic analysis •',listen:'Listen to pronunciation',archetype:'Archetype',phonetics:'Phonetics',rating:'Rating',length:'Length',letters:'letters',whyFits:'Why does this name fit this world?',tone:'Tone:',usage:'Use:',attested:'Real name attested in civil records',invented:'Phonetic creation (invented mode)',etymology:'Etymological meaning:',variants:'Known variants:',transparency:'NameForge transparency note: This suggestion is an original sound pattern, not taken from traditional civil registries.',strengths:'Strengths & benefits',watchouts:'Considerations & limitations',chooseTip:'Tip for choosing between suggestions',style:'Style this name in Typography Studio',copy:'Copy name',copied:'Copied!',idealFor:'Ideal for:',close:'Close',save:'Save',saved:'Saved',like:'Like',liked:'Liked',adviceText:'Say the name aloud in a sample sentence to check that it sounds natural.',fallbackStrength:'Memorable sound',fallbackWatchout:'Clear, readable spelling; Fits the intended genre'},
 fr:{header:'Fiche d’analyse linguistique •',listen:'Écouter la prononciation',archetype:'Archétype',phonetics:'Phonétique',rating:'Évaluation',length:'Longueur',letters:'lettres',whyFits:'Pourquoi ce nom convient-il à cet univers ?',tone:'Tonalité :',usage:'Usage :',attested:'Prénom réel attesté à l’état civil',invented:'Création phonétique (mode inventé)',etymology:'Signification étymologique :',variants:'Variantes connues :',transparency:'Note de transparence NameForge : cette proposition est une création sonore originale, issue d’aucun registre traditionnel d’état civil.',strengths:'Points forts et atouts',watchouts:'Points de vigilance et limites',chooseTip:'Conseil pour choisir entre plusieurs propositions',style:'Styliser ce nom dans l’Atelier typographique',copy:'Copier le nom',copied:'Copié !',idealFor:'Idéal pour :',close:'Fermer',save:'Enregistrer',saved:'Enregistré',like:'J’aime',liked:'Aimé',adviceText:'Prononcez le nom à voix haute dans une phrase pour vérifier qu’il paraît naturel.',fallbackStrength:'Sonorité mémorable',fallbackWatchout:'Écriture claire et lisible; Adapté au genre visé'},
 es:{header:'Ficha de análisis lingüístico •',listen:'Escuchar pronunciación',archetype:'Arquetipo',phonetics:'Fonética',rating:'Valoración',length:'Longitud',letters:'letras',whyFits:'¿Por qué encaja este nombre en este universo?',tone:'Tono:',usage:'Uso:',attested:'Nombre real acreditado en el registro civil',invented:'Creación fonética (modo inventado)',etymology:'Significado etimológico:',variants:'Variantes conocidas:',transparency:'Nota de transparencia de NameForge: esta propuesta es una creación sonora original, no tomada de registros civiles tradicionales.',strengths:'Puntos fuertes y ventajas',watchouts:'Aspectos que conviene revisar y límites',chooseTip:'Consejo para elegir entre varias propuestas',style:'Estilizar este nombre en el Estudio tipográfico',copy:'Copiar nombre',copied:'¡Copiado!',idealFor:'Ideal para:',close:'Cerrar',save:'Guardar',saved:'Guardado',like:'Me gusta',liked:'Te gusta',adviceText:'Di el nombre en voz alta dentro de una frase para comprobar que suena natural.',fallbackStrength:'Sonoridad memorable',fallbackWatchout:'Escritura clara y legible; Encaja con el género previsto'},
@@ -38,5 +38,6 @@ fi:{header:'Kielellinen analyysi •',listen:'Kuuntele ääntämys',archetype:'A
 };
 
 export function getNameDetailsLabels(language: LanguageCode): NameDetailsLabels {
-  return getAddedLanguageLabels<NameDetailsLabels>('nameDetails', language) || LABELS[language] || LABELS.en!;
+  const key = canonicalLanguage(resolveCanonicalLocale(language));
+  return LABELS[key] || LABELS.en;
 }

@@ -5,6 +5,8 @@ import { findSavedEntry, updateEntryNote } from '../services/storage';
 import { GeneratorId } from '../types';
 import { getAppSettings } from '../services/settings';
 import { getCollectionModalLabels } from '../i18n/collectionModal';
+import { getTextDirection } from '../utils/locale';
+import { canonicalLanguage, resolveCanonicalLocale } from '../i18n/localeRegistry';
 
 interface NoteModalProps {
   name: string;
@@ -30,19 +32,7 @@ const NOTE_MODAL_COPY: Record<string, { title: string; description: string; plac
   hi: { title: 'निजी नोट', description: 'इसके बारे में संदर्भ, विचार या नोट जोड़ें:', placeholder: 'अपने नोट यहाँ लिखें…', cancel: 'रद्द करें', save: 'नोट सहेजें', saved: 'सहेजा गया!' },
   nl: { title: 'Privénotitie', description: 'Voeg achtergrond, ideeën of notities toe voor', placeholder: 'Schrijf hier je notities…', cancel: 'Annuleren', save: 'Notitie opslaan', saved: 'Opgeslagen!' },
   pl: { title: 'Notatka prywatna', description: 'Dodaj tło, pomysły lub notatki dla', placeholder: 'Wpisz tutaj notatkę…', cancel: 'Anuluj', save: 'Zapisz notatkę', saved: 'Zapisano!' },
-  sv: { title: 'Privat anteckning', description: 'Lägg till bakgrund, idéer eller anteckningar för', placeholder: 'Skriv dina anteckningar här…', cancel: 'Avbryt', save: 'Spara anteckning', saved: 'Sparat!' },
-  vi: { title: 'Ghi chú riêng', description: 'Thêm bối cảnh, ý tưởng hoặc ghi chú cho', placeholder: 'Nhập ghi chú tại đây…', cancel: 'Hủy', save: 'Lưu ghi chú', saved: 'Đã lưu!' },
   id: { title: 'Catatan pribadi', description: 'Tambahkan latar belakang, ide, atau catatan untuk', placeholder: 'Tulis catatan di sini…', cancel: 'Batal', save: 'Simpan catatan', saved: 'Tersimpan!' },
-  th: { title: 'บันทึกส่วนตัว', description: 'เพิ่มข้อมูลเบื้องหลัง แนวคิด หรือบันทึกสำหรับ', placeholder: 'เขียนบันทึกที่นี่…', cancel: 'ยกเลิก', save: 'บันทึก', saved: 'บันทึกแล้ว!' },
-  el: { title: 'Ιδιωτική σημείωση', description: 'Προσθέστε ιστορικό, ιδέες ή σημειώσεις για', placeholder: 'Γράψτε τις σημειώσεις σας εδώ…', cancel: 'Ακύρωση', save: 'Αποθήκευση σημείωσης', saved: 'Αποθηκεύτηκε!' },
-  he: { title: 'הערה פרטית', description: 'הוסיפו רקע, רעיונות או הערות עבור', placeholder: 'כתבו כאן את ההערות…', cancel: 'ביטול', save: 'שמירת הערה', saved: 'נשמר!' },
-  cs: { title: 'Soukromá poznámka', description: 'Přidejte pozadí, nápady nebo poznámky k', placeholder: 'Napište poznámku…', cancel: 'Zrušit', save: 'Uložit poznámku', saved: 'Uloženo!' },
-  ro: { title: 'Notă privată', description: 'Adaugă context, idei sau note pentru', placeholder: 'Scrie notițele aici…', cancel: 'Anulează', save: 'Salvează nota', saved: 'Salvat!' },
-  da: { title: 'Privat note', description: 'Tilføj baggrund, idéer eller noter til', placeholder: 'Skriv dine noter her…', cancel: 'Annuller', save: 'Gem note', saved: 'Gemt!' },
-  fi: { title: 'Yksityinen muistiinpano', description: 'Lisää taustatietoja, ideoita tai muistiinpanoja kohteelle', placeholder: 'Kirjoita muistiinpanosi tähän…', cancel: 'Peruuta', save: 'Tallenna muistiinpano', saved: 'Tallennettu!' },
-  uk: { title: 'Приватна нотатка', description: 'Додайте контекст, ідеї чи нотатки для', placeholder: 'Додайте свої нотатки тут…', cancel: 'Скасувати', save: 'Зберегти нотатку', saved: 'Збережено!' },
-  bn: { title: 'ব্যক্তিগত নোট', description: 'এর জন্য প্রেক্ষাপট, ধারণা বা নোট যোগ করুন:', placeholder: 'এখানে আপনার নোট লিখুন…', cancel: 'বাতিল', save: 'নোট সংরক্ষণ', saved: 'সংরক্ষিত হয়েছে!' },
-  nb: { title: 'Privat notat', description: 'Legg til bakgrunn, ideer eller notater for', placeholder: 'Skriv notatene dine her…', cancel: 'Avbryt', save: 'Lagre notat', saved: 'Lagret!' },
 };
 
 export const NoteModal: React.FC<NoteModalProps> = ({
@@ -55,7 +45,8 @@ export const NoteModal: React.FC<NoteModalProps> = ({
   useEscapeKey(onClose);
   const modalRef = useModalFocus<HTMLDivElement>();
   const language = getAppSettings().language;
-  const t = NOTE_MODAL_COPY[language] || NOTE_MODAL_COPY.en;
+  const canonicalLang = resolveCanonicalLocale(language);
+  const t = NOTE_MODAL_COPY[canonicalLanguage(canonicalLang)] || NOTE_MODAL_COPY.en;
   const existing = findSavedEntry(name, generatorId);
   const [noteText, setNoteText] = useState(existing?.note || '');
   const [savedSuccess, setSavedSuccess] = useState(false);
@@ -73,7 +64,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
   return (
     <div
       data-modal-layer="top"
-      className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-950/60 dark:bg-black/75 backdrop-blur-sm animate-fade-in"
+      className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm animate-fade-in"
     >
       <div
         ref={modalRef}
@@ -81,27 +72,31 @@ export const NoteModal: React.FC<NoteModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label={t.title}
-        className="w-full max-w-md bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-2xl p-6 shadow-2xl relative text-start text-slate-900 dark:text-slate-100"
+        dir={getTextDirection(language)}
+        lang={language}
+        className="w-full max-w-md bg-[var(--nf-surface)] border border-[var(--nf-border-strong)] rounded-2xl p-6 shadow-2xl relative text-start text-[var(--nf-ink)]"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           onClick={onClose}
           aria-label={getCollectionModalLabels(language).close}
-          className="absolute top-4 end-4 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white p-1 rounded-lg transition cursor-pointer"
+          className="absolute top-4 end-4 text-[var(--nf-muted)] hover:text-[var(--nf-ink)] p-1.5 rounded-lg hover:bg-[var(--nf-surface-muted)] transition cursor-pointer"
         >
           <X className="w-5 h-5" />
         </button>
 
         <div className="flex items-center gap-2.5 mb-2">
-          <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-violet-500/20 text-blue-700 dark:text-violet-300 flex items-center justify-center">
-            <FileText className="w-4 h-4" />
+          <div className="w-8 h-8 rounded-lg border border-[var(--nf-border)] bg-[var(--nf-surface-muted)] text-[var(--nf-accent-ink)] flex items-center justify-center">
+            <FileText className="w-4 h-4" aria-hidden="true" />
           </div>
-          <h3 className="text-base font-bold text-slate-950 dark:text-white">{t.title}</h3>
+          <h3 className="text-lg font-bold text-[var(--nf-ink)]" style={{ fontFamily: 'var(--nf-font-display)' }}>
+            {t.title}
+          </h3>
         </div>
 
-        <p className="text-xs text-slate-600 dark:text-slate-400 mb-4">
+        <p className="text-xs text-[var(--nf-muted)] mb-4 leading-relaxed">
           {t.description}{' '}
-          <span className="font-bold text-blue-700 dark:text-violet-300">"{name}"</span>.
+          <span className="font-bold text-[var(--nf-primary)]">"{name}"</span>.
         </p>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -128,7 +123,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
             >
               {savedSuccess ? (
                 <>
-                  <Check className="w-3.5 h-3.5" />
+                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>{t.saved}</span>
                 </>
               ) : (

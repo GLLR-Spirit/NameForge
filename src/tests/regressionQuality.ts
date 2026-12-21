@@ -78,7 +78,7 @@ check('Arabic baby-name output is marked as attested', arabicNames.every((item) 
 
 // Non-Latin locales without a reviewed, native-script bank must not silently
 // fall back to the shared French/Latin baby-name catalogue.
-const nativeScriptLocales = ['ja', 'ko', 'zh', 'ru', 'hi', 'th', 'el', 'he', 'uk', 'bn'];
+const nativeScriptLocales = ['ja', 'ko', 'zh', 'ru', 'hi'];
 for (const lang of nativeScriptLocales) {
   for (const k of Object.keys(memory)) delete memory[k];
   const names = generateNames({
@@ -101,7 +101,7 @@ for (const item of ATTESTED_BABY_NAMES) {
 
 // 5. Unverified phrase banks are quarantined from runtime pending provenance review.
 const { getPhraseBank, PHRASE_BANK_GENERATORS, QUARANTINED_PHRASE_BANK_GENERATORS } = await import('../data/phraseBanks');
-const ALL_LANGS = ['en','fr','es','de','it','pt','ar','tr','ja','ko','zh','ru','hi','nl','pl','sv','vi','id','th','el','he','cs','ro','da','fi','uk','bn','nb'];
+const ALL_LANGS = ['en','fr','es','de','it','pt','ar','tr','ja','ko','zh','ru','hi','nl','pl','id'];
 check('No unverified phrase banks are registered for runtime', PHRASE_BANK_GENERATORS.length === 0);
 check('All previously integrated phrase-bank categories are recorded for quarantine', QUARANTINED_PHRASE_BANK_GENERATORS.length === 19);
 for (const generatorId of QUARANTINED_PHRASE_BANK_GENERATORS) {
@@ -137,7 +137,7 @@ for (const id of ['brand', 'business', 'startup']) {
 }
 
 // 6. Seeded generation is reproducible, and different seeds differ
-for (const [id, lang] of [['fantasy', 'auto'], ['brand', 'en'], ['handle', 'uk'], ['dragon', 'bn'], ['tavern', 'nb'], ['baby_name', 'fr']] as const) {
+for (const [id, lang] of [['fantasy', 'auto'], ['brand', 'en'], ['handle', 'ru'], ['dragon', 'hi'], ['tavern', 'ja'], ['baby_name', 'fr']] as const) {
   const a = generateNames({ generator: id as any, genLanguage: lang as any, quantity: 8, seed: 'nameforge-42' }).map((n) => n.name);
   const b = generateNames({ generator: id as any, genLanguage: lang as any, quantity: 8, seed: 'nameforge-42' }).map((n) => n.name);
   const c = generateNames({ generator: id as any, genLanguage: lang as any, quantity: 8, seed: 'another-seed' }).map((n) => n.name);
@@ -205,12 +205,14 @@ resetStorage();
 // 9. Language resolution: interface language, name language and fallbacks stay independent
 const { resolveGenerationLanguage, detectBrowserLanguage, normalizeAppSettings } = await import('../services/settings');
 check('Explicit generation language always wins', resolveGenerationLanguage('ja' as any, 'fr' as any) === 'ja');
-check('Auto follows a fully translated interface language', resolveGenerationLanguage('auto' as any, 'uk' as any) === 'uk');
-check('Auto maps legacy Norwegian "no" to nb', resolveGenerationLanguage('auto' as any, 'no' as any) === 'nb');
-check('Auto uses English for fallback interface languages', resolveGenerationLanguage('auto' as any, 'hu' as any) === 'en');
-check('Browser detection maps nn/no to nb', detectBrowserLanguage(['nn-NO']) === 'nb' && detectBrowserLanguage(['no']) === 'nb');
-check('Browser detection handles uk and bn', detectBrowserLanguage(['uk-UA']) === 'uk' && detectBrowserLanguage(['bn-BD']) === 'bn');
-check('Stored legacy "no" setting is migrated to nb', (normalizeAppSettings({ language: 'no' }).language as string) === 'nb');
+check('Auto follows an official interface language (zh-CN -> zh)', resolveGenerationLanguage('auto' as any, 'zh-CN' as any) === 'zh');
+check('Auto follows an official interface language (ko)', resolveGenerationLanguage('auto' as any, 'ko' as any) === 'ko');
+check('Auto uses English for retired/fallback interface languages', resolveGenerationLanguage('auto' as any, 'hu' as any) === 'en' && resolveGenerationLanguage('auto' as any, 'uk' as any) === 'en');
+check('Browser detection maps zh variants to zh-CN', detectBrowserLanguage(['zh-CN']) === 'zh-CN' && detectBrowserLanguage(['zh']) === 'zh-CN');
+check('Browser detection handles ja-JP and ar-SA', detectBrowserLanguage(['ja-JP']) === 'ja' && detectBrowserLanguage(['ar-SA']) === 'ar');
+check('Browser detection falls back to English for retired locales', detectBrowserLanguage(['uk-UA']) === 'en' && detectBrowserLanguage(['bn-BD']) === 'en' && detectBrowserLanguage(['nb-NO']) === 'en');
+check('Stored retired "no" and "uk" settings fall back to en', (normalizeAppSettings({ language: 'no' }).language as string) === 'en' && (normalizeAppSettings({ language: 'uk' }).language as string) === 'en');
+check('Stored legacy "zh" setting is migrated to zh-CN', (normalizeAppSettings({ language: 'zh' }).language as string) === 'zh-CN');
 check('Unsupported browser languages default to English', detectBrowserLanguage(['xx-YY']) === 'en');
 
 // 10. Explicit Korean and Russian generation must not fall back to French category titles.

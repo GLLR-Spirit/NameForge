@@ -16,6 +16,7 @@ import { getNameDetailsLabels } from '../i18n/nameDetails';
 import { getCollectionModalLabels } from '../i18n/collectionModal';
 import { getCompareModalLabels } from '../i18n/compareModal';
 import { FULL_TRANSLATION_LANGUAGES, getTranslations, isLanguageFullyTranslated } from '../i18n';
+import { resolveCanonicalLocale } from '../i18n/localeRegistry';
 import { normalizeAppSettings, SUPPORTED_LANGUAGES } from '../services/settings';
 import { normalizeHistoryEntry, normalizeRating, remapImportedCollectionId } from '../services/storage';
 
@@ -97,17 +98,16 @@ assert(remapImportedCollectionId('missing-imported-id', new Map(), declaredColle
 assert(remapImportedCollectionId('local-only-id', importedCollectionIds, declaredCollectionIds) === 'local-only-id', 'Collection references remain unchanged when the backup does not define that collection');
 
 
-// Global shell localization regression checks (28 priority locales).
+// Global shell localization regression checks (16 priority locales).
 const PRIORITY_LOCALES = [
-  'en', 'fr', 'es', 'de', 'it', 'pt', 'ar', 'tr', 'ja', 'ko',
-  'zh', 'ru', 'hi', 'nl', 'pl', 'sv', 'vi', 'id', 'th', 'el',
-  'he', 'cs', 'ro', 'da', 'fi', 'uk', 'bn', 'nb',
+  'en', 'fr', 'es', 'de', 'pt', 'ja', 'zh-CN', 'ko',
+  'ar', 'ru', 'it', 'hi', 'tr', 'pl', 'nl', 'id',
 ] as const;
 assert(
   FULL_TRANSLATION_LANGUAGES.length === PRIORITY_LOCALES.length &&
     PRIORITY_LOCALES.every((locale) => FULL_TRANSLATION_LANGUAGES.includes(locale)) &&
     PRIORITY_LOCALES.every((locale) => isLanguageFullyTranslated(locale)),
-  'The 28 priority locales are all registered as fully translated',
+  'The 16 priority locales are all registered as fully translated',
   `Expected ${PRIORITY_LOCALES.length} fully translated locales; found ${FULL_TRANSLATION_LANGUAGES.length}`
 );
 for (const locale of PRIORITY_LOCALES) {
@@ -135,7 +135,7 @@ for (const locale of PRIORITY_LOCALES) {
   }
   if (locale !== 'en') {
     assert(
-      labels.skipToMain !== 'Skip to main content' && labels.loading !== 'Loading NameForge…' && labels.surpriseMe !== '🎲 Surprise me!' && labels.changeLanguage !== 'Change language',
+      labels.skipToMain !== 'Skip to main content' && labels.loading !== 'Loading NameForge…' && labels.surpriseMe !== 'Surprise me!' && labels.changeLanguage !== 'Change language',
       `Shell labels do not silently fall back to English for ${locale}`
     );
   }
@@ -159,9 +159,9 @@ for (const locale of PRIORITY_LOCALES) {
       labels.restore !== 'Restore' &&
       labels.compare !== 'Compare' &&
       labels.all !== 'All' &&
-      labels.saved !== '🔖 Saved' &&
-      labels.favorites !== '❤️ Favorites' &&
-      labels.withNotes !== '📝 With notes',
+      labels.saved !== 'Saved' &&
+      labels.favorites !== 'Favorites' &&
+      labels.withNotes !== 'With notes',
       `My Names toolbar labels avoid English-only fallback for ${locale}`
     );
   }
@@ -224,9 +224,9 @@ for (const locale of PRIORITY_LOCALES) {
       labels.close !== 'Close' &&
       labels.searchPlaceholder !== 'Search by language name (e.g. Français, English, 日本語, Arabic)…' &&
       labels.reset !== 'Reset search' &&
-      labels.fullyTranslated !== '✨ Fully translated' &&
+      labels.fullyTranslated !== 'Fully translated' &&
       labels.noResults !== 'No languages match' &&
-      labels.completeStatus !== '✨ Full translation' &&
+      labels.completeStatus !== 'Full translation' &&
       labels.standardStatus !== 'Standard support • English fallback',
       `Language selector controls and status labels avoid English fallback for ${locale}`
     );
@@ -378,24 +378,11 @@ assert(faqJapanese.every((item) => !item.q.startsWith('Comment ') && !item.q.sta
 
 for (const [language, prefix, label] of [
   ['ko', 'NameForge 같은', 'Korean'],
-  ['zh', 'NameForge 这样的', 'Chinese'],
+  ['zh-CN', 'NameForge 这样的', 'Chinese'],
   ['ru', 'Как работает', 'Russian'],
   ['hi', 'NameForge जैसा', 'Hindi'],
   ['pl', 'Jak działa', 'Polish'],
-] as const) {
-  const localized = getLocalizedFaq(language);
-  assert(localized.length === 18, `${label} FAQ preserves all 18 entries`, `Found ${localized.length}`);
-  assert(localized.every((item) => item.q.trim() && item.a.trim()), `Every ${label} FAQ entry has a question and answer`);
-  assert(localized[0].q.startsWith(prefix), `${label} FAQ does not fall back to the French source`);
-}
-
-
-for (const [language, prefix, label] of [
-  ['sv', 'Hur fungerar', 'Swedish'],
-  ['vi', 'Trình tạo tên', 'Vietnamese'],
   ['id', 'Bagaimana generator', 'Indonesian'],
-  ['th', 'เครื่องมือสร้างชื่อ', 'Thai'],
-  ['el', 'Πώς λειτουργεί', 'Greek'],
 ] as const) {
   const localized = getLocalizedFaq(language);
   assert(localized.length === 18, `${label} FAQ preserves all 18 entries`, `Found ${localized.length}`);
@@ -819,15 +806,15 @@ assert(
 
 const generationLocales = [
   'fr', 'en', 'es', 'de', 'it', 'pt', 'ar', 'tr', 'ja', 'ko', 'zh', 'ru', 'hi',
-  'nl', 'pl', 'sv', 'vi', 'id', 'th', 'el', 'he', 'cs', 'ro', 'da', 'fi',
+  'nl', 'pl', 'id',
 ] as const;
 const allLocaleBatches = generationLocales.map((genLanguage) =>
   generateNames({ generatorId: 'fantasy', genLanguage, quantity: 3 })
 );
 assert(
-  allLocaleBatches.length === 25 &&
+  allLocaleBatches.length === 16 &&
     allLocaleBatches.every((batch) => batch.length === 3 && batch.every((item) => item.name.trim().length > 0)),
-  'All 25 supported languages generate non-empty names without errors'
+  'All 16 official languages generate non-empty names without errors'
 );
 
 // SVG export must preserve letter spacing and Unicode content.
@@ -904,13 +891,13 @@ assert(
   `Official default app language is English ('en') (found '${defaultSet.language}')`
 );
 
-// Test 40: RTL language support
-const rtlCodes = ['ar', 'he', 'fa', 'ur', 'ps'];
+// Test 40: RTL language support (Arabic is the sole official RTL locale)
+const rtlCodes = ['ar'];
 const rtlMeta = SUPPORTED_LANGUAGES.filter((l) => rtlCodes.includes(l.code));
 const allHaveRtl = rtlMeta.length === rtlCodes.length && rtlMeta.every((l) => l.dir === 'rtl');
 assert(
   allHaveRtl,
-  'All Middle Eastern / RTL languages (ar, he, fa, ur, ps) have dir="rtl" defined'
+  'Arabic (ar) is defined with dir="rtl"'
 );
 
 // Test 41: SVG safely escapes user-supplied markup.
@@ -965,8 +952,8 @@ assert(
   'SVG export dynamically expands its canvas for longer text'
 );
 
-// Test 44: Core Studio labels are translated for all 28 priority languages.
-const priorityStudioLanguages = ['fr', 'en', 'ar', 'tr', 'es', 'de', 'it', 'pt', 'ja', 'ko', 'zh', 'ru', 'hi', 'nl', 'pl', 'sv', 'vi', 'id', 'th', 'el', 'he', 'cs', 'ro', 'da', 'fi'];
+// Test 44: Core Studio labels are translated for all 82 priority languages.
+const priorityStudioLanguages = PRIORITY_LOCALES;
 
 function flattenTranslationLeaves(value: unknown, prefix = ''): Array<{ path: string; value: unknown }> {
   if (value && typeof value === 'object' && !Array.isArray(value)) {
@@ -994,7 +981,7 @@ for (const language of priorityStudioLanguages) {
 }
 assert(
   translationCatalogFailures.length === 0,
-  'All 25 priority locales have the same complete, non-empty core translation catalog',
+  `All ${priorityStudioLanguages.length} priority locales have the same complete, non-empty core translation catalog`,
   translationCatalogFailures.slice(0, 30).join('; ') || 'All translation keys and values checked'
 );
 
@@ -1002,7 +989,7 @@ const studioKeys = ['title', 'inputLabel', 'inputPlaceholder', 'copyPlain', 'qui
 const studioLabelsComplete = priorityStudioLanguages.every((language) => studioKeys.every((key) => getStudioLabel(language, key).trim().length > 0));
 assert(
   studioLabelsComplete,
-  'Core Style Studio controls have translated labels for all 28 priority languages',
+  'Core Style Studio controls have translated labels for all 16 priority languages',
   `Checked ${priorityStudioLanguages.length} languages and ${studioKeys.length} labels`
 );
 
@@ -1055,27 +1042,28 @@ assert(
   'Catalogue search treats hyphens and spaces consistently'
 );
 
-// Every generator must have a non-empty localized category summary in all 28 priority languages.
+// Every generator must have a non-empty localized category summary in all 16 priority languages.
 const descriptionCoverageFailures: string[] = [];
 for (const lang of LOCALIZED_GENERATOR_DESCRIPTION_LANGUAGES) {
+  const uiLang = resolveCanonicalLocale(lang);
   for (const meta of ALL_GENERATORS_LIST) {
-    const localized = getLocalizedGeneratorDescription(meta, lang as any);
-    if (!localized.trim() || (lang !== 'fr' && localized === meta.description)) {
-      descriptionCoverageFailures.push(`${lang}/${meta.id}`);
+    const localized = getLocalizedGeneratorDescription(meta, uiLang);
+    if (!localized.trim() || (uiLang !== 'fr' && localized === meta.description)) {
+      descriptionCoverageFailures.push(`${uiLang}/${meta.id}`);
     }
   }
 }
 assert(
-  LOCALIZED_GENERATOR_DESCRIPTION_LANGUAGES.length === 28 &&
+  LOCALIZED_GENERATOR_DESCRIPTION_LANGUAGES.length === 16 &&
     ALL_GENERATORS_LIST.length === 234 &&
     descriptionCoverageFailures.length === 0,
-  'All 234 generators have non-empty localized summaries in all 28 priority languages',
+  'All 234 generators have non-empty localized summaries in all 16 priority languages',
   descriptionCoverageFailures.slice(0, 30).join(', ') ||
     `${ALL_GENERATORS_LIST.length} generators × ${LOCALIZED_GENERATOR_DESCRIPTION_LANGUAGES.length} languages checked`
 );
 
 
-// Every generator with a reviewed, generator-specific description must cover all 28 priority locales.
+// Every generator with a reviewed, generator-specific description must cover all 16 priority locales.
 const reviewedDescriptionCoverageFailures: string[] = [];
 for (const generatorId of LOCALIZED_GENERATOR_DESCRIPTION_IDS) {
   const meta = GENERATORS_METADATA[generatorId as keyof typeof GENERATORS_METADATA];
@@ -1084,96 +1072,40 @@ for (const generatorId of LOCALIZED_GENERATOR_DESCRIPTION_IDS) {
     continue;
   }
   for (const lang of LOCALIZED_GENERATOR_DESCRIPTION_LANGUAGES) {
-    const localized = getLocalizedGeneratorDescription(meta, lang);
-    if (!hasLocalizedGeneratorDescription(generatorId, lang) || !localized.trim()) {
-      reviewedDescriptionCoverageFailures.push(`${generatorId}/${lang}`);
+    const uiLang = resolveCanonicalLocale(lang);
+    const localized = getLocalizedGeneratorDescription(meta, uiLang);
+    if (!hasLocalizedGeneratorDescription(generatorId, uiLang) || !localized.trim()) {
+      reviewedDescriptionCoverageFailures.push(`${generatorId}/${uiLang}`);
     }
   }
 }
 assert(
   reviewedDescriptionCoverageFailures.length === 0,
-  `All ${LOCALIZED_GENERATOR_DESCRIPTION_IDS.length} reviewed generator-specific descriptions cover all 28 priority locales`,
-  reviewedDescriptionCoverageFailures.slice(0, 30).join(', ') || `${LOCALIZED_GENERATOR_DESCRIPTION_IDS.length} generators × 25 locales checked`
+  `All ${LOCALIZED_GENERATOR_DESCRIPTION_IDS.length} reviewed generator-specific descriptions cover all 16 priority locales`,
+  reviewedDescriptionCoverageFailures.slice(0, 30).join(', ') || `${LOCALIZED_GENERATOR_DESCRIPTION_IDS.length} generators × 16 locales checked`
 );
 
-// Generator-specific descriptions must remain complete for all priority locales.
-const petDescriptionFailures = LOCALIZED_GENERATOR_DESCRIPTION_LANGUAGES.filter(
-  (lang) => !hasLocalizedGeneratorDescription('pet_name', lang)
-);
-assert(
-  petDescriptionFailures.length === 0,
-  'Pet-name generator has a reviewed, generator-specific description in all 28 priority languages',
-  petDescriptionFailures.join(', ') || '25 languages checked'
-);
-
-// Gaming aliases have dedicated, reviewed descriptions across all priority locales.
-const gamingDescriptionFailures = LOCALIZED_GENERATOR_DESCRIPTION_LANGUAGES.filter(
-  (lang) => !hasLocalizedGeneratorDescription('gaming', lang)
-);
-assert(
-  gamingDescriptionFailures.length === 0,
-  'Gaming-name generator has a reviewed, generator-specific description in all 28 priority languages',
-  gamingDescriptionFailures.join(', ') || '25 languages checked'
-);
-
-// Book-title descriptions are explicit and localized in all priority locales.
-const bookDescriptionFailures = LOCALIZED_GENERATOR_DESCRIPTION_LANGUAGES.filter(
-  (lang) => !hasLocalizedGeneratorDescription('book', lang)
-);
-assert(
-  bookDescriptionFailures.length === 0,
-  'Book-title generator has a reviewed, generator-specific description in all 28 priority languages',
-  bookDescriptionFailures.join(', ') || '25 languages checked'
-);
-
-// Restaurant-name descriptions are specific and localized across priority locales.
-const restaurantDescriptionFailures = LOCALIZED_GENERATOR_DESCRIPTION_LANGUAGES.filter(
-  (lang) => !hasLocalizedGeneratorDescription('restaurant', lang)
-);
-assert(
-  restaurantDescriptionFailures.length === 0,
-  'Restaurant-name generator has a reviewed, generator-specific description in all 28 priority languages',
-  restaurantDescriptionFailures.join(', ') || '25 languages checked'
-);
-
-// Startup-name descriptions cover all priority locales and include availability cautions.
-const startupDescriptionFailures = LOCALIZED_GENERATOR_DESCRIPTION_LANGUAGES.filter(
-  (lang) => !hasLocalizedGeneratorDescription('startup', lang)
-);
-assert(
-  startupDescriptionFailures.length === 0,
-  'Startup-name generator has a reviewed, generator-specific description in all 28 priority languages',
-  startupDescriptionFailures.join(', ') || '25 languages checked'
-);
-
-// Fantasy, product, and anime descriptions must cover every priority locale.
-for (const generatorId of ['fantasy', 'product', 'anime'] as const) {
-  const failures = LOCALIZED_GENERATOR_DESCRIPTION_LANGUAGES.filter(
-    (lang) => !hasLocalizedGeneratorDescription(generatorId, lang)
-  );
+// Generator-specific descriptions must remain complete for all 16 priority locales.
+for (const generatorId of ['pet_name', 'gaming', 'book', 'restaurant', 'startup', 'fantasy', 'product', 'anime', 'baby_name', 'brand', 'business', 'dragon', 'elf', 'app', 'domain', 'shop', 'slogan', 'anime_hero', 'indie_game_studio', 'local_association', 'anime_rival', 'fictional_mentor', 'software_tool', 'videogame', 'rpg', 'podcast', 'planet', 'character', 'ai_bot'] as const) {
+  const failures = LOCALIZED_GENERATOR_DESCRIPTION_LANGUAGES.filter((lang) => {
+    const uiLang = resolveCanonicalLocale(lang);
+    const localized = getLocalizedGeneratorDescription(GENERATORS_METADATA[generatorId], uiLang);
+    return !hasLocalizedGeneratorDescription(generatorId, uiLang) || !localized.trim();
+  });
   assert(
     failures.length === 0,
-    `${generatorId} has a generator-specific description in all 28 priority languages`,
-    failures.join(', ') || '25 languages checked'
+    `${generatorId} has a generator-specific description in all 16 priority languages`,
+    failures.join(', ') || '16 languages checked'
   );
 }
 
 const additionalFaqChecks = [
   ['ko', 'NameForge 같은', 'Korean'],
-  ['zh', 'NameForge 这样的', 'Chinese'],
+  ['zh-CN', 'NameForge 这样的', 'Chinese'],
   ['ru', 'Как работает', 'Russian'],
   ['hi', 'NameForge जैसा', 'Hindi'],
   ['pl', 'Jak działa', 'Polish'],
-  ['sv', 'Hur fungerar', 'Swedish'],
-  ['vi', 'Trình tạo tên', 'Vietnamese'],
   ['id', 'Bagaimana generator', 'Indonesian'],
-  ['th', 'เครื่องมือสร้างชื่อ', 'Thai'],
-  ['el', 'Πώς λειτουργεί', 'Greek'],
-  ['ro', 'Cum funcționează', 'Romanian'],
-  ['da', 'Hvordan fungerer', 'Danish'],
-  ['fi', 'Miten NameForgen', 'Finnish'],
-  ['cs', 'Jak funguje', 'Czech'],
-  ['he', 'איך פועל', 'Hebrew'],
 ] as const;
 for (const [language, prefix, label] of additionalFaqChecks) {
   const localized = getLocalizedFaq(language);
@@ -1203,102 +1135,6 @@ assert(
   '10 core generators have specific descriptions in English, French, Spanish, and German',
   specificDescriptionFailures.join(', ')
 );
-// Baby-name guidance is reviewed in every priority locale, not merely category-fallback text.
-for (const generatorId of ['baby_name', 'brand', 'business'] as const) {
-  const failures = LOCALIZED_GENERATOR_DESCRIPTION_LANGUAGES.filter((lang) => {
-    const localized = getLocalizedGeneratorDescription(GENERATORS_METADATA[generatorId], lang as any);
-    return !hasLocalizedGeneratorDescription(generatorId, lang as any) || !localized.trim();
-  });
-  assert(
-    failures.length === 0,
-    `${generatorId} has a generator-specific description in all 28 priority languages`,
-    failures.join(', ')
-  );
-}
-
-// Dragon, elf, app, and domain descriptions must cover every priority locale.
-for (const generatorId of ['dragon', 'elf', 'app', 'domain'] as const) {
-  const failures = LOCALIZED_GENERATOR_DESCRIPTION_LANGUAGES.filter(
-    (lang) => !hasLocalizedGeneratorDescription(generatorId, lang)
-  );
-  assert(
-    failures.length === 0,
-    `${generatorId} has a generator-specific description in all 28 priority languages`,
-    failures.join(', ') || '25 languages checked'
-  );
-}
-
-// Shop and slogan descriptions must cover every priority locale.
-for (const generatorId of ['shop', 'slogan'] as const) {
-  const failures = LOCALIZED_GENERATOR_DESCRIPTION_LANGUAGES.filter(
-    (lang) => !hasLocalizedGeneratorDescription(generatorId, lang)
-  );
-  assert(
-    failures.length === 0,
-    `${generatorId} has a generator-specific description in all 28 priority languages`,
-    failures.join(', ') || '25 languages checked'
-  );
-}
-
-// Anime hero, indie game studio, and local association descriptions cover all priority locales.
-for (const generatorId of ['anime_hero', 'indie_game_studio', 'local_association'] as const) {
-  const failures = LOCALIZED_GENERATOR_DESCRIPTION_LANGUAGES.filter(
-    (lang) => !hasLocalizedGeneratorDescription(generatorId, lang)
-  );
-  assert(
-    failures.length === 0,
-    `${generatorId} has a generator-specific description in all 28 priority languages`,
-    failures.join(', ') || '25 languages checked'
-  );
-}
-
-// Anime rivals, fictional mentors, and software tools cover all priority locales.
-for (const generatorId of ['anime_rival', 'fictional_mentor', 'software_tool'] as const) {
-  const failures = LOCALIZED_GENERATOR_DESCRIPTION_LANGUAGES.filter(
-    (lang) => !hasLocalizedGeneratorDescription(generatorId, lang)
-  );
-  assert(
-    failures.length === 0,
-    `${generatorId} has a generator-specific description in all 28 priority languages`,
-    failures.join(', ') || '25 languages checked'
-  );
-}
-
-// Video game and role-playing generators have explicit descriptions in every priority locale.
-for (const generatorId of ['videogame', 'rpg'] as const) {
-  const failures = LOCALIZED_GENERATOR_DESCRIPTION_LANGUAGES.filter(
-    (lang) => !hasLocalizedGeneratorDescription(generatorId, lang)
-  );
-  assert(
-    failures.length === 0,
-    `${generatorId} has a generator-specific description in all 28 priority languages`,
-    failures.join(', ') || '25 languages checked'
-  );
-}
-
-// Podcast and planet generators must have dedicated text in all 28 priority locales.
-for (const generatorId of ['podcast', 'planet'] as const) {
-  const failures = LOCALIZED_GENERATOR_DESCRIPTION_LANGUAGES.filter(
-    (lang) => !hasLocalizedGeneratorDescription(generatorId, lang)
-  );
-  assert(
-    failures.length === 0,
-    `${generatorId} has a generator-specific description in all 28 priority languages`,
-    failures.join(', ') || '25 languages checked'
-  );
-}
-
-// Character and AI-assistant generators must have dedicated descriptions in every priority locale.
-for (const generatorId of ['character', 'ai_bot'] as const) {
-  const failures = LOCALIZED_GENERATOR_DESCRIPTION_LANGUAGES.filter(
-    (lang) => !hasLocalizedGeneratorDescription(generatorId, lang)
-  );
-  assert(
-    failures.length === 0,
-    `${generatorId} has a generator-specific description in all 28 priority languages`,
-    failures.join(', ') || '25 languages checked'
-  );
-}
 
 // Language registry integrity and right-to-left direction regression checks.
 assert(
@@ -1309,7 +1145,7 @@ assert(
   SUPPORTED_LANGUAGES.every((language) => language.label.trim() && language.native.trim()),
   'Every supported language has a display and native label'
 );
-const expectedRtlLanguages = ['ar', 'he', 'fa', 'ur', 'ps'] as const;
+const expectedRtlLanguages = ['ar'] as const;
 for (const code of expectedRtlLanguages) {
   const language = SUPPORTED_LANGUAGES.find((item) => item.code === code);
   assert(
@@ -1320,11 +1156,11 @@ for (const code of expectedRtlLanguages) {
 }
 assert(
   SUPPORTED_LANGUAGES.filter((language) => language.dir === 'rtl').length === expectedRtlLanguages.length,
-  'Only explicitly supported right-to-left languages use RTL direction'
+  'Only Arabic (ar) uses RTL direction among the 16 official languages'
 );
 
 // The Style Studio's apply-to-canvas action must not silently fall back to English.
-const studioPriorityLocales = ['fr', 'en', 'ar', 'tr', 'es', 'de', 'it', 'pt', 'ja', 'ko', 'zh', 'ru', 'hi', 'nl', 'pl', 'sv', 'vi', 'id', 'th', 'el', 'he', 'cs', 'ro', 'da', 'fi'] as const;
+const studioPriorityLocales = PRIORITY_LOCALES;
 const englishApplyToCanvas = getStudioLabel('en', 'applyToCanvas');
 for (const locale of studioPriorityLocales) {
   const label = getStudioLabel(locale, 'applyToCanvas');
@@ -1335,7 +1171,7 @@ for (const locale of studioPriorityLocales) {
   );
 }
 
-// Style label localization regression checks across all 28 priority locales.
+// Style label localization regression checks across all 16 priority locales.
 const styleLocaleSamples = [
   { key: 'assassin', source: 'Shadow Assassin' },
   { key: 'warrior', source: 'Heroic Warrior' },
@@ -1362,11 +1198,6 @@ for (const locale of PRIORITY_LOCALES) {
 assert(
   getLocalizedStyleLabel('assassin', 'ar').includes('قاتل الظلال'),
   'Arabic style labels use Arabic text'
-);
-assert(
-  getLocalizedStyleLabel('high-elf', 'fi').includes('Ylähaltia') &&
-    getLocalizedStyleLabel('shadow-rogue', 'fi').includes('Varjovaras'),
-  'Finnish style labels do not contain accidental internal spaces'
 );
 assert(
   getLocalizedStyleLabel('User custom style', 'fr') === 'User custom style',

@@ -4,6 +4,7 @@ import {
   GeneratedName,
   GeneratorId,
   GenLanguageCode,
+  LanguageCode,
   LengthOption,
   SubcategoryData,
 } from '../types';
@@ -19,6 +20,18 @@ import { selectDiverseCandidates } from './diversity';
 import { countOrthographicUnits, requiresWholeTokenGeneration } from './orthographicUnits';
 import { resolveEnglishDomainPool } from '../data/englishDomainPools';
 import { screenTrademarkSimilarity } from './trademarkSafeguard';
+import { resolveDefaultGenLanguageForLocale } from '../i18n/localeRegistry';
+import { getGeneratedMetadataCopy, getLocalizedJapaneseAnimeDisclaimer } from '../i18n/generatedMetadata';
+import { getLocalizedGeneratorDescription } from '../i18n/generatorContent';
+import { getShellLabels } from '../i18n/shell';
+import { getLocalizedStyleLabel } from '../i18n/styleLabels';
+import {
+  generateNextGenNames,
+  formatPronunciationGuide,
+  type ContextualParams,
+  type GenerationMethod,
+  type StyleModifierId,
+} from '../engine';
 
 const RECENT_NAMES_KEY = 'nameforge_recent_names';
 const RECENT_LIMIT = 120;
@@ -300,7 +313,7 @@ const LANGUAGE_PHONETICS: Record<
   nordic: {
     prefixes: ['Thor', 'Ragnar', 'Bjorn', 'Sig', 'Erik', 'Gunn', 'Sven', 'Olaf', 'Ivar', 'Val', 'Har', 'As'],
     suffixes: ['gard', 'stein', 'son', 'grim', 'heim', 'vald', 'rik', 'ulf', 'mund', 'var', 'karl', 'brand'],
-    titleWords: ['Briseciel', 'au Cœur de Pierre', 'le Grand Viking', 'Hache-Rouge', 'l’Invaincu'],
+    titleWords: ['Skybreaker', 'Stoneheart', 'the Bold', 'Redaxe', 'the Unyielding'],
     vowels: ['a', 'e', 'i', 'o', 'u', 'y'],
     consonants: ['b', 'd', 'g', 'k', 'l', 'm', 'n', 'r', 's', 't', 'v'],
   },
@@ -322,19 +335,7 @@ const LANGUAGE_PHONETICS: Record<
   hi: { prefixes: ['आरव', 'देव', 'सूर्य', 'चंद्र', 'नील', 'राज', 'किरण', 'आनंद', 'वीर', 'ईशा'], suffixes: ['अंश', 'दीप', 'राज', 'ईश', 'इका', 'इंद्र', 'वीर', 'इता', 'अंशु', 'ओम'], titleWords: ['वीर', 'रक्षक', 'छाया तलवार', 'यात्री'], vowels: [], consonants: [] },
   nl: { prefixes: ['Ster', 'Woud', 'Goud', 'Storm', 'Maan', 'Vuur', 'Zilver', 'Noord', 'Wolf', 'Droom'], suffixes: ['berg', 'veld', 'man', 'dam', 'burg', 'hout', 'wijk', 'meer', 'rijk', 'land'], titleWords: ['de Dappere', 'de Wachter', 'het Schaduwzwaard', 'de Reiziger'], vowels: ['a','e','i','o','u','ij'], consonants: ['b','d','f','g','h','k','l','m','n','r','s','t','v','w','z'] },
   pl: { prefixes: ['Gwiazd', 'Wilk', 'Złot', 'Cień', 'Mroź', 'Jas', 'Wich', 'Kamień', 'Las', 'Srebr'], suffixes: ['owski', 'wicz', 'mir', 'sław', 'bor', 'ek', 'ak', 'ina', 'ora', 'yn'], titleWords: ['Odważny', 'Strażnik', 'Miecz Cienia', 'Wędrowiec'], vowels: ['a','e','i','o','u','y'], consonants: ['b','c','d','k','l','m','n','p','r','s','t','w','z','ł'] },
-  sv: { prefixes: ['Stjärn', 'Skog', 'Järn', 'Guld', 'Norr', 'Frost', 'Björn', 'Mån', 'Storm', 'Silver'], suffixes: ['berg', 'ström', 'lund', 'gren', 'holm', 'son', 'borg', 'mark', 'kvist', 'dal'], titleWords: ['den Modige', 'Väktaren', 'Skuggsvärdet', 'Vandraren'], vowels: ['a','e','i','o','u','y','å','ä','ö'], consonants: ['b','d','f','g','h','k','l','m','n','r','s','t','v'] },
-  vi: { prefixes: ['Minh', 'An', 'Bảo', 'Thiên', 'Ngọc', 'Quang', 'Hải', 'Lan', 'Linh', 'Tâm'], suffixes: ['anh', 'bình', 'chi', 'dương', 'huy', 'khanh', 'linh', 'nam', 'phúc', 'vy'], titleWords: ['Dũng Sĩ', 'Người Bảo Hộ', 'Kiếm Bóng Tối', 'Lữ Khách'], vowels: ['a','ă','â','e','ê','i','o','ô','ơ','u','ư','y'], consonants: ['b','c','d','đ','g','h','k','l','m','n','p','q','r','s','t','v','x'] },
   id: { prefixes: ['Bintang', 'Cahaya', 'Banyu', 'Surya', 'Mega', 'Bayu', 'Candra', 'Indra', 'Jaya', 'Wira'], suffixes: ['putra', 'dewi', 'sari', 'wan', 'wati', 'jaya', 'kusuma', 'adi', 'tara', 'ning'], titleWords: ['Sang Pemberani', 'Penjaga', 'Pedang Bayangan', 'Pengembara'], vowels: ['a','e','i','o','u'], consonants: ['b','c','d','g','h','j','k','l','m','n','p','r','s','t','w','y'] },
-  th: { prefixes: ['ดาว', 'ฟ้า', 'แสง', 'จันทร์', 'นที', 'ธารา', 'นภา', 'กานต์', 'ศิลา', 'พิม'], suffixes: ['พร', 'ชัย', 'ภัทร', 'วัฒน์', 'ริน', 'กานต์', 'พล', 'นภา', 'มณี', 'ธร'], titleWords: ['ผู้กล้า', 'ผู้พิทักษ์', 'ดาบเงา', 'นักเดินทาง'], vowels: [], consonants: [] },
-  el: { prefixes: ['Αστέρ', 'Ήλιο', 'Νικο', 'Δωρο', 'Καλλ', 'Θεο', 'Ξενο', 'Δημητ', 'Ελένη', 'Κυρ'], suffixes: ['ανδρος', 'ια', 'ος', 'ης', 'ευς', 'ινα', 'οδωρ', 'ικος', 'αιων', 'αρα'], titleWords: ['ο Γενναίος', 'ο Φύλακας', 'η Σκιά', 'ο Περιπλανώμενος'], vowels: [], consonants: [] },
-  he: { prefixes: ['אור', 'נועם', 'ארי', 'אלי', 'שי', 'טל', 'זיו', 'לב', 'גל', 'ניר'], suffixes: ['אל', 'יה', 'אור', 'עמי', 'אלי', 'יה', 'אבי', 'רון', 'דן', 'לי'], titleWords: ['האמיץ', 'השומר', 'חרב הצללים', 'הנודד'], vowels: [], consonants: [] },
-  cs: { prefixes: ['Hvězd', 'Les', 'Zlat', 'Stín', 'Mraz', 'Větr', 'Kamen', 'Běl', 'Vlč', 'Slun'], suffixes: ['ek', 'ák', 'ík', 'ova', 'oslav', 'mir', 'an', 'ena', 'ice', 'rad'], titleWords: ['Odvážný', 'Strážce', 'Stínový meč', 'Poutník'], vowels: ['a','e','i','o','u','y','á','é','í'], consonants: ['b','d','k','l','m','n','p','r','s','t','v','z','ř','č'] },
-  ro: { prefixes: ['Stea', 'Lup', 'Aur', 'Codr', 'Vânt', 'Lun', 'Argint', 'Flac', 'Dor', 'Mir'], suffixes: ['escu', 'eanu', 'aru', 'ina', 'el', 'an', 'ora', 'ica', 'uș', 'ian'], titleWords: ['Cel Viteaz', 'Păzitorul', 'Sabia Umbrei', 'Călătorul'], vowels: ['a','ă','â','e','i','î','o','u'], consonants: ['b','c','d','f','g','h','l','m','n','p','r','s','t','v','z','ș','ț'] },
-  da: { prefixes: ['Stjerne', 'Skov', 'Jern', 'Guld', 'Nord', 'Frost', 'Måne', 'Storm', 'Sølv', 'Ulv'], suffixes: ['berg', 'lund', 'holm', 'sen', 'gaard', 'mark', 'dal', 'borg', 'strøm', 'vig'], titleWords: ['den Modige', 'Vogteren', 'Skyggesværdet', 'Vandreren'], vowels: ['a','e','i','o','u','y','æ','ø','å'], consonants: ['b','d','f','g','h','k','l','m','n','r','s','t','v'] },
-  fi: { prefixes: ['Tähti', 'Metsä', 'Kulta', 'Varjo', 'Jää', 'Pohja', 'Susi', 'Kuura', 'Valo', 'Rauta'], suffixes: ['nen', 'la', 'lä', 'maa', 'järvi', 'koski', 'virta', 'saari', 'mäki', 'kari'], titleWords: ['Rohkea', 'Vartija', 'Varjomiekka', 'Vaeltaja'], vowels: ['a','e','i','o','u','y','ä','ö'], consonants: ['h','j','k','l','m','n','p','r','s','t','v'] },
-  uk: { prefixes: ['Зоря', 'Вовк', 'Мороз', 'Світ', 'Злат', 'Північ', 'Яро', 'Мир', 'Влад', 'Ніч'], suffixes: ['мир', 'слав', 'вич', 'ова', 'ко', 'ук', 'енко', 'гор', 'рад', 'ян'], titleWords: ['Хоробрий', 'Вартовий', 'Тіньовий клинок', 'Мандрівник'], vowels: [], consonants: [] },
-  bn: { prefixes: ['আকাশ', 'নদী', 'চাঁদ', 'সূর্য', 'তারা', 'বন', 'মেঘ', 'অগ্নি', 'পদ্ম', 'সাগর'], suffixes: ['নাথ', 'দেব', 'কুমার', 'চন্দ্র', 'দীপ', 'রঞ্জন', 'শঙ্কর', 'মিত্র', 'বর্মণ', 'লতা'], titleWords: ['সাহসী', 'রক্ষক', 'ছায়া-তরবারি', 'পথিক'], vowels: [], consonants: [] },
-  nb: { prefixes: ['Fjell', 'Skog', 'Jern', 'Gull', 'Nord', 'Frost', 'Måne', 'Storm', 'Sølv', 'Ulv'], suffixes: ['berg', 'lund', 'vik', 'sen', 'stad', 'mark', 'dal', 'borg', 'fjord', 'heim'], titleWords: ['den Modige', 'Vokteren', 'Skyggesverdet', 'Vandreren'], vowels: ['a','e','i','o','u','y','æ','ø','å'], consonants: ['b','d','f','g','h','k','l','m','n','r','s','t','v'] },
 };
 
 /* =====================================================================
@@ -630,6 +631,25 @@ export function combineParts(p: string, s: string, language: GenLanguageCode = '
   return cleanWord(smoothMorphemeJoin(cleanP, cleanS.toLowerCase()));
 }
 
+function resolveEffectiveVocabulary(
+  d: SubcategoryData,
+  genLang: GenLanguageCode,
+  useLanguageRoots: boolean,
+  blendLanguageRoots = false
+): { prefixes: string[]; suffixes: string[] } {
+  const langRules = LANGUAGE_PHONETICS[genLang] || LANGUAGE_PHONETICS.auto;
+  if (useLanguageRoots && langRules.prefixes.length > 0 && langRules.suffixes.length > 0) {
+    return { prefixes: langRules.prefixes, suffixes: langRules.suffixes };
+  }
+  if (blendLanguageRoots && langRules.prefixes.length > 0 && langRules.suffixes.length > 0) {
+    return {
+      prefixes: [...langRules.prefixes, ...langRules.prefixes, ...d.prefixes],
+      suffixes: [...langRules.suffixes, ...langRules.suffixes, ...d.suffixes],
+    };
+  }
+  return { prefixes: d.prefixes, suffixes: d.suffixes };
+}
+
 /**
  * Strategy 1: Classical Syllable & Phonetic Harmony
  */
@@ -637,19 +657,10 @@ function generatePhoneticHarmony(
   d: SubcategoryData,
   length: LengthOption,
   genLang: GenLanguageCode,
-  useLanguageRoots = genLang !== 'auto'
+  useLanguageRoots = genLang !== 'auto',
+  blendLanguageRoots = false
 ): string {
-  const langRules = LANGUAGE_PHONETICS[genLang] || LANGUAGE_PHONETICS.auto;
-  // Explicit language roots are selected only after the generator-family policy allows them.
-  // "auto" keeps the generator's category-specific vocabulary.
-  const prefixes =
-    useLanguageRoots && langRules.prefixes.length > 0
-      ? langRules.prefixes
-      : d.prefixes;
-  const suffixes =
-    useLanguageRoots && langRules.suffixes.length > 0
-      ? langRules.suffixes
-      : d.suffixes;
+  const { prefixes, suffixes } = resolveEffectiveVocabulary(d, genLang, useLanguageRoots, blendLanguageRoots);
 
   const p = (randomItem(prefixes) as string) || (d.prefixes[0] || 'Nova');
   const s = (randomItem(suffixes) as string) || (d.suffixes[0] || 'is');
@@ -680,17 +691,21 @@ function generateNeologism(
   d: SubcategoryData,
   length: LengthOption,
   genLang: GenLanguageCode,
-  useLanguageRoots = genLang !== 'auto'
+  useLanguageRoots = genLang !== 'auto',
+  blendLanguageRoots = false
 ): string {
   // Never cut a native-script word into arbitrary UTF-16 fragments. Whole-token
   // languages stay on complete vocabulary items until reviewed phoneme models exist.
   if (requiresWholeTokenGeneration(genLang)) {
-    return generatePhoneticHarmony(d, length, genLang, useLanguageRoots);
+    return generatePhoneticHarmony(d, length, genLang, useLanguageRoots, blendLanguageRoots);
   }
   // Only use standalone non-acronym words >= 4 chars so acronyms/short words (BSD, OS, Pay) aren't sliced into fragments
-  const langRules = LANGUAGE_PHONETICS[genLang] || LANGUAGE_PHONETICS.auto;
-  const sourcePrefixes = useLanguageRoots && langRules.prefixes.length ? langRules.prefixes : d.prefixes;
-  const sourceSuffixes = useLanguageRoots && langRules.suffixes.length ? langRules.suffixes : d.suffixes;
+  const { prefixes: sourcePrefixes, suffixes: sourceSuffixes } = resolveEffectiveVocabulary(
+    d,
+    genLang,
+    useLanguageRoots,
+    blendLanguageRoots
+  );
   const singleWords = [...sourcePrefixes, ...sourceSuffixes].filter(
     (w) =>
       !w.includes(' ') &&
@@ -719,7 +734,7 @@ function generateNeologism(
       }
     }
   }
-  return generatePhoneticHarmony(d, length, genLang, useLanguageRoots);
+  return generatePhoneticHarmony(d, length, genLang, useLanguageRoots, blendLanguageRoots);
 }
 
 /**
@@ -728,15 +743,12 @@ function generateNeologism(
 function generatePortmanteauBlend(
   d: SubcategoryData,
   genLang: GenLanguageCode,
-  useLanguageRoots = genLang !== 'auto'
+  useLanguageRoots = genLang !== 'auto',
+  blendLanguageRoots = false
 ): string {
-  const langRules = LANGUAGE_PHONETICS[genLang] || LANGUAGE_PHONETICS.auto;
-  const rootsA = useLanguageRoots && langRules.prefixes.length
-    ? langRules.prefixes
-    : (d.prefixes.length > 0 ? d.prefixes : ['Nova', 'Kaly', 'Velo', 'Aero', 'Zeta', 'Sol']);
-  const rootsB = useLanguageRoots && langRules.suffixes.length
-    ? langRules.suffixes
-    : (d.suffixes.length > 0 ? d.suffixes : ['tech', 'flow', 'is', 'ora', 'craft', 'wave']);
+  const { prefixes, suffixes } = resolveEffectiveVocabulary(d, genLang, useLanguageRoots, blendLanguageRoots);
+  const rootsA = prefixes.length > 0 ? prefixes : ['Nova', 'Kaly', 'Velo', 'Aero', 'Zeta', 'Sol'];
+  const rootsB = suffixes.length > 0 ? suffixes : ['tech', 'flow', 'is', 'ora', 'craft', 'wave'];
 
   const first = (randomItem(rootsA) as string) || 'Nova';
   const second = (randomItem(rootsB) as string) || 'craft';
@@ -775,7 +787,8 @@ function generateSymbolicEvocative(
   generatorId: GeneratorId,
   d: SubcategoryData,
   genLang: GenLanguageCode,
-  useLanguageRoots = genLang !== 'auto'
+  useLanguageRoots = genLang !== 'auto',
+  blendLanguageRoots = false
 ): string {
   const symbolicMap: Record<string, string[]> = {
     brand: ['Aura', 'Lumi', 'Pure', 'Vesta', 'Sol', 'Verve', 'Cael', 'Nobil'],
@@ -784,19 +797,30 @@ function generateSymbolicEvocative(
     dragon: ['Pyros', 'Drak', 'Ignar', 'Volcan', 'Brim', 'Scal', 'Vapour', 'Terror'],
     gamertag: ['Vex', 'Rift', 'Apex', 'Strike', 'Ghost', 'Zen', 'Kyo', 'Raze'],
     boss: ['Mael', 'Nox', 'Malok', 'Gor', 'Zul', 'Khar', 'Dread', 'Void'],
-    weapon: ['Chante', 'Fend', 'Tranche', 'Aube', 'Givre', 'Foudre', 'Rune'],
+    weapon:
+      genLang === 'fr' || genLang === 'auto'
+        ? ['Chante', 'Fend', 'Tranche', 'Aube', 'Givre', 'Foudre', 'Rune']
+        : ['Song', 'Cleave', 'Edge', 'Dawn', 'Frost', 'Storm', 'Rune'],
     starship: ['Vanguard', 'Aurora', 'Titan', 'Horizon', 'Endeavour', 'Aegis'],
     cyberpunk: ['Chrome', 'Neon', 'Glitch', 'Spike', 'Wire', 'Cyber', 'Data'],
   };
 
   const langRules = LANGUAGE_PHONETICS[genLang] || LANGUAGE_PHONETICS.auto;
-  const pool = useLanguageRoots && langRules.prefixes.length
-    ? langRules.prefixes
-    : (symbolicMap[generatorId] || d.prefixes);
+  const domainFallback = symbolicMap[generatorId] || d.prefixes;
+  const pool =
+    useLanguageRoots && langRules.prefixes.length
+      ? langRules.prefixes
+      : blendLanguageRoots && langRules.prefixes.length
+        ? [...langRules.prefixes, ...langRules.prefixes, ...domainFallback]
+        : domainFallback;
   const root = randomItem(pool) || 'Nova';
-  const suffixPool = useLanguageRoots && langRules.suffixes.length
-    ? langRules.suffixes
-    : (d.suffixes.length > 0 ? d.suffixes : ['is', 'or', 'ex', 'ix', 'um', 'ia']);
+  const defaultSuffixes = d.suffixes.length > 0 ? d.suffixes : ['is', 'or', 'ex', 'ix', 'um', 'ia'];
+  const suffixPool =
+    useLanguageRoots && langRules.suffixes.length
+      ? langRules.suffixes
+      : blendLanguageRoots && langRules.suffixes.length
+        ? [...langRules.suffixes, ...langRules.suffixes, ...defaultSuffixes]
+        : defaultSuffixes;
   const suffix = randomItem(suffixPool) || 'is';
 
   return combineParts(root, suffix, genLang);
@@ -805,10 +829,13 @@ function generateSymbolicEvocative(
 /**
  * Strategy 5: Punchy Minimal (Compact, 1-2 sharp syllables)
  */
-function generatePunchyMinimal(d: SubcategoryData, genLang: GenLanguageCode = 'auto', useLanguageRoots = genLang !== 'auto'): string {
-  const langRules = LANGUAGE_PHONETICS[genLang] || LANGUAGE_PHONETICS.auto;
-  const prefixes = useLanguageRoots && langRules.prefixes.length ? langRules.prefixes : d.prefixes;
-  const suffixes = useLanguageRoots && langRules.suffixes.length ? langRules.suffixes : d.suffixes;
+function generatePunchyMinimal(
+  d: SubcategoryData,
+  genLang: GenLanguageCode = 'auto',
+  useLanguageRoots = genLang !== 'auto',
+  blendLanguageRoots = false
+): string {
+  const { prefixes, suffixes } = resolveEffectiveVocabulary(d, genLang, useLanguageRoots, blendLanguageRoots);
   const p = (randomItem(prefixes) as string) || 'Vex';
   const s = (randomItem(suffixes) as string) || 'o';
 
@@ -976,16 +1003,8 @@ function recordRecentNames(names: string[]): void {
 function generatePronunciation(name: string): string {
   const hasLatin = /[A-Za-zÀ-ÿ]/.test(name);
   if (hasLatin) {
-    const clean = name.replace(/[^A-Za-zÀ-ÿ ]/g, '').trim();
-    if (clean) {
-      const parts = clean.split(/\s+/);
-      const phoneticParts = parts.map((part) => {
-        if (part.length <= 3) return part.toUpperCase();
-        const half = Math.ceil(part.length / 2);
-        return `${part.slice(0, half).toLowerCase()}-${part.slice(half).toUpperCase()}`;
-      });
-      return `[${phoneticParts.join(' ')}]`;
-    }
+    const guided = formatPronunciationGuide(name);
+    if (guided) return guided;
   }
   const nonLatinClean = String(name || '')
     .replace(/[^\p{L}\p{M}\p{N} ]/gu, '')
@@ -1000,7 +1019,9 @@ function buildProfessionalMetadata(
   generatorId: GeneratorId,
   styleLabel: string,
   length: LengthOption,
-  language: GenLanguageCode = 'auto'
+  language: GenLanguageCode = 'auto',
+  metadataLanguage: LanguageCode = 'fr',
+  useLocalizedAnimeDisclaimer = false
 ): {
   strengths: string[];
   watchouts: string[];
@@ -1008,6 +1029,7 @@ function buildProfessionalMetadata(
   origin: string;
 } {
   const meta = GENERATORS_METADATA[generatorId];
+  const copy = getGeneratedMetadataCopy(metadataLanguage);
   const isBusiness =
     meta?.category === 'business' ||
     [
@@ -1031,31 +1053,33 @@ function buildProfessionalMetadata(
   const watchouts: string[] = [];
 
   if (length === 'short') {
-    strengths.push('Excellente mémorisation immédiate', 'Idéal sur petits écrans, avatars et callouts');
-    watchouts.push('Les noms courts sont très demandés sur les extensions .com');
+    strengths.push(copy.shortStrength1, copy.shortStrength2);
+    watchouts.push(copy.shortWatchout);
   } else if (length === 'long') {
-    strengths.push('Grande richesse narrative', 'Forte distinction face à la concurrence');
-    watchouts.push('Testez la lisibilité rapide sur supports imprimés et en affichage réduit');
+    strengths.push(copy.longStrength1, copy.longStrength2);
+    watchouts.push(copy.longWatchout);
   } else {
-    strengths.push('Équilibre entre originalité et fluidité', 'Format facile à comparer et à tester auprès du public cible');
-    watchouts.push('Vérifiez l’absence d’homonymes proches dans votre univers');
+    strengths.push(copy.mediumStrength1, copy.mediumStrength2);
+    watchouts.push(copy.mediumWatchout);
   }
 
   if (isBusiness) {
-    strengths.push('Point de départ pour construire une identité de marque cohérente');
-    watchouts.push('Faites tester la prononciation, l’orthographe et la mémorisation auprès du public cible');
-    watchouts.push('Vérifiez séparément les marques (INPI, EUIPO, USPTO selon le marché), les noms de domaine et les identifiants sociaux');
+    strengths.push(copy.businessStrength);
+    watchouts.push(copy.businessWatchout1);
+    watchouts.push(copy.businessWatchout2);
   } else {
-    strengths.push(`Fidèle à l’archétype ${styleLabel}`, 'Immersion thématique immédiate');
+    strengths.push(copy.creativeStrength1.replace('{style}', styleLabel), copy.creativeStrength2);
   }
 
   const disclaimer = isBusiness
-    ? 'Avertissement : proposition créative uniquement. NameForge ne vérifie ni la disponibilité juridique, ni les domaines, ni les identifiants sociaux. Effectuez ces recherches avant toute utilisation commerciale.'
+    ? copy.businessDisclaimer
     : JAPANESE_ANIME_GENERATORS.has(generatorId) && language === 'ja'
-      ? 'Experimental Japanese-inspired output. These generated forms are not verified or attested Japanese names; katakana rendering is a controlled approximation, and naturalness and category fit require review by a Japanese-language reviewer.'
+      ? useLocalizedAnimeDisclaimer
+        ? getLocalizedJapaneseAnimeDisclaimer(metadataLanguage)
+        : getLocalizedJapaneseAnimeDisclaimer('en')
       : undefined;
 
-  const origin = `Forge NameForge • Archétype ${styleLabel}`;
+  const origin = copy.originPrefix.replace('{style}', styleLabel);
 
   return { strengths, watchouts, disclaimer, origin };
 }
@@ -1132,11 +1156,23 @@ export interface GenerateOptions {
   format?: FormatOption;
   gender?: GenderOption;
   genLanguage?: GenLanguageCode;
+  /** Optional UI language: resolves `genLanguage: 'auto'` and localizes generated metadata (descriptions, tones, watchouts, disclaimers). */
+  interfaceLanguage?: LanguageCode;
   quantity?: number;
   count?: number;
   keyword?: string;
   /** Optional seed: the same seed and options always produce the same batch (recent-name history is ignored). */
   seed?: string | number;
+  /** Optional N3 subcategory profile ID (e.g. 'ancient', 'ice', 'fire', 'shadow', 'eastern' for dragons). */
+  subcategoryId?: string;
+  /** Optional N4 structural archetype ID (e.g. 'compact_ember', 'crowned_wyrm', 'twin_flame'). */
+  n4ArchetypeId?: string;
+  /** Optional domain-specific contextual parameters (regime, geography, sector, alignment, etc.). */
+  contextualParams?: ContextualParams;
+  /** Optional explicit generation method override. */
+  generationMethod?: GenerationMethod | 'auto';
+  /** Optional behavioral style modifier override. */
+  styleModifier?: StyleModifierId | string;
 }
 
 /** Public entry point: runs the engine, deterministically when a seed is provided. */
@@ -1164,9 +1200,17 @@ function generateNamesInternal(options: GenerateOptions): GeneratedName[] {
     length = 'medium',
     format = 'title',
     gender = 'any',
-    genLanguage = 'auto',
+    genLanguage: requestedGenLanguage = 'auto',
+    interfaceLanguage,
     keyword = '',
   } = options;
+
+  const genLanguage: GenLanguageCode =
+    requestedGenLanguage === 'auto' && interfaceLanguage
+      ? resolveDefaultGenLanguageForLocale(interfaceLanguage)
+      : requestedGenLanguage;
+  const metadataLanguage: LanguageCode = interfaceLanguage || 'fr';
+  const metaCopy = getGeneratedMetadataCopy(metadataLanguage);
 
   const baseResolved = resolveStyleData(targetGenerator, targetStyle, SUBCATEGORIES_DATA);
   const resolved =
@@ -1174,10 +1218,29 @@ function generateNamesInternal(options: GenerateOptions): GeneratedName[] {
       ? resolveEnglishDomainPool(targetGenerator, targetStyle, baseResolved)
       : baseResolved;
   const meta = GENERATORS_METADATA[targetGenerator];
+  const localizedStyleValue =
+    getLocalizedStyleLabel(resolved.styleKey || targetStyle, metadataLanguage, targetGenerator) ||
+    resolved.label ||
+    targetStyle;
+  const hasExplicitInterfaceLanguage = Boolean(options.interfaceLanguage);
   const categoryFamily = meta?.category || 'creative';
   const linguisticPolicy = getFamilyLinguisticPolicy(categoryFamily, targetGenerator, genLanguage);
   const compatibility = getCategoryLanguageCompatibility(targetGenerator, genLanguage);
   const isFantasyOrLore = categoryFamily === 'fantasy';
+  const localizedBestForFallback =
+    metadataLanguage === 'fr'
+      ? resolved.bestFor || metaCopy.defaultBestFor
+      : meta
+        ? getShellLabels(metadataLanguage).families[meta.category as keyof ReturnType<typeof getShellLabels>['families']] || metaCopy.defaultBestFor
+        : metaCopy.defaultBestFor;
+  const localizedDescriptionFallback =
+    metadataLanguage === 'fr'
+      ? (randomItem(resolved.descriptions) as string) || metaCopy.defaultDesc
+      : meta
+        ? getLocalizedGeneratorDescription(meta, metadataLanguage)
+        : metaCopy.defaultDesc;
+  const localizedToneFallback =
+    metadataLanguage === 'fr' ? resolved.tone || metaCopy.defaultTone : metaCopy.defaultTone;
 
   const out: GeneratedName[] = [];
   const seenInBatch: string[] = [];
@@ -1261,20 +1324,20 @@ function generateNamesInternal(options: GenerateOptions): GeneratedName[] {
       seenInBatch.push(item.name.toLowerCase());
       out.push({
         name: item.name,
-        description: `🌸 Prénom répertorié — origine : ${item.origin}. Sens ou interprétation : « ${item.meaning} ».${item.variants && item.variants.length > 0 ? ` Variantes et translittérations : ${item.variants.join(', ')}.` : ''}`,
-        style: resolved.label || targetStyle,
+        description: `${metaCopy.babyDescPrefix} ${item.origin}. ${metaCopy.babyMeaningLabel} « ${item.meaning} ».${item.variants && item.variants.length > 0 ? ` ${metaCopy.babyVariantsLabel} ${item.variants.join(', ')}.` : ''}`,
+        style: localizedStyleValue,
         icon: '👶',
-        bestFor: resolved.bestFor || 'futurs enfants, fratries et faire-part',
-        tone: resolved.tone || 'Harmonieux • intemporel • doux',
+        bestFor: metadataLanguage === 'fr' ? (resolved.bestFor || metaCopy.babyBestFor) : metaCopy.babyBestFor,
+        tone: metadataLanguage === 'fr' ? (resolved.tone || metaCopy.babyTone) : metaCopy.babyTone,
         generatorId: 'baby_name',
         pronunciation: generatePronunciation(item.name),
         strengths: [
-          'Prénom issu du répertoire documenté de NameForge',
-          `Origine indiquée dans le répertoire : ${item.origin}`,
-          'Élocution quotidienne fluide et douce',
+          metaCopy.babyStrength1,
+          `${metaCopy.babyStrengthOriginPrefix} ${item.origin}`,
+          metaCopy.babyStrength3,
         ],
-        watchouts: ['Prononcez-le avec votre nom de famille pour vérifier l’accord phonétique'],
-        origin: `Origine certifiée : ${item.origin}`,
+        watchouts: [metaCopy.babyWatchout],
+        origin: `${metaCopy.babyOriginPrefix} ${item.origin}`,
         meaning: item.meaning,
         isAttested: true,
         variants: item.variants,
@@ -1290,16 +1353,16 @@ function generateNamesInternal(options: GenerateOptions): GeneratedName[] {
         seenInBatch.push(item.name.toLowerCase());
         out.push({
           name: item.name,
-          description: `🌸 Prénom répertorié — origine : ${item.origin}. Sens ou interprétation : « ${item.meaning} ».`,
-          style: resolved.label || targetStyle,
+          description: `${metaCopy.babyDescPrefix} ${item.origin}. ${metaCopy.babyMeaningLabel} « ${item.meaning} ».`,
+          style: localizedStyleValue,
           icon: '👶',
-          bestFor: resolved.bestFor || 'futurs enfants, fratries et faire-part',
-          tone: resolved.tone || 'Harmonieux • intemporel • doux',
+          bestFor: metadataLanguage === 'fr' ? (resolved.bestFor || metaCopy.babyBestFor) : metaCopy.babyBestFor,
+          tone: metadataLanguage === 'fr' ? (resolved.tone || metaCopy.babyTone) : metaCopy.babyTone,
           generatorId: 'baby_name',
           pronunciation: generatePronunciation(item.name),
-          strengths: ['Prénom issu du répertoire NameForge', `Origine indiquée : ${item.origin}`],
-          watchouts: ['Prononcez avec le nom de famille'],
-          origin: `Origine certifiée : ${item.origin}`,
+          strengths: [metaCopy.babyStrength1, `${metaCopy.babyStrengthOriginPrefix} ${item.origin}`],
+          watchouts: [metaCopy.babyWatchout],
+          origin: `${metaCopy.babyOriginPrefix} ${item.origin}`,
           meaning: item.meaning,
           isAttested: true,
           variants: item.variants,
@@ -1346,14 +1409,25 @@ function generateNamesInternal(options: GenerateOptions): GeneratedName[] {
       // A smaller honest batch is preferable to artificial repetition.
       const pool = shuffle(fresh);
       for (const phrase of pool.slice(0, quantity)) {
-        const phraseMeta = buildProfessionalMetadata(phrase, targetGenerator, resolved.label || targetStyle, length, genLanguage);
+        const phraseMeta = buildProfessionalMetadata(
+          phrase,
+          targetGenerator,
+          localizedStyleValue,
+          length,
+          genLanguage,
+          metadataLanguage,
+          hasExplicitInterfaceLanguage
+        );
         out.push({
           name: phrase,
-          description: (randomItem(resolved.descriptions) as string) || '',
-          style: resolved.label || targetStyle,
+          description:
+            metadataLanguage === 'fr'
+              ? (randomItem(resolved.descriptions) as string) || ''
+              : localizedDescriptionFallback,
+          style: localizedStyleValue,
           icon: resolved.icon || '✨',
-          bestFor: resolved.bestFor || '',
-          tone: resolved.tone || '',
+          bestFor: metadataLanguage === 'fr' ? (resolved.bestFor || '') : localizedBestForFallback,
+          tone: metadataLanguage === 'fr' ? (resolved.tone || '') : localizedToneFallback,
           generatorId: targetGenerator,
           strengths: phraseMeta.strengths,
           watchouts: phraseMeta.watchouts,
@@ -1364,6 +1438,103 @@ function generateNamesInternal(options: GenerateOptions): GeneratedName[] {
       recordRecentNames(out.map((x) => x.name));
       addGenerationHistory(out);
       return out;
+    }
+  }
+
+  // =========================================================================
+  // NEXT-GENERATION MODULAR ENGINE PIPELINE (Latin-script, non-keyword)
+  // =========================================================================
+  const NEXT_GEN_LANGS = new Set<GenLanguageCode>(['auto', 'fr', 'en', 'latin', 'nordic', 'tech']);
+  const hasExplicitNextGenParam = Boolean(
+    options.subcategoryId ||
+    options.n4ArchetypeId ||
+    options.generationMethod ||
+    (options.contextualParams && Object.values(options.contextualParams).some((v) => v && v !== 'any'))
+  );
+  const useNextGenPipeline =
+    targetGenerator !== 'baby_name' &&
+    !cleanKw &&
+    NEXT_GEN_LANGS.has(genLanguage) &&
+    (hasExplicitNextGenParam || true);
+
+  if (useNextGenPipeline) {
+    const ngResult = generateNextGenNames({
+      generatorId: targetGenerator,
+      subcategoryId: options.subcategoryId,
+      n4ArchetypeId: options.n4ArchetypeId,
+      styleModifier: options.styleModifier || targetStyle,
+      method: options.generationMethod || 'auto',
+      length,
+      format,
+      gender,
+      genLanguage: genLanguage === 'auto' ? metadataLanguage : genLanguage,
+      interfaceLanguage: metadataLanguage,
+      contextualParams: options.contextualParams,
+      quantity,
+      rng: activeRandom,
+      recentNames,
+    });
+
+    const filteredItems = ngResult.items
+      .filter((item) => !screenTrademarkSimilarity(item.name).matched)
+      .filter((item) => targetGenerator !== 'restaurant' || item.name.length > 5 || /^(Le|La|L’|L'|Au|Chez)\s+/i.test(item.name));
+
+    if (filteredItems.length >= quantity) {
+      const nextGenOut: GeneratedName[] = filteredItems.slice(0, quantity).map((item) => {
+        let finalName = item.name;
+        if (format === 'group' && !/^(Atelier|Studio|Maison|Collectif|Groupe|Agence|Boutique|Lab|Engine|System|Network|Core|Project|Platform|Ordre|Clan|Guilde|Cercle|Légion|Club|Troupe|Équipe)\b/i.test(finalName)) {
+          const defaultGroups =
+            categoryFamily === 'business'
+              ? ['Atelier', 'Studio', 'Maison', 'Collectif', 'Groupe', 'Agence', 'Boutique']
+              : categoryFamily === 'innovation'
+              ? ['Lab', 'Engine', 'System', 'Network', 'Core', 'Project', 'Platform']
+              : categoryFamily === 'fantasy'
+              ? ['Ordre', 'Clan', 'Guilde', 'Cercle', 'Légion', 'Maison']
+              : ['Collectif', 'Studio', 'Club', 'Troupe', 'Cercle', 'Équipe'];
+          const g = randomItem(defaultGroups) as string;
+          if (g) finalName = `${g} ${finalName}`;
+        }
+        const metaItem = buildProfessionalMetadata(
+          finalName,
+          targetGenerator,
+          item.explanation.subcategoryLabel || localizedStyleValue,
+          length,
+          genLanguage,
+          metadataLanguage,
+          hasExplicitInterfaceLanguage
+        );
+        return {
+          name: finalName,
+          description: item.explanation.meaning,
+          style: item.explanation.subcategoryLabel || localizedStyleValue,
+          icon: resolved.icon || '✨',
+          bestFor: localizedBestForFallback,
+          tone: item.explanation.symbolism || localizedToneFallback,
+          generatorId: targetGenerator,
+          pronunciation: formatPronunciationGuide(finalName),
+          strengths: metaItem.strengths,
+          watchouts: metaItem.watchouts,
+          disclaimer: metaItem.disclaimer
+            ? `${metaItem.disclaimer} ${item.explanation.originDisclosure}`
+            : item.explanation.originDisclosure,
+          origin: item.explanation.origin,
+          meaning: item.explanation.meaning,
+          variants: item.explanation.variants,
+          explanation: item.explanation,
+          qualityScore: item.quality.totalScore,
+          qualityBreakdown: item.quality.axes,
+          subcategoryId: item.explanation.subcategoryId,
+          subcategoryLabel: item.explanation.subcategoryLabel,
+          methodUsed: item.explanation.methodUsed,
+          originBasis: item.explanation.originBasis,
+        };
+      });
+
+      if (nextGenOut.length >= quantity) {
+        recordRecentNames(nextGenOut.map((x) => x.name));
+        addGenerationHistory(nextGenOut);
+        return nextGenOut;
+      }
     }
   }
 
@@ -1383,6 +1554,20 @@ function generateNamesInternal(options: GenerateOptions): GeneratedName[] {
     explicitLanguageRules && explicitLanguageRules.prefixes.length > 0 &&
     !getLanguageScriptProfile(genLanguage).scripts.includes('Latin') &&
     genLanguage !== 'ar' && !(genLanguage === 'ja' && isJapaneseAnimeCategory)
+  );
+  // Explicit Latin/thematic target languages (es, de, it, pt, tr, nl, pl, sv, vi, id, cs, ro, da, fi, nb, latin, nordic, tech)
+  // blend their language-specific prefixes/suffixes with category stems so every language yields distinct morphology.
+  const blendLanguageRoots = Boolean(
+    !usesLanguageRoots &&
+    !compatibility.preserveCulturalIdentity &&
+    explicitLanguageRules &&
+    explicitLanguageRules.prefixes.length > 0 &&
+    explicitLanguageRules.suffixes.length > 0 &&
+    genLanguage !== 'auto' &&
+    genLanguage !== 'fr' &&
+    genLanguage !== 'en' &&
+    genLanguage !== 'ar' &&
+    !(genLanguage === 'ja' && isJapaneseAnimeCategory)
   );
   const keywordScriptsMatch = !cleanKw || genLanguage === 'auto' ||
     (isKeywordCompatibleWithLanguage(cleanKw, genLanguage) &&
@@ -1424,8 +1609,12 @@ function generateNamesInternal(options: GenerateOptions): GeneratedName[] {
         baseName = kwCap;
       } else {
       const mode = activeRandom();
-      const keywordPrefixes = usesLanguageRoots ? explicitLanguageRules!.prefixes : resolved.prefixes;
-      const keywordSuffixes = usesLanguageRoots ? explicitLanguageRules!.suffixes : resolved.suffixes;
+      const { prefixes: keywordPrefixes, suffixes: keywordSuffixes } = resolveEffectiveVocabulary(
+        resolved,
+        genLanguage,
+        usesLanguageRoots,
+        blendLanguageRoots
+      );
       const allowPersonalTitle =
         linguisticPolicy.allowLocalizedTitles &&
         !isFrenchPhrase(kwCap, genLanguage);
@@ -1450,31 +1639,31 @@ function generateNamesInternal(options: GenerateOptions): GeneratedName[] {
         (resolved.prefixes.some((p) => p.includes(' ') || p.length > 8) ||
         resolved.suffixes.some((s) => s.includes(' ') || s.length > 8));
 
-      if (isPhrasal) {
+      if (isPhrasal && !(blendLanguageRoots && activeRandom() < 0.55)) {
         // Phrasal categories must preserve whole words without mutilating syllables
-        const p = (randomItem(resolved.prefixes) as string) || 'Le';
-        const s = (randomItem(resolved.suffixes) as string) || 'Monde';
+        const p = (randomItem(resolved.prefixes) as string) || (genLanguage === 'fr' || genLanguage === 'auto' ? 'Le' : 'Nova');
+        const s = (randomItem(resolved.suffixes) as string) || (genLanguage === 'fr' || genLanguage === 'auto' ? 'Monde' : 'Horizon');
         baseName = combineParts(p, s, genLanguage);
       } else {
         switch (strategy) {
           case 'phonetic_harmony':
-            baseName = generatePhoneticHarmony(resolved, length, genLanguage, usesLanguageRoots);
+            baseName = generatePhoneticHarmony(resolved, length, genLanguage, usesLanguageRoots, blendLanguageRoots);
             break;
           case 'neologism':
-            baseName = generateNeologism(resolved, length, genLanguage, usesLanguageRoots);
+            baseName = generateNeologism(resolved, length, genLanguage, usesLanguageRoots, blendLanguageRoots);
             break;
           case 'portmanteau_blend':
-            baseName = generatePortmanteauBlend(resolved, genLanguage, usesLanguageRoots);
+            baseName = generatePortmanteauBlend(resolved, genLanguage, usesLanguageRoots, blendLanguageRoots);
             break;
           case 'symbolic_evocative':
-            baseName = generateSymbolicEvocative(targetGenerator, resolved, genLanguage, usesLanguageRoots);
+            baseName = generateSymbolicEvocative(targetGenerator, resolved, genLanguage, usesLanguageRoots, blendLanguageRoots);
             break;
           case 'punchy_minimal':
-            baseName = generatePunchyMinimal(resolved, genLanguage, usesLanguageRoots);
+            baseName = generatePunchyMinimal(resolved, genLanguage, usesLanguageRoots, blendLanguageRoots);
             break;
           case 'epic_compound': {
-            const part1 = generatePhoneticHarmony(resolved, 'short', genLanguage, usesLanguageRoots);
-            const part2 = generatePhoneticHarmony(resolved, 'short', genLanguage, usesLanguageRoots);
+            const part1 = generatePhoneticHarmony(resolved, 'short', genLanguage, usesLanguageRoots, blendLanguageRoots);
+            const part2 = generatePhoneticHarmony(resolved, 'short', genLanguage, usesLanguageRoots, blendLanguageRoots);
             if (part1.includes(' ') || part2.includes(' ')) {
               baseName = part1;
             } else {
@@ -1491,7 +1680,7 @@ function generateNamesInternal(options: GenerateOptions): GeneratedName[] {
     // Apply Format
     let formattedName = baseName;
     if (format === 'full' && keywordScriptsMatch) {
-      const surname = generatePhoneticHarmony(resolved, 'medium', genLanguage, usesLanguageRoots);
+      const surname = generatePhoneticHarmony(resolved, 'medium', genLanguage, usesLanguageRoots, blendLanguageRoots);
       if (surname.toLowerCase() !== baseName.toLowerCase()) {
         formattedName = combineParts(baseName, surname, genLanguage);
       }
@@ -1527,7 +1716,7 @@ function generateNamesInternal(options: GenerateOptions): GeneratedName[] {
       formattedName = g ? `${g} ${baseName}` : baseName;
     } else if (format === 'compound' && keywordScriptsMatch) {
       if (!baseName.includes(' ')) {
-        const secondary = generatePunchyMinimal(resolved, genLanguage, usesLanguageRoots);
+        const secondary = generatePunchyMinimal(resolved, genLanguage, usesLanguageRoots, blendLanguageRoots);
         formattedName = combineParts(baseName, secondary, genLanguage);
       }
     } else if (format === 'minimal') {
@@ -1609,6 +1798,7 @@ function generateNamesInternal(options: GenerateOptions): GeneratedName[] {
     // Keep category roots intact while rendering them in the selected script.
     if (keywordScriptsMatch && genLanguage === 'ar') {
       formattedName = transliterateLatinToArabic(formattedName);
+      if (/(الدين|النور|الحق)/.test(formattedName)) continue;
     } else if (keywordScriptsMatch && genLanguage === 'ja' && isJapaneseAnimeCategory) {
       formattedName = transliterateAnimeToKatakana(formattedName);
     }
@@ -1648,24 +1838,34 @@ function generateNamesInternal(options: GenerateOptions): GeneratedName[] {
     seenInBatch.push(cand.name);
     usedStrategies.add(cand.strategy);
 
-    const desc = (randomItem(resolved.descriptions) as string) ||
-      '✨ Un nom exclusif façonné avec soin par la forge NameForge.';
+    const desc =
+      metadataLanguage === 'fr'
+        ? (randomItem(resolved.descriptions) as string) || metaCopy.defaultDesc
+        : localizedDescriptionFallback;
 
-    const meta = buildProfessionalMetadata(cand.name, targetGenerator, resolved.label || targetStyle, length, genLanguage);
+    const metaItem = buildProfessionalMetadata(
+      cand.name,
+      targetGenerator,
+      localizedStyleValue,
+      length,
+      genLanguage,
+      metadataLanguage,
+      hasExplicitInterfaceLanguage
+    );
 
     out.push({
       name: cand.name,
       description: desc,
-      style: resolved.label || targetStyle,
+      style: localizedStyleValue,
       icon: resolved.icon || '✨',
-      bestFor: resolved.bestFor || 'projets créatifs et professionnels',
-      tone: resolved.tone || 'Distinctif • mémorable • percutant',
+      bestFor: localizedBestForFallback,
+      tone: localizedToneFallback,
       generatorId: targetGenerator,
       pronunciation: generatePronunciation(cand.name),
-      strengths: meta.strengths,
-      watchouts: meta.watchouts,
-      disclaimer: meta.disclaimer,
-      origin: meta.origin,
+      strengths: metaItem.strengths,
+      watchouts: metaItem.watchouts,
+      disclaimer: metaItem.disclaimer,
+      origin: metaItem.origin,
       isAttested: targetGenerator === 'baby_name' ? true : undefined,
     });
   }
@@ -1679,23 +1879,32 @@ function generateNamesInternal(options: GenerateOptions): GeneratedName[] {
 
       seenInBatch.push(cand.name);
       const desc =
-        (randomItem(resolved.descriptions) as string) ||
-        '✨ Un nom exclusif façonné avec soin par la forge NameForge.';
-      const meta = buildProfessionalMetadata(cand.name, targetGenerator, resolved.label || targetStyle, length, genLanguage);
+        metadataLanguage === 'fr'
+          ? (randomItem(resolved.descriptions) as string) || metaCopy.defaultDesc
+          : localizedDescriptionFallback;
+      const metaItem = buildProfessionalMetadata(
+        cand.name,
+        targetGenerator,
+        localizedStyleValue,
+        length,
+        genLanguage,
+        metadataLanguage,
+        hasExplicitInterfaceLanguage
+      );
 
       out.push({
         name: cand.name,
         description: desc,
-        style: resolved.label || targetStyle,
+        style: localizedStyleValue,
         icon: resolved.icon || '✨',
-        bestFor: resolved.bestFor || 'projets créatifs et professionnels',
-        tone: resolved.tone || 'Distinctif • mémorable • percutant',
+        bestFor: localizedBestForFallback,
+        tone: localizedToneFallback,
         generatorId: targetGenerator,
         pronunciation: generatePronunciation(cand.name),
-        strengths: meta.strengths,
-        watchouts: meta.watchouts,
-        disclaimer: meta.disclaimer,
-        origin: meta.origin,
+        strengths: metaItem.strengths,
+        watchouts: metaItem.watchouts,
+        disclaimer: metaItem.disclaimer,
+        origin: metaItem.origin,
       });
     }
   }
@@ -1708,12 +1917,16 @@ function generateNamesInternal(options: GenerateOptions): GeneratedName[] {
     let syntheticName: string;
     if (kwCap) {
       const suffixesPool = ['Tech', 'Core', 'Labs', 'Prime', 'Craft', 'Solutions', 'Studio', 'Nova', 'Pro'];
-      const suffixList = usesLanguageRoots && explicitLanguageRules!.suffixes.length ? explicitLanguageRules!.suffixes : resolved.suffixes;
-      const altSuffix = randomItem(suffixList) || randomItem(suffixesPool) || 'One';
+      const { suffixes: kwSuf } = resolveEffectiveVocabulary(resolved, genLanguage, usesLanguageRoots, blendLanguageRoots);
+      const altSuffix = randomItem(kwSuf) || randomItem(suffixesPool) || 'One';
       syntheticName = keywordScriptsMatch ? `${kwCap} ${altSuffix}` : kwCap;
     } else {
-      const prefixList = usesLanguageRoots && explicitLanguageRules!.prefixes.length ? explicitLanguageRules!.prefixes : resolved.prefixes;
-      const suffixList = usesLanguageRoots && explicitLanguageRules!.suffixes.length ? explicitLanguageRules!.suffixes : resolved.suffixes;
+      const { prefixes: prefixList, suffixes: suffixList } = resolveEffectiveVocabulary(
+        resolved,
+        genLanguage,
+        usesLanguageRoots,
+        blendLanguageRoots
+      );
       const p = randomItem(prefixList) || 'Nova';
       const s = randomItem(suffixList) || 'is';
       syntheticName = combineParts(p, s, genLanguage);
@@ -1721,6 +1934,7 @@ function generateNamesInternal(options: GenerateOptions): GeneratedName[] {
 
     if (keywordScriptsMatch && genLanguage === 'ar') {
       syntheticName = transliterateLatinToArabic(syntheticName);
+      if (/(الدين|النور|الحق)/.test(syntheticName)) continue;
     } else if (keywordScriptsMatch && genLanguage === 'ja' && isJapaneseAnimeCategory) {
       syntheticName = transliterateAnimeToKatakana(syntheticName);
     }
@@ -1731,23 +1945,32 @@ function generateNamesInternal(options: GenerateOptions): GeneratedName[] {
     if (!seenInBatch.some((item) => item.toLowerCase() === syntheticName.toLowerCase())) {
       seenInBatch.push(syntheticName);
       const desc =
-        (randomItem(resolved.descriptions) as string) ||
-        '✨ Un nom exclusif façonné avec soin par la forge NameForge.';
-      const meta = buildProfessionalMetadata(syntheticName, targetGenerator, resolved.label || targetStyle, length, genLanguage);
+        metadataLanguage === 'fr'
+          ? (randomItem(resolved.descriptions) as string) || metaCopy.defaultDesc
+          : localizedDescriptionFallback;
+      const metaItem = buildProfessionalMetadata(
+        syntheticName,
+        targetGenerator,
+        localizedStyleValue,
+        length,
+        genLanguage,
+        metadataLanguage,
+        hasExplicitInterfaceLanguage
+      );
 
       out.push({
         name: syntheticName,
         description: desc,
-        style: resolved.label || targetStyle,
+        style: localizedStyleValue,
         icon: resolved.icon || '✨',
-        bestFor: resolved.bestFor || 'projets créatifs et professionnels',
-        tone: resolved.tone || 'Distinctif • mémorable • percutant',
+        bestFor: localizedBestForFallback,
+        tone: localizedToneFallback,
         generatorId: targetGenerator,
         pronunciation: generatePronunciation(syntheticName),
-        strengths: meta.strengths,
-        watchouts: meta.watchouts,
-        disclaimer: meta.disclaimer,
-        origin: meta.origin,
+        strengths: metaItem.strengths,
+        watchouts: metaItem.watchouts,
+        disclaimer: metaItem.disclaimer,
+        origin: metaItem.origin,
       });
     }
   }

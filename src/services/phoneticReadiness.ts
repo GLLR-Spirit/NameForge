@@ -40,19 +40,7 @@ export const LANGUAGE_PHONETIC_READINESS: Record<string, LanguagePhoneticReadine
   hi: { language: 'hi', readiness: 'reference-data-required', generationEnabled: false, requiredEvidence: SCRIPT_REQUIREMENTS, limitation: 'Schwa deletion, aspiration, vowel length and lexical readings require references.' },
   nl: { language: 'nl', readiness: 'reference-data-required', generationEnabled: false, requiredEvidence: LATIN_REQUIREMENTS, limitation: 'Vowel quality, diphthongs and regional pronunciation need references.' },
   pl: { language: 'pl', readiness: 'reference-data-required', generationEnabled: false, requiredEvidence: LATIN_REQUIREMENTS, limitation: 'Consonant clusters, palatalization and stress exceptions need modelling.' },
-  sv: { language: 'sv', readiness: 'reference-data-required', generationEnabled: false, requiredEvidence: LATIN_REQUIREMENTS, limitation: 'Pitch accent and regional vowel/consonant variation are not modelled.' },
-  vi: { language: 'vi', readiness: 'reference-data-required', generationEnabled: false, requiredEvidence: ['pronunciation-lexicon', 'tones', 'native-review'], limitation: 'Tone, vowel quality and regional pronunciation require reference data.' },
   id: { language: 'id', readiness: 'reference-data-required', generationEnabled: false, requiredEvidence: LATIN_REQUIREMENTS, limitation: 'Stress, loanword adaptation and regional pronunciation need validation.' },
-  th: { language: 'th', readiness: 'reference-data-required', generationEnabled: false, requiredEvidence: ['pronunciation-lexicon', 'syllabification', 'tones', 'native-review'], limitation: 'Tone class, tone rules, vowel length and syllable structure require references.' },
-  el: { language: 'el', readiness: 'reference-data-required', generationEnabled: false, requiredEvidence: SCRIPT_REQUIREMENTS, limitation: 'Stress, digraphs and modern Greek pronunciation need references.' },
-  he: { language: 'he', readiness: 'reference-data-required', generationEnabled: false, requiredEvidence: ['pronunciation-lexicon', 'stress', 'native-review'], limitation: 'Unpointed spelling is ambiguous; niqqud and name readings require lexical evidence.' },
-  cs: { language: 'cs', readiness: 'reference-data-required', generationEnabled: false, requiredEvidence: LATIN_REQUIREMENTS, limitation: 'Stress, vowel length and consonant palatalization need validation.' },
-  ro: { language: 'ro', readiness: 'reference-data-required', generationEnabled: false, requiredEvidence: LATIN_REQUIREMENTS, limitation: 'Stress and language-specific values of ă, â, î and ș/ț need modelling.' },
-  da: { language: 'da', readiness: 'reference-data-required', generationEnabled: false, requiredEvidence: LATIN_REQUIREMENTS, limitation: 'Stød and vowel reduction require lexical and phonetic references.' },
-  fi: { language: 'fi', readiness: 'reference-data-required', generationEnabled: false, requiredEvidence: LATIN_REQUIREMENTS, limitation: 'Quantity, gradation and stress rules need integration and exceptions.' },
-  uk: { language: 'uk', readiness: 'reference-data-required', generationEnabled: false, requiredEvidence: SCRIPT_REQUIREMENTS, limitation: 'Stress and palatalization require Ukrainian-specific references.' },
-  bn: { language: 'bn', readiness: 'reference-data-required', generationEnabled: false, requiredEvidence: SCRIPT_REQUIREMENTS, limitation: 'Vowel realization, conjuncts and regional pronunciation need references.' },
-  nb: { language: 'nb', readiness: 'reference-data-required', generationEnabled: false, requiredEvidence: LATIN_REQUIREMENTS, limitation: 'Written standard variation, pitch accent and dialect pronunciation need references.' },
 };
 
 export function getLanguagePhoneticReadiness(language: GenLanguageCode): LanguagePhoneticReadiness | undefined {

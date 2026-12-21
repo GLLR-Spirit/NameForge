@@ -9,16 +9,28 @@ import {
   Info,
   AlertTriangle,
   HelpCircle,
+  SlidersHorizontal,
+  ChevronDown,
 } from 'lucide-react';
 import { FormatOption, GenderOption, GeneratorId, GenLanguageCode, LengthOption } from '../types';
 import { getStyleOptions } from '../data/styles';
-import { GEN_LANGUAGES, getAppSettings } from '../services/settings';
+import { getAppSettings, getLocalizedGenLanguages } from '../services/settings';
 import { getTranslations } from '../i18n';
 import { getLocalizedStyleLabel } from '../i18n/styleLabels';
+import { canonicalLanguage, getLocaleEntry, resolveCanonicalLocale } from '../i18n/localeRegistry';
+import { getAutoGenFallbackNotice } from '../i18n/generatedMetadata';
 import {
   getGeneratorCompatibilityAssessment,
   type CompatibilityLevel,
 } from '../services/languageCompatibility';
+import { getEngineUiLabels } from '../i18n/engineLabels';
+import {
+  getSubcategoryProfiles,
+  getN4ArchetypesForSubcategory,
+  getContextualParamSchemaForGenerator,
+  type ContextualParams,
+  type GenerationMethod,
+} from '../engine';
 
 interface GeneratorControlProps {
   generatorId?: GeneratorId;
@@ -36,6 +48,14 @@ interface GeneratorControlProps {
   onQuantityChange?: (q: number) => void;
   keyword?: string;
   onKeywordChange?: (kw: string) => void;
+  subcategoryId?: string;
+  onSubcategoryChange?: (id: string | undefined) => void;
+  n4ArchetypeId?: string;
+  onN4ArchetypeChange?: (id: string | undefined) => void;
+  contextualParams?: ContextualParams;
+  onContextualParamsChange?: (params: ContextualParams) => void;
+  generationMethod?: GenerationMethod | 'auto';
+  onGenerationMethodChange?: (m: GenerationMethod | 'auto') => void;
   onGenerate: () => void;
   isGenerating?: boolean;
 }
@@ -119,38 +139,38 @@ function getCompatibilityIndicatorMeta(level: CompatibilityLevel) {
       return {
         Icon: CheckCircle2,
         classes:
-          'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800',
+          'bg-[var(--nf-success-bg)] text-[var(--nf-success)] border-[var(--nf-success-border)]',
       };
     case 'compatible':
       return {
         Icon: Check,
         classes:
-          'bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800',
+          'bg-[var(--nf-primary-soft)] text-[var(--nf-ink)] border-[var(--nf-border-strong)]',
       };
     case 'alternative-style':
       return {
         Icon: Sparkles,
         classes:
-          'bg-indigo-50 text-indigo-800 border-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800',
+          'bg-[var(--nf-primary-soft)] text-[var(--nf-accent-ink)] border-[var(--nf-border-strong)]',
       };
     case 'limited-resources':
       return {
         Icon: Info,
         classes:
-          'bg-amber-50 text-amber-900 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800',
+          'bg-[var(--nf-warning-bg)] text-[var(--nf-warning)] border-[var(--nf-warning-border)]',
       };
     case 'requires-review':
       return {
         Icon: AlertTriangle,
         classes:
-          'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800',
+          'bg-[var(--nf-danger-bg)] text-[var(--nf-danger)] border-[var(--nf-danger-border)]',
       };
     case 'not-evaluated':
     default:
       return {
         Icon: HelpCircle,
         classes:
-          'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+          'bg-[var(--nf-surface-muted)] text-[var(--nf-muted)] border-[var(--nf-border)]',
       };
   }
 }
@@ -171,16 +191,49 @@ export const GeneratorControl: React.FC<GeneratorControlProps> = ({
   onQuantityChange,
   keyword = '',
   onKeywordChange,
+  subcategoryId,
+  onSubcategoryChange,
+  n4ArchetypeId,
+  onN4ArchetypeChange,
+  contextualParams = {},
+  onContextualParamsChange,
+  generationMethod = 'auto',
+  onGenerationMethodChange,
   onGenerate,
   isGenerating = false,
 }) => {
   const settings = getAppSettings();
-  const lang = settings.language;
+  const lang = resolveCanonicalLocale(settings.language);
   const t = getTranslations(lang).generatorControl;
+  const engineLabels = getEngineUiLabels(lang);
   const styles = getStyleOptions(generatorId);
-  const namesLabel = QUANTITY_WORD[lang] || 'names';
-  const keywordLabels = KEYWORD_COPY[lang] || KEYWORD_COPY.en;
-  const extraOptions = EXTRA_OPTIONS_COPY[lang] || EXTRA_OPTIONS_COPY.en;
+  const dataLang = canonicalLanguage(lang);
+  const namesLabel = QUANTITY_WORD[dataLang] || 'names';
+  const keywordLabels = KEYWORD_COPY[dataLang] || KEYWORD_COPY.en;
+  const extraOptions = EXTRA_OPTIONS_COPY[dataLang] || EXTRA_OPTIONS_COPY.en;
+  const genLanguages = React.useMemo(() => getLocalizedGenLanguages(lang), [lang]);
+  const showAutoFallbackNotice = genLanguage === 'auto' && !getLocaleEntry(lang).genLanguageReady;
+  const [showAdvanced, setShowAdvanced] = React.useState(false);
+
+  const isFr = lang.startsWith('fr');
+  const subcategories = React.useMemo(
+    () => (generatorId ? getSubcategoryProfiles(generatorId) : []),
+    [generatorId]
+  );
+  const n4Archetypes = React.useMemo(
+    () => (generatorId && subcategoryId ? getN4ArchetypesForSubcategory(generatorId, subcategoryId) : []),
+    [generatorId, subcategoryId]
+  );
+  const contextSchema = React.useMemo(
+    () => (generatorId ? getContextualParamSchemaForGenerator(generatorId) : null),
+    [generatorId]
+  );
+  const hasContextControls = Boolean(
+    onGenerationMethodChange || (contextSchema && contextSchema.params.length > 0 && onContextualParamsChange)
+  );
+  const activeContextCount =
+    Object.values(contextualParams).filter((v) => v && v !== 'any').length +
+    (generationMethod && generationMethod !== 'auto' ? 1 : 0);
 
   const assessment = generatorId
     ? getGeneratorCompatibilityAssessment(generatorId, genLanguage, lang)
@@ -196,10 +249,101 @@ export const GeneratorControl: React.FC<GeneratorControlProps> = ({
   const selectClass =
     'nf-input w-full h-11 px-3 py-2 text-xs font-semibold cursor-pointer';
   const labelClass =
-    'block text-[11px] font-bold uppercase tracking-wider text-[var(--nf-accent-ink)] mb-1.5';
+    'block font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--nf-accent-ink)] mb-1.5';
 
   return (
     <div className="nf-generator-controls w-full space-y-4">
+      {/* Optional N3 Subcategory / Profile Strip (e.g. 13 Dragon Types, Kingdom Realms, Brand Tiers) */}
+      {subcategories.length > 0 && onSubcategoryChange && (
+        <div className="pb-3 border-b border-[var(--nf-border)] space-y-2" data-testid="engine-subcategory-strip">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--nf-accent-ink)]">
+              {engineLabels.subcategories}
+            </span>
+            {subcategoryId && (
+              <button
+                type="button"
+                onClick={() => onSubcategoryChange(undefined)}
+                className="text-[11px] font-semibold text-[var(--nf-muted)] hover:text-[var(--nf-ink)] cursor-pointer"
+              >
+                {engineLabels.all}
+              </button>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label={engineLabels.subcategories}>
+            <button
+              type="button"
+              onClick={() => onSubcategoryChange(undefined)}
+              aria-pressed={!subcategoryId}
+              className={`px-2.5 py-1.5 text-xs font-semibold rounded-[var(--nf-radius-sm)] border transition cursor-pointer ${
+                !subcategoryId
+                  ? 'bg-[var(--nf-primary)] text-[var(--nf-primary-ink)] border-[var(--nf-primary)]'
+                  : 'bg-[var(--nf-surface-muted)] text-[var(--nf-ink)] border-[var(--nf-border)] hover:border-[var(--nf-border-strong)]'
+              }`}
+            >
+              {engineLabels.all}
+            </button>
+            {subcategories.map((sub) => {
+              const active = subcategoryId === sub.id;
+              return (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => onSubcategoryChange(active ? undefined : sub.id)}
+                  aria-pressed={active}
+                  title={isFr ? sub.descriptionFr : sub.descriptionEn}
+                  className={`px-2.5 py-1.5 text-xs font-semibold rounded-[var(--nf-radius-sm)] border transition cursor-pointer ${
+                    active
+                      ? 'bg-[var(--nf-primary)] text-[var(--nf-primary-ink)] border-[var(--nf-primary)]'
+                      : 'bg-[var(--nf-surface-muted)] text-[var(--nf-ink)] border-[var(--nf-border)] hover:border-[var(--nf-border-strong)]'
+                  }`}
+                >
+                  {isFr ? sub.labelFr : sub.labelEn}
+                </button>
+              );
+            })}
+          </div>
+
+          {n4Archetypes.length > 0 && onN4ArchetypeChange && (
+            <div className="pt-2 border-t border-dashed border-[var(--nf-border)] flex flex-wrap items-center gap-1.5" data-testid="engine-n4-strip">
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--nf-muted)] me-1">
+                {engineLabels.archetypes}
+              </span>
+              <button
+                type="button"
+                onClick={() => onN4ArchetypeChange(undefined)}
+                aria-pressed={!n4ArchetypeId}
+                className={`px-2 py-1 text-[11px] font-semibold rounded-[var(--nf-radius-sm)] border transition cursor-pointer ${
+                  !n4ArchetypeId
+                    ? 'bg-[var(--nf-primary)] text-[var(--nf-primary-ink)] border-[var(--nf-primary)]'
+                    : 'bg-[var(--nf-surface)] text-[var(--nf-muted)] border-[var(--nf-border)] hover:border-[var(--nf-border-strong)]'
+                }`}
+              >
+                {engineLabels.allForms}
+              </button>
+              {n4Archetypes.map((arch) => {
+                const active = n4ArchetypeId === arch.id;
+                return (
+                  <button
+                    key={arch.id}
+                    type="button"
+                    onClick={() => onN4ArchetypeChange(active ? undefined : arch.id)}
+                    aria-pressed={active}
+                    className={`px-2 py-1 text-[11px] font-semibold rounded-[var(--nf-radius-sm)] border transition cursor-pointer ${
+                      active
+                        ? 'bg-[var(--nf-primary)] text-[var(--nf-primary-ink)] border-[var(--nf-primary)]'
+                        : 'bg-[var(--nf-surface)] text-[var(--nf-muted)] border-[var(--nf-border)] hover:border-[var(--nf-border-strong)]'
+                    }`}
+                  >
+                    {isFr ? arch.labelFr : arch.labelEn}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
         {/* 1. Style selector */}
         <div className="lg:col-span-1">
@@ -234,8 +378,8 @@ export const GeneratorControl: React.FC<GeneratorControlProps> = ({
             onChange={(e) => onGenLanguageChange && onGenLanguageChange(e.target.value as GenLanguageCode)}
             className={selectClass}
           >
-            {GEN_LANGUAGES.map((gl) => (
-              <option key={gl.code} value={gl.code}>
+            {genLanguages.map((gl) => (
+              <option key={gl.code} value={gl.code} title={gl.desc}>
                 {gl.label}
               </option>
             ))}
@@ -244,11 +388,19 @@ export const GeneratorControl: React.FC<GeneratorControlProps> = ({
             <div
               data-testid="language-compatibility-indicator"
               title={assessment.statusExplanation}
-              className={`mt-1.5 inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold max-w-full ${badgeMeta.classes}`}
+              className={`mt-1.5 inline-flex items-center gap-1 rounded-[var(--nf-radius-sm)] border px-2 py-0.5 text-[11px] font-semibold max-w-full ${badgeMeta.classes}`}
             >
               <badgeMeta.Icon className="w-3 h-3 shrink-0" aria-hidden="true" />
               <span className="truncate">{assessment.badgeLabel}</span>
             </div>
+          )}
+          {showAutoFallbackNotice && (
+            <p
+              data-testid="auto-generation-fallback-notice"
+              className="mt-1 text-[10px] leading-snug text-[var(--nf-warning)]"
+            >
+              {getAutoGenFallbackNotice(lang)}
+            </p>
           )}
         </div>
 
@@ -329,9 +481,9 @@ export const GeneratorControl: React.FC<GeneratorControlProps> = ({
         </div>
       </div>
 
-      {/* 7. Optional Keyword Inspiration Bar */}
-      <div className="flex flex-col sm:flex-row items-center gap-3 pt-1">
-        <div className="relative flex-1 w-full">
+      {/* 7. Optional Keyword Inspiration + Trigger Bar */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
+        <div className="relative flex-1 min-w-0">
           <label htmlFor="generator-keyword" className="sr-only">
             {keywordLabels.label}
           </label>
@@ -342,13 +494,16 @@ export const GeneratorControl: React.FC<GeneratorControlProps> = ({
             placeholder={keywordLabels.placeholder}
             value={keyword}
             onChange={(e) => onKeywordChange && onKeywordChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') onGenerate();
+            }}
             className="nf-input w-full h-11 px-4 pe-9 text-xs font-medium"
           />
           {keyword && onKeywordChange && (
             <button
               type="button"
               onClick={() => onKeywordChange('')}
-              className="absolute end-2.5 top-1/2 -translate-y-1/2 text-[var(--nf-subtle)] hover:text-[var(--nf-ink)] p-1 rounded cursor-pointer"
+              className="absolute end-2.5 top-1/2 -translate-y-1/2 text-[var(--nf-subtle)] hover:text-[var(--nf-ink)] p-1 rounded-[var(--nf-radius-sm)] cursor-pointer"
               title={keywordLabels.clear}
               aria-label={keywordLabels.clear}
             >
@@ -356,15 +511,12 @@ export const GeneratorControl: React.FC<GeneratorControlProps> = ({
             </button>
           )}
         </div>
-      </div>
 
-      {/* Trigger Button */}
-      <div className="flex items-center justify-center pt-2">
         <button
           type="button"
           onClick={onGenerate}
           disabled={isGenerating}
-          className="nf-btn-primary w-full sm:w-auto min-w-[260px] h-12 px-8 text-sm tracking-wide shadow-md flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed whitespace-nowrap"
+          className="nf-btn-primary w-full sm:w-auto min-w-[210px] h-11 px-6 text-sm tracking-wide flex items-center justify-center gap-2 cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
         >
           {isGenerating ? (
             <>
@@ -379,6 +531,79 @@ export const GeneratorControl: React.FC<GeneratorControlProps> = ({
           )}
         </button>
       </div>
+
+      {/* Collapsible Domain Contextual Parameters & Generation Method */}
+      {hasContextControls && (
+        <div className="pt-1 border-t border-[var(--nf-border)]">
+          <button
+            type="button"
+            data-testid="toggle-engine-context"
+            onClick={() => setShowAdvanced((v) => !v)}
+            aria-expanded={showAdvanced}
+            className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--nf-muted)] hover:text-[var(--nf-ink)] transition cursor-pointer"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--nf-accent-ink)]" aria-hidden="true" />
+            <span>
+              {engineLabels.contextOptions}
+              {activeContextCount > 0 ? ` (${activeContextCount})` : ''}
+            </span>
+            <ChevronDown
+              className={`w-3.5 h-3.5 transition-transform duration-150 ${showAdvanced ? 'rotate-180' : ''}`}
+              aria-hidden="true"
+            />
+          </button>
+
+          {showAdvanced && (
+            <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+              {onGenerationMethodChange && (
+                <div>
+                  <label htmlFor="generator-method" className={labelClass}>
+                    {engineLabels.method}
+                  </label>
+                  <select
+                    id="generator-method"
+                    value={generationMethod}
+                    onChange={(e) => onGenerationMethodChange(e.target.value as GenerationMethod | 'auto')}
+                    className={selectClass}
+                  >
+                    <option value="auto">{engineLabels.autoHybrid}</option>
+                    <option value="linguistic">Linguistic</option>
+                    <option value="semantic">Semantic</option>
+                    <option value="etymological">Etymological</option>
+                    <option value="compositional">Compositional</option>
+                    <option value="procedural">Procedural</option>
+                  </select>
+                </div>
+              )}
+
+              {contextSchema && onContextualParamsChange && contextSchema.params.map((param) => (
+                <div key={param.id}>
+                  <label htmlFor={`ctx-${param.id}`} className={labelClass}>
+                    {isFr ? param.labelFr : param.labelEn}
+                  </label>
+                  <select
+                    id={`ctx-${param.id}`}
+                    value={contextualParams[param.id] || 'any'}
+                    onChange={(e) =>
+                      onContextualParamsChange({
+                        ...contextualParams,
+                        [param.id]: e.target.value,
+                      })
+                    }
+                    className={selectClass}
+                  >
+                    {param.options.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {isFr ? opt.labelFr : opt.labelEn}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };

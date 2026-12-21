@@ -10,38 +10,65 @@
     scrollbar-gutter: stable;
     text-rendering: optimizeLegibility;
     -webkit-text-size-adjust: 100%;
+    font-family: var(--nf-font-sans);
   }
 
   body {
     min-height: 100vh;
     overflow-x: hidden;
+    font-family: var(--nf-font-sans);
     color: var(--nf-ink);
     background-color: var(--nf-page-bg);
-    line-height: 1.55;
+    line-height: 1.6;
     transition: background-color 0.2s ease, color 0.2s ease;
   }
 
-  /* Subtle atmospheric gradient exclusively in dark mode */
+  /* Subtle roasted espresso warmth in dark mode */
   html.dark body {
     background-image:
-      radial-gradient(circle at 12% 0%, rgba(99, 102, 241, 0.14), transparent 34%),
-      radial-gradient(circle at 88% 6%, rgba(56, 189, 248, 0.10), transparent 30%);
-    background-attachment: fixed;
+      radial-gradient(ellipse 80% 42% at 50% 0%, rgba(173, 121, 82, 0.065), transparent 68%);
   }
 
   [dir="rtl"] {
     text-align: start;
   }
 
-  [lang="ar"],
-  [lang="fa"],
-  [lang="ur"],
-  [lang="ps"] {
+  /* Multi-script typographic fallback coverage across the 16 official locales */
+  [lang="ar"] {
     font-family: "Noto Naskh Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, system-ui, sans-serif;
   }
 
-  [lang="he"] {
-    font-family: "Noto Sans Hebrew", "Arial Hebrew", "Segoe UI", Arial, system-ui, sans-serif;
+  [lang="ja"] {
+    font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+    line-height: 1.7;
+  }
+
+  [lang="ko"] {
+    font-family: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+    line-height: 1.68;
+    word-break: keep-all;
+  }
+
+  [lang="zh-CN"],
+  [lang="zh"] {
+    font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    line-height: 1.7;
+  }
+
+  [lang="hi"] {
+    font-family: "Noto Sans Devanagari", "Kohinoor Devanagari", "Nirmala UI", system-ui, sans-serif;
+    line-height: 1.68;
+  }
+
+  [lang="ru"] {
+    font-family: var(--nf-font-sans);
+  }
+
+  /* Ensure display headings in non-Latin scripts fall back gracefully without jarring mixing */
+  :is([lang="ar"], [lang="ja"], [lang="ko"], [lang="zh-CN"], [lang="zh"], [lang="hi"]) .nf-animated-heading,
+  :is([lang="ar"], [lang="ja"], [lang="ko"], [lang="zh-CN"], [lang="zh"], [lang="hi"]) h1 {
+    font-family: inherit;
+    letter-spacing: normal;
   }
 
   [dir="rtl"] code,
@@ -81,8 +108,8 @@
   }
 
   ::selection {
-    background: var(--nf-primary-soft);
-    color: inherit;
+    background: var(--nf-accent-soft);
+    color: var(--nf-ink);
   }
 
   button:disabled,
@@ -106,7 +133,7 @@
     appearance: none;
     min-width: 0;
     cursor: pointer;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23cbb99d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: right 0.75rem center;
     background-size: 1rem 1rem;
@@ -114,13 +141,11 @@
   }
 
   html.light select:not([multiple]) {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23523e31' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   }
 
   [dir="rtl"] select:not([multiple]) {
     background-position: left 0.75rem center;
-    padding-inline-start: 2.5rem;
-    padding-inline-end: 0.75rem;
   }
 
   select[multiple] {
@@ -148,6 +173,11 @@
       font-size: max(0.875rem, 16px);
     }
   }
+}
+
+/* Unlayered so padding-inline-end reliably clears the custom dropdown chevron even when px-* utilities are applied */
+select:not([multiple]) {
+  padding-inline-end: 2.5rem;
 }
 
 /* Unlayered reduced-motion governance: overrides all Tailwind utilities, transforms, spins, and root smooth scroll */

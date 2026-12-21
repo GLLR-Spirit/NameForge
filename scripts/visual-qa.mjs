@@ -245,15 +245,27 @@ try {
           failures.push(label + ': primary text contrast is below WCAG AA (ratio ' + state.inkContrast + ')');
         }
         if (theme === 'light') {
-          const isDarkInk = (value) => value === 'rgb(15, 23, 42)' || value === 'rgb(0, 0, 0)';
+          const isDarkInk = (value) =>
+            value === 'rgb(36, 23, 17)' ||
+            value === 'rgb(33, 31, 28)' ||
+            value === 'rgb(15, 23, 42)' ||
+            value === 'rgb(0, 0, 0)';
+          const isWarmButtonInk = (value) =>
+            value === 'rgb(245, 239, 229)' || value === 'rgb(255, 255, 255)';
+          const isEspressoButtonBg = (value) =>
+            value.includes('36, 23, 17') || value.includes('56, 35, 25');
+          const isPaperFieldBg = (value) =>
+            value === 'rgb(251, 248, 243)' ||
+            value === 'rgb(255, 253, 249)' ||
+            value === 'rgb(255, 255, 255)';
           if (!state.palette.heading || !(isDarkInk(state.palette.heading.textFill) || isDarkInk(state.palette.heading.color))) {
-            failures.push(label + ': visible page heading does not use high-contrast dark ink in light mode');
+            failures.push(label + ': visible page heading does not use high-contrast Espresso dark ink in light mode');
           }
-          if (!state.palette.button || state.palette.button.color !== 'rgb(255, 255, 255)' || !state.palette.button.background.includes('37, 99, 235')) {
-            failures.push(label + ': visible primary action button does not use WCAG AA blue (#2563eb) with white text');
+          if (!state.palette.button || !isWarmButtonInk(state.palette.button.color) || !isEspressoButtonBg(state.palette.button.background)) {
+            failures.push(label + ': visible primary action button does not use WCAG AA Deep Espresso (#241711) with Warm Ivory (#f5efe5) text');
           }
-          if (!state.palette.field || !isDarkInk(state.palette.field.color) || state.palette.field.background !== 'rgb(255, 255, 255)') {
-            failures.push(label + ': visible form field is not white with high-contrast dark ink in light mode');
+          if (!state.palette.field || !isDarkInk(state.palette.field.color) || !isPaperFieldBg(state.palette.field.background)) {
+            failures.push(label + ': visible form field does not use warm paper surface with high-contrast dark ink in light mode');
           }
         }
         if (!state.reducedMotion) failures.push(label + ': reduced-motion preference was not applied in the browser context');
@@ -443,7 +455,7 @@ try {
                         style.visibility !== 'hidden' && style.display !== 'none'),
                       metricCount: dialog.querySelectorAll('details:first-of-type div.grid > div').length,
                       expandableCount: dialog.querySelectorAll('details').length,
-                      sloganText: dialog.querySelector('.bg-violet-50')?.innerText || '',
+                      sloganText: dialog.querySelector('.name-insight-slogan')?.innerText || '',
                     };
                   });
                   for (const expected of ['Why does this name fit this world?', 'Slogan', 'NameForge transparency note']) {
@@ -816,7 +828,7 @@ try {
       await dialog.waitFor({ state: 'visible', timeout: 5000 });
       const direction = await dialog.getAttribute('dir');
       if (direction !== (language === 'ar' ? 'rtl' : 'ltr')) failures.push('name-insight-' + language + '-' + viewport.name + ': incorrect text direction');
-      const slogan = await dialog.locator('.bg-violet-50').innerText();
+      const slogan = await dialog.locator('.name-insight-slogan').innerText();
       const expectedSlogan = language === 'ar' ? 'يبدأ عالم جديد مع' : 'Un nouvel univers commence avec';
       if (!slogan.includes(expectedSlogan)) failures.push('name-insight-' + language + '-' + viewport.name + ': slogan was not localized');
       const structureSummary = dialog.locator('summary').filter({ hasText: nameInsightHeadings[language] });

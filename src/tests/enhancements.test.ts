@@ -40,10 +40,10 @@ const PROFILE_DOMAINS: ProfileDomainKey[] = [
 ];
 
 function run() {
-  // 1. Complete 28-language coverage for enhancements labels (zero English leakage into non-EN locales)
+  // 1. Complete 16-language coverage for enhancements labels (zero English leakage into non-EN locales)
   const en = getEnhancementsLabels('en');
   const fr = getEnhancementsLabels('fr');
-  assert.equal(FULL_TRANSLATION_LANGUAGES.length, 28, 'Expected 28 supported UI languages');
+  assert.equal(FULL_TRANSLATION_LANGUAGES.length, 16, 'Expected 16 supported UI languages');
 
   for (const lang of FULL_TRANSLATION_LANGUAGES) {
     const labels = getEnhancementsLabels(lang);
@@ -106,10 +106,14 @@ function run() {
     }
   }
 
-  // Verify alias normalization ('no' -> 'nb')
+  // Verify alias normalization ('zh-CN' -> 'zh' data bank, unknown retired 'no' -> 'en' fallback)
+  assert.equal(
+    getEnhancementsLabels('zh-CN').compatibility.heading,
+    getEnhancementsLabels('zh').compatibility.heading
+  );
   assert.equal(
     getEnhancementsLabels('no').compatibility.heading,
-    getEnhancementsLabels('nb').compatibility.heading
+    getEnhancementsLabels('en').compatibility.heading
   );
   assert.notEqual(fr.compatibility.heading, en.compatibility.heading);
 
@@ -145,14 +149,14 @@ function run() {
   assert.equal(animeKo.level, 'limited-resources');
 
   // Unverified phrase banks are quarantined, so this category now uses the procedural profile.
-  const sloganTh = getGeneratorCompatibilityAssessment('slogan', 'th', 'en');
+  const sloganKo = getGeneratorCompatibilityAssessment('slogan', 'ko', 'en');
   assert.equal(resolveGeneratorCompatibilityDomain('slogan'), 'business');
-  assert.equal(sloganTh.level, 'limited-resources');
+  assert.equal(sloganKo.level, 'limited-resources');
 
   const valkyrieNordic = getGeneratorCompatibilityAssessment('nordic_valkyrie', 'nordic', 'en');
   assert.equal(valkyrieNordic.level, 'highly-compatible');
-  const valkyrieSv = getGeneratorCompatibilityAssessment('nordic_valkyrie', 'sv', 'en');
-  assert.equal(valkyrieSv.level, 'compatible');
+  const valkyrieDe = getGeneratorCompatibilityAssessment('nordic_valkyrie', 'de', 'en');
+  assert.equal(valkyrieDe.level, 'compatible');
 
   const djinnAr = getGeneratorCompatibilityAssessment('desert_djinn', 'ar', 'en');
   assert.equal(djinnAr.level, 'alternative-style');

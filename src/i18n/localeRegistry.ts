@@ -10,22 +10,19 @@ export type LocaleTranslationStatus =
 export type LocaleScriptFamily =
   | 'Latin'
   | 'Arabic'
-  | 'Hebrew'
   | 'Cyrillic'
-  | 'Greek'
   | 'Devanagari'
-  | 'Bengali'
   | 'CJK'
-  | 'Hangul'
-  | 'Thai'
-  | 'SouthAsian'
-  | 'SoutheastAsian'
-  | 'Ethiopic'
-  | 'Caucasian'
-  | 'Other';
+  | 'Hangul';
+
+export type LocaleDataKey =
+  | 'en' | 'fr' | 'es' | 'de' | 'pt' | 'ja' | 'zh' | 'ko'
+  | 'ar' | 'ru' | 'it' | 'hi' | 'tr' | 'pl' | 'nl' | 'id';
 
 export interface CanonicalLocaleEntry {
   code: LanguageCode;
+  /** Internal dictionary / phonetic key (differs only for zh-CN -> zh). */
+  dataKey: LocaleDataKey;
   label: string;
   native: string;
   dir: 'ltr' | 'rtl';
@@ -34,61 +31,102 @@ export interface CanonicalLocaleEntry {
   scriptFamily: LocaleScriptFamily;
   fallbackLocale: LanguageCode;
   translationStatus: LocaleTranslationStatus;
-  /** True when layout & UI controls are RTL-safe; translationStatus stays honest about copy readiness. */
+  /** True when layout & UI controls are RTL-safe. */
   rtlReady: boolean;
   /** True when a dedicated phonetic/corpus generator rule exists for this language code. */
   genLanguageReady: boolean;
+  /** True only when verified by a competent native human reviewer. */
+  nativeHumanValidated: false;
 }
 
-export const RTL_LOCALES = new Set<string>(['ar', 'he', 'fa', 'ur', 'ps']);
+/** Exact 16 official priority locales supported by NameForge. */
+export const OFFICIAL_LANGUAGE_CODES: readonly LanguageCode[] = [
+  'en',
+  'fr',
+  'es',
+  'de',
+  'pt',
+  'ja',
+  'zh-CN',
+  'ko',
+  'ar',
+  'ru',
+  'it',
+  'hi',
+  'tr',
+  'pl',
+  'nl',
+  'id',
+] as const;
+
+/** Exact 16 natural-language keys used by internal dictionaries and phonetic profiles. */
+export const OFFICIAL_DATA_KEYS: readonly LocaleDataKey[] = [
+  'en',
+  'fr',
+  'es',
+  'de',
+  'pt',
+  'ja',
+  'zh',
+  'ko',
+  'ar',
+  'ru',
+  'it',
+  'hi',
+  'tr',
+  'pl',
+  'nl',
+  'id',
+] as const;
+
+export const RTL_LOCALES = new Set<string>(['ar']);
 
 /**
- * Legacy and variant locale aliases mapped to their canonical catalog code.
- * `no` / `nn` map explicitly to `nb`; `iw` maps explicitly to `he`.
+ * Legacy and regional aliases mapped explicitly to the 16 canonical codes.
+ * Chinese Simplified variants map to canonical BCP-47 `zh-CN`.
  */
 export const LOCALE_ALIASES: Record<string, LanguageCode> = {
-  no: 'nb',
-  nn: 'nb',
-  iw: 'he',
+  zh: 'zh-CN',
+  'zh-cn': 'zh-CN',
+  'zh-hans': 'zh-CN',
+  'zh-sg': 'zh-CN',
+};
+
+/** Backwards-compatible alias map exported for internal i18n helpers. */
+export const LANGUAGE_ALIASES: Record<string, string> = {
+  'zh-cn': 'zh',
+  'zh-hans': 'zh',
+  'zh-sg': 'zh',
 };
 
 /**
- * Locale codes present in TypeScript types or historical settings that are not
- * separate entries inside the 82-language UI selector catalog.
+ * The 66 deprecated locale codes retained only for documentation,
+ * migration validation, and explicit 404/410 SEO handling.
  */
-export const NON_CATALOG_LOCALE_NOTES: Record<
-  string,
-  { canonical: LanguageCode; dir: 'ltr' | 'rtl'; fallbackLocale: LanguageCode; note: string }
-> = {
-  no: {
-    canonical: 'nb',
-    dir: 'ltr',
-    fallbackLocale: 'nb',
-    note: 'Legacy Norwegian ISO 639-1 code explicitly aliased to Bokmål (nb).',
-  },
-  yi: {
-    canonical: 'yi',
-    dir: 'rtl',
-    fallbackLocale: 'en',
-    note: 'Kept in LanguageCode type for compatibility; falls back to English UI with RTL layout preserved.',
-  },
-};
+export const REMOVED_LOCALE_CODES: readonly string[] = [
+  // 9 removed former base/extra languages
+  'sv', 'vi', 'th', 'el', 'he', 'cs', 'ro', 'da', 'fi',
+  // 3 removed added languages
+  'uk', 'bn', 'nb',
+  // 54 removed wave languages
+  'fa', 'ur', 'ps', 'ms', 'hu', 'bg',
+  'sk', 'hr', 'sr', 'sl', 'ca', 'lt',
+  'et', 'lv', 'is', 'sq', 'mk', 'bs',
+  'be', 'eu', 'gl', 'ga', 'cy', 'mt',
+  'az', 'hy', 'ka', 'ku', 'kk', 'uz',
+  'ky', 'tk', 'mn', 'fil', 'km', 'lo', 'my',
+  'pa', 'mr', 'ta', 'te', 'kn', 'ml',
+  'or', 'ne', 'si', 'sw', 'am', 'ti',
+  'yo', 'ig', 'so', 'af', 'zu',
+] as const;
 
-const VERIFIED_UI_LOCALES = new Set<string>(['en', 'fr']);
-const COMPLETE_TRANSLATION_PACKS = new Set<string>([
-  'en', 'fr', 'es', 'de', 'it', 'pt', 'ar', 'tr', 'ja', 'ko',
-  'zh', 'ru', 'hi', 'nl', 'pl', 'sv', 'vi', 'id', 'th', 'el',
-  'he', 'cs', 'ro', 'da', 'fi', 'uk', 'bn', 'nb',
-]);
-
-const GENERATOR_LANGUAGE_CODES = new Set<string>([
-  'fr', 'en', 'es', 'de', 'it', 'pt', 'ar', 'tr', 'ja', 'ko',
-  'zh', 'ru', 'hi', 'nl', 'pl', 'sv', 'vi', 'id', 'th', 'el',
-  'he', 'cs', 'ro', 'da', 'fi', 'uk', 'bn', 'nb',
-]);
+const VERIFIED_UI_LOCALES = new Set<LanguageCode>(['en', 'fr']);
+const OFFICIAL_CODE_SET = new Set<string>(OFFICIAL_LANGUAGE_CODES);
+const OFFICIAL_DATA_KEY_SET = new Set<string>(OFFICIAL_DATA_KEYS);
 
 interface RawLocaleSeed {
   code: LanguageCode;
+  dataKey: LocaleDataKey;
   label: string;
   native: string;
   dir: 'ltr' | 'rtl';
@@ -98,111 +136,39 @@ interface RawLocaleSeed {
 }
 
 const RAW_LOCALE_CATALOG: readonly RawLocaleSeed[] = [
-  // Europe
-  { code: 'fr', label: 'Français', native: 'Français', dir: 'ltr', flag: '🇫🇷', region: 'Europe', scriptFamily: 'Latin' },
-  { code: 'en', label: 'English', native: 'English', dir: 'ltr', flag: '🇬🇧', region: 'Europe', scriptFamily: 'Latin' },
-  { code: 'es', label: 'Espagnol', native: 'Español', dir: 'ltr', flag: '🇪🇸', region: 'Europe', scriptFamily: 'Latin' },
-  { code: 'de', label: 'Allemand', native: 'Deutsch', dir: 'ltr', flag: '🇩🇪', region: 'Europe', scriptFamily: 'Latin' },
-  { code: 'it', label: 'Italien', native: 'Italiano', dir: 'ltr', flag: '🇮🇹', region: 'Europe', scriptFamily: 'Latin' },
-  { code: 'pt', label: 'Portugais', native: 'Português', dir: 'ltr', flag: '🇵🇹', region: 'Europe', scriptFamily: 'Latin' },
-  { code: 'nl', label: 'Néerlandais', native: 'Nederlands', dir: 'ltr', flag: '🇳🇱', region: 'Europe', scriptFamily: 'Latin' },
-  { code: 'pl', label: 'Polonais', native: 'Polski', dir: 'ltr', flag: '🇵🇱', region: 'Europe', scriptFamily: 'Latin' },
-  { code: 'sv', label: 'Suédois', native: 'Svenska', dir: 'ltr', flag: '🇸🇪', region: 'Europe', scriptFamily: 'Latin' },
-  { code: 'da', label: 'Danois', native: 'Dansk', dir: 'ltr', flag: '🇩🇰', region: 'Europe', scriptFamily: 'Latin' },
-  { code: 'fi', label: 'Finnois', native: 'Suomi', dir: 'ltr', flag: '🇫🇮', region: 'Europe', scriptFamily: 'Latin' },
-  { code: 'nb', label: 'Norvégien (Bokmål)', native: 'Norsk bokmål', dir: 'ltr', flag: '🇳🇴', region: 'Europe', scriptFamily: 'Latin' },
-  { code: 'is', label: 'Islandais', native: 'Íslenska', dir: 'ltr', flag: '🇮🇸', region: 'Europe', scriptFamily: 'Latin' },
-  { code: 'cs', label: 'Tchèque', native: 'Čeština', dir: 'ltr', flag: '🇨🇿', region: 'Europe', scriptFamily: 'Latin' },
-  { code: 'sk', label: 'Slovaque', native: 'Slovenčina', dir: 'ltr', flag: '🇸🇰', region: 'Europe', scriptFamily: 'Latin' },
-  { code: 'hu', label: 'Hongrois', native: 'Magyar', dir: 'ltr', flag: '🇭🇺', region: 'Europe', scriptFamily: 'Latin' },
-  { code: 'ro', label: 'Roumain', native: 'Română', dir: 'ltr', flag: '🇷🇴', region: 'Europe', scriptFamily: 'Latin' },
-  { code: 'bg', label: 'Bulgare', native: 'Български', dir: 'ltr', flag: '🇧🇬', region: 'Europe', scriptFamily: 'Cyrillic' },
-  { code: 'el', label: 'Grec', native: 'Ελληνικά', dir: 'ltr', flag: '🇬🇷', region: 'Europe', scriptFamily: 'Greek' },
-  { code: 'uk', label: 'Ukrainien', native: 'Українська', dir: 'ltr', flag: '🇺🇦', region: 'Europe', scriptFamily: 'Cyrillic' },
-  { code: 'ru', label: 'Russe', native: 'Русский', dir: 'ltr', flag: '🇷🇺', region: 'Europe', scriptFamily: 'Cyrillic' },
-  { code: 'be', label: 'Biélorusse', native: 'Беларуская', dir: 'ltr', flag: '🇧🇾', region: 'Europe', scriptFamily: 'Cyrillic' },
-  { code: 'hr', label: 'Croate', native: 'Hrvatski', dir: 'ltr', flag: '🇭🇷', region: 'Europe', scriptFamily: 'Latin' },
-  { code: 'sr', label: 'Serbe', native: 'Српски', dir: 'ltr', flag: '🇷🇸', region: 'Europe', scriptFamily: 'Cyrillic' },
-  { code: 'bs', label: 'Bosnien', native: 'Bosanski', dir: 'ltr', flag: '🇧🇦', region: 'Europe', scriptFamily: 'Latin' },
-  { code: 'sl', label: 'Slovène', native: 'Slovenščina', dir: 'ltr', flag: '🇸🇮', region: 'Europe', scriptFamily: 'Latin' },
-  { code: 'mk', label: 'Macédonien', native: 'Македонски', dir: 'ltr', flag: '🇲🇰', region: 'Europe', scriptFamily: 'Cyrillic' },
-  { code: 'sq', label: 'Albanais', native: 'Shqip', dir: 'ltr', flag: '🇦🇱', region: 'Europe', scriptFamily: 'Latin' },
-  { code: 'et', label: 'Estonien', native: 'Eesti', dir: 'ltr', flag: '🇪🇪', region: 'Europe', scriptFamily: 'Latin' },
-  { code: 'lv', label: 'Letton', native: 'Latviešu', dir: 'ltr', flag: '🇱🇻', region: 'Europe', scriptFamily: 'Latin' },
-  { code: 'lt', label: 'Lituanien', native: 'Lietuvių', dir: 'ltr', flag: '🇱🇹', region: 'Europe', scriptFamily: 'Latin' },
-  { code: 'ca', label: 'Catalan', native: 'Català', dir: 'ltr', flag: '🇪🇸', region: 'Europe', scriptFamily: 'Latin' },
-  { code: 'eu', label: 'Basque', native: 'Euskara', dir: 'ltr', flag: '🇪🇸', region: 'Europe', scriptFamily: 'Latin' },
-  { code: 'gl', label: 'Galicien', native: 'Galego', dir: 'ltr', flag: '🇪🇸', region: 'Europe', scriptFamily: 'Latin' },
-  { code: 'ga', label: 'Irlandais', native: 'Gaeilge', dir: 'ltr', flag: '🇮🇪', region: 'Europe', scriptFamily: 'Latin' },
-  { code: 'cy', label: 'Gallois', native: 'Cymraeg', dir: 'ltr', flag: '🏴󠁧󠁢󠁷󠁬󠁳󠁿', region: 'Europe', scriptFamily: 'Latin' },
-  { code: 'mt', label: 'Maltais', native: 'Malti', dir: 'ltr', flag: '🇲🇹', region: 'Europe', scriptFamily: 'Latin' },
-
-  // Asia & Pacific
-  { code: 'ja', label: 'Japonais', native: '日本語', dir: 'ltr', flag: '🇯🇵', region: 'Asie', scriptFamily: 'CJK' },
-  { code: 'ko', label: 'Coréen', native: '한국어', dir: 'ltr', flag: '🇰🇷', region: 'Asie', scriptFamily: 'Hangul' },
-  { code: 'zh', label: 'Chinois', native: '中文', dir: 'ltr', flag: '🇨🇳', region: 'Asie', scriptFamily: 'CJK' },
-  { code: 'vi', label: 'Vietnamien', native: 'Tiếng Việt', dir: 'ltr', flag: '🇻🇳', region: 'Asie', scriptFamily: 'Latin' },
-  { code: 'id', label: 'Indonésien', native: 'Bahasa Indonesia', dir: 'ltr', flag: '🇮🇩', region: 'Asie', scriptFamily: 'Latin' },
-  { code: 'ms', label: 'Malais', native: 'Bahasa Melayu', dir: 'ltr', flag: '🇲🇾', region: 'Asie', scriptFamily: 'Latin' },
-  { code: 'fil', label: 'Filipino', native: 'Filipino', dir: 'ltr', flag: '🇵🇭', region: 'Asie', scriptFamily: 'Latin' },
-  { code: 'th', label: 'Thaï', native: 'ไทย', dir: 'ltr', flag: '🇹🇭', region: 'Asie', scriptFamily: 'Thai' },
-  { code: 'lo', label: 'Lao', native: 'ພາສາລາວ', dir: 'ltr', flag: '🇱🇦', region: 'Asie', scriptFamily: 'SoutheastAsian' },
-  { code: 'km', label: 'Khmer', native: 'ភាសាខ្មែរ', dir: 'ltr', flag: '🇰🇭', region: 'Asie', scriptFamily: 'SoutheastAsian' },
-  { code: 'my', label: 'Birman', native: 'မြန်မာစာ', dir: 'ltr', flag: '🇲🇲', region: 'Asie', scriptFamily: 'SoutheastAsian' },
-  { code: 'mn', label: 'Mongol', native: 'Монгол', dir: 'ltr', flag: '🇲🇳', region: 'Asie', scriptFamily: 'Cyrillic' },
-
+  // Reference international & European priority markets
+  { code: 'en', dataKey: 'en', label: 'English', native: 'English', dir: 'ltr', flag: 'GB', region: 'Europe', scriptFamily: 'Latin' },
+  { code: 'fr', dataKey: 'fr', label: 'Français', native: 'Français', dir: 'ltr', flag: 'FR', region: 'Europe', scriptFamily: 'Latin' },
+  { code: 'es', dataKey: 'es', label: 'Español', native: 'Español', dir: 'ltr', flag: 'ES', region: 'Europe', scriptFamily: 'Latin' },
+  { code: 'de', dataKey: 'de', label: 'Deutsch', native: 'Deutsch', dir: 'ltr', flag: 'DE', region: 'Europe', scriptFamily: 'Latin' },
+  { code: 'pt', dataKey: 'pt', label: 'Português', native: 'Português', dir: 'ltr', flag: 'PT', region: 'Europe', scriptFamily: 'Latin' },
+  { code: 'it', dataKey: 'it', label: 'Italiano', native: 'Italiano', dir: 'ltr', flag: 'IT', region: 'Europe', scriptFamily: 'Latin' },
+  { code: 'nl', dataKey: 'nl', label: 'Nederlands', native: 'Nederlands', dir: 'ltr', flag: 'NL', region: 'Europe', scriptFamily: 'Latin' },
+  { code: 'pl', dataKey: 'pl', label: 'Polski', native: 'Polski', dir: 'ltr', flag: 'PL', region: 'Europe', scriptFamily: 'Latin' },
+  { code: 'ru', dataKey: 'ru', label: 'Русский', native: 'Русский', dir: 'ltr', flag: 'RU', region: 'Europe', scriptFamily: 'Cyrillic' },
+  // Asia-Pacific priority markets
+  { code: 'ja', dataKey: 'ja', label: '日本語', native: '日本語', dir: 'ltr', flag: 'JP', region: 'Asie', scriptFamily: 'CJK' },
+  { code: 'zh-CN', dataKey: 'zh', label: '简体中文', native: '简体中文', dir: 'ltr', flag: 'CN', region: 'Asie', scriptFamily: 'CJK' },
+  { code: 'ko', dataKey: 'ko', label: '한국어', native: '한국어', dir: 'ltr', flag: 'KR', region: 'Asie', scriptFamily: 'Hangul' },
+  { code: 'id', dataKey: 'id', label: 'Bahasa Indonesia', native: 'Bahasa Indonesia', dir: 'ltr', flag: 'ID', region: 'Asie', scriptFamily: 'Latin' },
   // South Asia
-  { code: 'hi', label: 'Hindi', native: 'हिन्दी', dir: 'ltr', flag: '🇮🇳', region: 'Inde & Asie du Sud', scriptFamily: 'Devanagari' },
-  { code: 'bn', label: 'Bengali', native: 'বাংলা', dir: 'ltr', flag: '🇧🇩', region: 'Inde & Asie du Sud', scriptFamily: 'Bengali' },
-  { code: 'pa', label: 'Pendjabi', native: 'ਪੰਜਾਬੀ', dir: 'ltr', flag: '🇮🇳', region: 'Inde & Asie du Sud', scriptFamily: 'SouthAsian' },
-  { code: 'mr', label: 'Marathi', native: 'मराठी', dir: 'ltr', flag: '🇮🇳', region: 'Inde & Asie du Sud', scriptFamily: 'Devanagari' },
-  { code: 'ta', label: 'Tamoul', native: 'தமிழ்', dir: 'ltr', flag: '🇮🇳', region: 'Inde & Asie du Sud', scriptFamily: 'SouthAsian' },
-  { code: 'te', label: 'Télougou', native: 'తెలుగు', dir: 'ltr', flag: '🇮🇳', region: 'Inde & Asie du Sud', scriptFamily: 'SouthAsian' },
-  { code: 'kn', label: 'Kannada', native: 'ಕನ್ನಡ', dir: 'ltr', flag: '🇮🇳', region: 'Inde & Asie du Sud', scriptFamily: 'SouthAsian' },
-  { code: 'ml', label: 'Malayalam', native: 'മലയാളം', dir: 'ltr', flag: '🇮🇳', region: 'Inde & Asie du Sud', scriptFamily: 'SouthAsian' },
-  { code: 'or', label: 'Odia', native: 'ଓଡ଼ିଆ', dir: 'ltr', flag: '🇮🇳', region: 'Inde & Asie du Sud', scriptFamily: 'SouthAsian' },
-  { code: 'ne', label: 'Népalais', native: 'नेपाली', dir: 'ltr', flag: '🇳🇵', region: 'Inde & Asie du Sud', scriptFamily: 'Devanagari' },
-  { code: 'si', label: 'Cinghalais', native: 'සිංහල', dir: 'ltr', flag: '🇱🇰', region: 'Inde & Asie du Sud', scriptFamily: 'SouthAsian' },
-
-  // Middle East, Caucasus & Central Asia (including all 5 RTL locales)
-  { code: 'ar', label: 'Arabe', native: 'العربية', dir: 'rtl', flag: '🇸🇦', region: 'Moyen-Orient', scriptFamily: 'Arabic' },
-  { code: 'he', label: 'Hébreu', native: 'עברית', dir: 'rtl', flag: '🇮🇱', region: 'Moyen-Orient', scriptFamily: 'Hebrew' },
-  { code: 'fa', label: 'Persan', native: 'فارسی', dir: 'rtl', flag: '🇮🇷', region: 'Moyen-Orient', scriptFamily: 'Arabic' },
-  { code: 'ur', label: 'Ourdou', native: 'اردو', dir: 'rtl', flag: '🇵🇰', region: 'Moyen-Orient', scriptFamily: 'Arabic' },
-  { code: 'ps', label: 'Pachto', native: 'پښتو', dir: 'rtl', flag: '🇦🇫', region: 'Moyen-Orient', scriptFamily: 'Arabic' },
-  { code: 'ku', label: 'Kurde', native: 'Kurdî', dir: 'ltr', flag: '🇹🇷', region: 'Moyen-Orient', scriptFamily: 'Latin' },
-  { code: 'tr', label: 'Turc', native: 'Türkçe', dir: 'ltr', flag: '🇹🇷', region: 'Moyen-Orient', scriptFamily: 'Latin' },
-  { code: 'az', label: 'Azerbaïdjanais', native: 'Azərbaycan', dir: 'ltr', flag: '🇦🇿', region: 'Moyen-Orient', scriptFamily: 'Latin' },
-  { code: 'hy', label: 'Arménien', native: 'Հայերեն', dir: 'ltr', flag: '🇦🇲', region: 'Moyen-Orient', scriptFamily: 'Caucasian' },
-  { code: 'ka', label: 'Géorgien', native: 'ქართული', dir: 'ltr', flag: '🇬🇪', region: 'Moyen-Orient', scriptFamily: 'Caucasian' },
-  { code: 'kk', label: 'Kazakh', native: 'Қазақша', dir: 'ltr', flag: '🇰🇿', region: 'Asie', scriptFamily: 'Cyrillic' },
-  { code: 'uz', label: 'Ouzbek', native: 'Oʻzbekcha', dir: 'ltr', flag: '🇺🇿', region: 'Asie', scriptFamily: 'Latin' },
-  { code: 'ky', label: 'Kirghiz', native: 'Кыргызча', dir: 'ltr', flag: '🇰🇬', region: 'Asie', scriptFamily: 'Cyrillic' },
-  { code: 'tk', label: 'Turkmène', native: 'Türkmençe', dir: 'ltr', flag: '🇹🇲', region: 'Asie', scriptFamily: 'Latin' },
-
-  // Africa
-  { code: 'sw', label: 'Swahili', native: 'Kiswahili', dir: 'ltr', flag: '🇰🇪', region: 'Afrique', scriptFamily: 'Latin' },
-  { code: 'am', label: 'Amharique', native: 'አማርኛ', dir: 'ltr', flag: '🇪🇹', region: 'Afrique', scriptFamily: 'Ethiopic' },
-  { code: 'ti', label: 'Tigrinya', native: 'ትግርኛ', dir: 'ltr', flag: '🇪🇷', region: 'Afrique', scriptFamily: 'Ethiopic' },
-  { code: 'yo', label: 'Yoruba', native: 'Èdè Yorùbá', dir: 'ltr', flag: '🇳🇬', region: 'Afrique', scriptFamily: 'Latin' },
-  { code: 'ig', label: 'Igbo', native: 'Asụsụ Igbo', dir: 'ltr', flag: '🇳🇬', region: 'Afrique', scriptFamily: 'Latin' },
-  { code: 'so', label: 'Somali', native: 'Soomaali', dir: 'ltr', flag: '🇸🇴', region: 'Afrique', scriptFamily: 'Latin' },
-  { code: 'af', label: 'Afrikaans', native: 'Afrikaans', dir: 'ltr', flag: '🇿🇦', region: 'Afrique', scriptFamily: 'Latin' },
-  { code: 'zu', label: 'Zoulou', native: 'isiZulu', dir: 'ltr', flag: '🇿🇦', region: 'Afrique', scriptFamily: 'Latin' },
+  { code: 'hi', dataKey: 'hi', label: 'हिन्दी', native: 'हिन्दी', dir: 'ltr', flag: 'IN', region: 'Inde & Asie du Sud', scriptFamily: 'Devanagari' },
+  // Middle East & Anatolia (including RTL Arabic)
+  { code: 'ar', dataKey: 'ar', label: 'العربية', native: 'العربية', dir: 'rtl', flag: 'SA', region: 'Moyen-Orient', scriptFamily: 'Arabic' },
+  { code: 'tr', dataKey: 'tr', label: 'Türkçe', native: 'Türkçe', dir: 'ltr', flag: 'TR', region: 'Moyen-Orient', scriptFamily: 'Latin' },
 ];
 
 export const LOCALE_REGISTRY: readonly CanonicalLocaleEntry[] = RAW_LOCALE_CATALOG.map((item) => {
   const status: LocaleTranslationStatus = VERIFIED_UI_LOCALES.has(item.code)
     ? 'verified'
-    : COMPLETE_TRANSLATION_PACKS.has(item.code)
-      ? 'awaiting_review'
-      : 'fallback';
+    : 'awaiting_review';
   return {
     ...item,
-    fallbackLocale: COMPLETE_TRANSLATION_PACKS.has(item.code) ? item.code : 'en',
+    fallbackLocale: item.code,
     translationStatus: status,
-    rtlReady: item.dir === 'rtl' ? true : false,
-    genLanguageReady: GENERATOR_LANGUAGE_CODES.has(item.code),
+    rtlReady: item.dir === 'rtl',
+    genLanguageReady: true,
+    nativeHumanValidated: false,
   };
 });
 
@@ -210,34 +176,86 @@ const LOCALE_MAP = new Map<string, CanonicalLocaleEntry>(
   LOCALE_REGISTRY.map((entry) => [entry.code, entry])
 );
 
+const DATA_KEY_MAP = new Map<string, CanonicalLocaleEntry>(
+  LOCALE_REGISTRY.map((entry) => [entry.dataKey, entry])
+);
+
+/**
+ * Resolves any BCP-47 tag or legacy alias to one of the 16 canonical active codes.
+ * Falls back explicitly to `'en'` when unsupported or removed.
+ */
 export function resolveCanonicalLocale(code: string | undefined | null): LanguageCode {
-  const normalized = String(code || '').trim().toLowerCase().split(/[-_]/)[0];
-  if (!normalized) return 'en';
-  const aliased = LOCALE_ALIASES[normalized] || normalized;
-  if (LOCALE_MAP.has(aliased)) return aliased as LanguageCode;
+  const raw = String(code || '').trim().replace(/_/g, '-');
+  if (!raw) return 'en';
+  const lower = raw.toLowerCase();
+  if (LOCALE_ALIASES[lower]) return LOCALE_ALIASES[lower];
+  if (lower === 'zh-cn') return 'zh-CN';
+  const primary = lower.split('-')[0];
+  if (LOCALE_ALIASES[primary]) return LOCALE_ALIASES[primary];
+  if (OFFICIAL_CODE_SET.has(primary)) return primary as LanguageCode;
   return 'en';
+}
+
+/**
+ * Resolves a locale tag or canonical code to the internal dictionary / phonetic key
+ * (`'zh-CN'` -> `'zh'`; all other 15 codes match verbatim; unsupported -> `'en'`).
+ */
+export function canonicalLanguage(language: string | undefined | null): LocaleDataKey {
+  const canonical = resolveCanonicalLocale(language);
+  const entry = LOCALE_MAP.get(canonical);
+  return entry ? entry.dataKey : 'en';
 }
 
 export function getLocaleEntry(code: string | undefined | null): CanonicalLocaleEntry {
   const resolved = resolveCanonicalLocale(code);
-  return LOCALE_MAP.get(resolved) || LOCALE_MAP.get('en')!;
+  return LOCALE_MAP.get(resolved) || DATA_KEY_MAP.get(String(code || '').toLowerCase()) || LOCALE_MAP.get('en')!;
 }
 
 export function isCatalogLocale(code: string | undefined | null): boolean {
-  const normalized = String(code || '').trim().toLowerCase();
-  const aliased = LOCALE_ALIASES[normalized] || normalized;
-  return LOCALE_MAP.has(aliased);
+  const raw = String(code || '').trim().replace(/_/g, '-');
+  if (!raw) return false;
+  const lower = raw.toLowerCase();
+  if (LOCALE_ALIASES[lower]) return true;
+  if (lower === 'zh-cn') return true;
+  const primary = lower.split('-')[0];
+  if (LOCALE_ALIASES[primary]) return true;
+  return OFFICIAL_CODE_SET.has(primary) || OFFICIAL_DATA_KEY_SET.has(primary);
 }
 
 export function resolveLocaleDirection(code: string | undefined | null): 'ltr' | 'rtl' {
-  const normalized = String(code || '').trim().toLowerCase().split(/[-_]/)[0];
-  if (normalized === 'yi' || RTL_LOCALES.has(normalized)) return 'rtl';
-  return getLocaleEntry(normalized).dir;
+  const canonical = resolveCanonicalLocale(code);
+  return RTL_LOCALES.has(canonical) ? 'rtl' : 'ltr';
 }
 
-export function resolveDefaultGenLanguageForLocale(code: LanguageCode): GenLanguageCode {
-  const canonical = resolveCanonicalLocale(code);
-  return GENERATOR_LANGUAGE_CODES.has(canonical) ? (canonical as GenLanguageCode) : 'en';
+export function resolveDefaultGenLanguageForLocale(code: LanguageCode | string): GenLanguageCode {
+  return canonicalLanguage(code) as GenLanguageCode;
+}
+
+export function getLocalizedLanguageDisplayName(
+  code: LanguageCode | string,
+  interfaceLanguage: LanguageCode | string
+): string {
+  const entry = getLocaleEntry(code);
+  const uiLocale = resolveCanonicalLocale(interfaceLanguage);
+  const candidateLocales = uiLocale === 'en' ? ['en'] : [uiLocale, 'en'];
+  for (const candidateLocale of candidateLocales) {
+    try {
+      if (typeof Intl !== 'undefined' && typeof Intl.DisplayNames === 'function') {
+        const displayNames = new Intl.DisplayNames([candidateLocale], { type: 'language' });
+        const resolved = displayNames.of(entry.code);
+        if (resolved && resolved.toLowerCase() !== entry.code.toLowerCase()) {
+          return resolved.charAt(0).toLocaleUpperCase(candidateLocale) + resolved.slice(1);
+        }
+      }
+    } catch {
+      // Fall back to native label when Intl.DisplayNames is unavailable.
+    }
+  }
+  return entry.native;
+}
+
+export function isFallbackUiLocale(code: string | undefined | null): boolean {
+  return !isCatalogLocale(code);
 }
 
 export function getLocaleRegistryStats() {

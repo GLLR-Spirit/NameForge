@@ -1,12 +1,14 @@
-import { getAddedLanguageLabels } from './addedLanguages';
 import { LanguageCode } from '../types';
 import { getLocalizedGeneratorShortTitle } from './generatorTitles';
 import { NAMEFORGE_STYLES, CATEGORY_SPECIFIC_STYLES } from '../data/styles';
+import { SUBCATEGORIES_DATA } from '../data/subcategories';
+import { EXTRA_STYLE_LABELS } from './extraStyleLabels';
+import { canonicalLanguage, resolveCanonicalLocale } from './localeRegistry';
 
 type StyleLabels = Record<string, string>;
 
 /** UI labels for style keys. The generated name itself is never translated. */
-const LABELS: Partial<Record<LanguageCode, StyleLabels>> = {
+const LABELS: Record<string, StyleLabels> = {
   en: { assassin:'Shadow Assassin',warrior:'Heroic Warrior','high-elf':'High Elf','dwarf-defender':'Dwarf Defender',dragonkin:'Dragonkin','orc-berserker':'Orc Berserker','dark-elf':'Dark Elf','demon-lord':'Demon Lord',seraph:'Angelic Seraph','noble-vampire':'Noble Vampire','fantasy-kingdom':'Fantasy Kingdom','fantasy-tavern':'Fantasy Tavern','legendary-weapon':'Legendary Weapon','arcane-mage':'Arcane Mage',necromancer:'Necromancer',samurai:'Samurai',ranger:'Forest Ranger',celestial:'Mystical Celestial',pirate:'Legendary Pirate',royal:'Royal Noble','shadow-rogue':'Shadow Rogue',luxury:'Luxury & Prestige',tech:'Tech & Modern',lifestyle:'Lifestyle & Eco',default:'General',consulting:'Consulting & Strategy',industrial:'Industry & Engineering',gadget:'Hardware & Gadgets',sport:'Sport & Performance',ai:'AI & Deep Tech',fintech:'FinTech & Finance',boutique:'Boutique & Fashion',cafe:'Café & Roasting',brandable:'Brandable Domain',productivity:'Productivity & Tools',social:'Social & Messaging',smart:'Smart & AI',security:'Security & Control',premium:'Premium Service',audit:'Audit & Diagnostics',action:'Action',vision:'Vision & Promise',thriller:'Thriller & Suspense',fantasy:'Epic Fantasy',protagonist:'Protagonist',antagonist:'Antagonist',indie:'Indie & Poetic',raid:'PvE & Raid',pvp:'PvP & Arenas',gaming:'Gaming & Fun',talk:'Talk Show',growth:'Growth & Business',cyber:'Cyber & Minimal',aesthetic:'Aesthetic & Poetic',hub:'Community Hub',coastal:'Coasts & Islands',mountain:'Mountains & Fortresses',terrestrial:'Terrestrial World',gas:'Gas Giant',secret:'Secret Codename',method:'Method & Matrix',summit:'Summit & Plenary',festival:'Festival',assistant:'Helpful Copilot',autonomous:'Autonomous Agent',gourmet:'Fine Dining',cocktail:'Signature Cocktail' },
   fr: { assassin:'Assassin de l’ombre',warrior:'Guerrier héroïque','high-elf':'Haut-Elfe','dwarf-defender':'Défenseur nain',dragonkin:'Dragonkin','orc-berserker':'Berserker orc','dark-elf':'Elfe noir (Drow)','demon-lord':'Seigneur démon',seraph:'Séraphin angélique','noble-vampire':'Noble vampire','fantasy-kingdom':'Royaume fantastique','fantasy-tavern':'Taverne fantastique','legendary-weapon':'Arme légendaire','arcane-mage':'Mage arcanique',necromancer:'Nécromancien',samurai:'Samouraï',ranger:'Rôdeur forestier',celestial:'Céleste mystique',pirate:'Pirate légendaire',royal:'Noble royal','shadow-rogue':'Voleur des ombres',luxury:'Luxe et prestige',tech:'Tech et moderne',lifestyle:'Style de vie et écologie',default:'Général',consulting:'Conseil et stratégie',industrial:'Industrie et ingénierie',gadget:'Matériel et gadgets',sport:'Sport et performance',ai:'IA et DeepTech',fintech:'FinTech et finance',boutique:'Boutique et mode',cafe:'Café et torréfaction',brandable:'Domaine de marque',productivity:'Productivité et outils',social:'Réseaux et messagerie',smart:'Intelligent et IA',security:'Sécurité et contrôle',premium:'Prestige et conciergerie',audit:'Audit et diagnostic',action:'Action directe',vision:'Vision et promesse',thriller:'Thriller et suspense',fantasy:'Épopée et fantasy',protagonist:'Protagoniste valeureux',antagonist:'Antagoniste complexe',indie:'Indépendant et poétique',raid:'Guilde PvE et raid',pvp:'Clan PvP et arènes',gaming:'Jeux vidéo et fun',talk:'Talk-show et intimité',growth:'Croissance et affaires',cyber:'Cyber et minimaliste',aesthetic:'Esthétique et poésie',hub:'Centre communautaire',coastal:'Ports et îles',mountain:'Pics et forteresses',terrestrial:'Monde tellurique',gas:'Géante gazeuse',secret:'Nom de code secret',method:'Méthode et matrice',summit:'Sommet et plénière',festival:'Festival et célébration',assistant:'Copilote bienveillant',autonomous:'Agent autonome',gourmet:'Haute gastronomie',cocktail:'Cocktail signature' },
   ar: { assassin:'قاتل الظلال',warrior:'محارب بطولي','high-elf':'قزم علوي','dwarf-defender':'مدافع قزم',dragonkin:'نسل التنين','orc-berserker':'هائج الأورك','dark-elf':'قزم مظلم','demon-lord':'سيد الشياطين',seraph:'ملاك سماوي','noble-vampire':'مصاص دماء نبيل','fantasy-kingdom':'مملكة خيالية','fantasy-tavern':'حانة خيالية','legendary-weapon':'سلاح أسطوري','arcane-mage':'ساحر غامض',necromancer:'مستحضر الأرواح',samurai:'ساموراي',ranger:'حارس الغابة',celestial:'سماوي غامض',pirate:'قرصان أسطوري',royal:'نبيل ملكي','shadow-rogue':'لص الظلال',luxury:'الفخامة والتميز',tech:'التقنية والحداثة',lifestyle:'أسلوب الحياة والبيئة',default:'عام',consulting:'الاستشارات والاستراتيجية',industrial:'الصناعة والهندسة',gadget:'الأجهزة والأدوات',sport:'الرياضة والأداء',ai:'الذكاء الاصطناعي والتقنيات العميقة',fintech:'التقنية المالية',boutique:'المتجر والأزياء',cafe:'المقهى والتحميص',brandable:'نطاق قابل لبناء علامة',productivity:'الإنتاجية والأدوات',social:'التواصل والمراسلة',smart:'ذكي والذكاء الاصطناعي',security:'الأمان والتحكم',premium:'خدمة متميزة',audit:'التدقيق والتشخيص',action:'العمل المباشر',vision:'الرؤية والوعد',thriller:'الإثارة والتشويق',fantasy:'ملحمة وخيال',protagonist:'بطل القصة',antagonist:'خصم معقد',indie:'مستقل وشاعري',raid:'غارات PvE',pvp:'مواجهات PvP',gaming:'ألعاب وترفيه',talk:'برنامج حواري',growth:'النمو والأعمال',cyber:'رقمي وبسيط',aesthetic:'جمالي وشاعري',hub:'مركز المجتمع',coastal:'سواحل وجزر',mountain:'جبال وحصون',terrestrial:'عالم صخري',gas:'عملاق غازي',secret:'اسم رمزي سري',method:'منهج ومصفوفة',summit:'قمة وجلسة عامة',festival:'مهرجان واحتفال',assistant:'مساعد ذكي',autonomous:'وكيل مستقل',gourmet:'مأكولات راقية',cocktail:'كوكتيل مميز' },
@@ -36,18 +38,90 @@ const LABELS: Partial<Record<LanguageCode, StyleLabels>> = {
 
 // Localized dictionaries cover every supported locale; unknown custom styles remain untouched.
 const COMMON_EN = LABELS.en!;
+const COMMON_EXTRA_EN = EXTRA_STYLE_LABELS.en!;
+const LEADING_ICON_RE = /^(?:\p{Extended_Pictographic}|[\u2600-\u27BF])[\uFE0F\u200D\s]*/u;
+
+function stripLeadingIcon(value: string): string {
+  return value.replace(LEADING_ICON_RE, '').trim();
+}
+
+function buildReverseStyleLookup(): Map<string, string> {
+  const reverse = new Map<string, string>();
+  const register = (label: string, key: string) => {
+    const clean = stripLeadingIcon(label).toLocaleLowerCase();
+    if (clean && !reverse.has(clean)) reverse.set(clean, key);
+  };
+  for (const [key, label] of NAMEFORGE_STYLES) register(label, key);
+  for (const entries of Object.values(CATEGORY_SPECIFIC_STYLES)) {
+    for (const [key, label] of entries) register(label, key);
+  }
+  for (const group of Object.values(SUBCATEGORIES_DATA)) {
+    for (const [key, sub] of Object.entries(group)) {
+      if (sub.label) register(sub.label, key);
+    }
+  }
+  for (const dict of [LABELS, EXTRA_STYLE_LABELS]) {
+    for (const langMap of Object.values(dict)) {
+      if (!langMap) continue;
+      for (const [key, label] of Object.entries(langMap)) register(label, key);
+    }
+  }
+  return reverse;
+}
+
+let cachedReverseLookup: Map<string, string> | null = null;
+function getReverseStyleLookup(): Map<string, string> {
+  if (!cachedReverseLookup) cachedReverseLookup = buildReverseStyleLookup();
+  return cachedReverseLookup;
+}
+
 export function getLocalizedStyleLabel(style: string | undefined, language: LanguageCode, generatorId?: string): string {
   if (!style) return '';
   const trimmed = style.trim();
-  const styleKey = [...NAMEFORGE_STYLES, ...(CATEGORY_SPECIFIC_STYLES[generatorId || ''] || [])]
-    .find(([key, label]) => key === trimmed || label === trimmed || label.replace(/^\S+\s/, '') === trimmed)?.[0]
-    || trimmed.toLowerCase().replace(/\s+/g, '-');
-  const labels = getAddedLanguageLabels<StyleLabels>('style', language) || LABELS[language] || COMMON_EN;
-  const localizedLabel = labels[styleKey] || getLocalizedGeneratorShortTitle(styleKey, language, '') || COMMON_EN[styleKey];
+  const trimmedNoIcon = stripLeadingIcon(trimmed);
+  const canonical = resolveCanonicalLocale(language) as LanguageCode;
+  const genTuples = [...NAMEFORGE_STYLES, ...(CATEGORY_SPECIFIC_STYLES[generatorId || ''] || [])];
+  const genSubcats = generatorId ? SUBCATEGORIES_DATA[generatorId] : undefined;
+
+  let styleKey =
+    genTuples.find(([key, label]) =>
+      key === trimmed ||
+      label === trimmed ||
+      label.replace(/^\S+\s/, '') === trimmed ||
+      stripLeadingIcon(label) === trimmedNoIcon
+    )?.[0];
+
+  if (!styleKey && genSubcats) {
+    styleKey = Object.entries(genSubcats).find(([key, sub]) => {
+      const full = `${sub.icon || '✨'} ${sub.label || key}`;
+      return (
+        key === trimmed ||
+        sub.label === trimmed ||
+        full === trimmed ||
+        (sub.label && stripLeadingIcon(sub.label) === trimmedNoIcon)
+      );
+    })?.[0];
+  }
+
+  if (!styleKey) {
+    styleKey =
+      getReverseStyleLookup().get(trimmedNoIcon.toLocaleLowerCase()) ||
+      trimmedNoIcon.toLowerCase().replace(/\s+/g, '-');
+  }
+
+  const dataLang = canonicalLanguage(canonical);
+  const baseLabels = LABELS[dataLang];
+  const extraLabels = EXTRA_STYLE_LABELS[dataLang];
+  const localizedLabel =
+    baseLabels?.[styleKey] ||
+    extraLabels?.[styleKey] ||
+    getLocalizedGeneratorShortTitle(styleKey, canonical, '') ||
+    COMMON_EN[styleKey] ||
+    COMMON_EXTRA_EN[styleKey];
+
   if (localizedLabel) {
-    const icon = [...NAMEFORGE_STYLES, ...(CATEGORY_SPECIFIC_STYLES[generatorId || ''] || [])].find(([key]) => key === styleKey)?.[1].split(' ')[0];
-    return icon ? `${icon} ${localizedLabel}` : localizedLabel;
+    return localizedLabel;
   }
   // Preserve unknown user-authored values rather than replacing real data with a guess.
-  return trimmed;
+  return trimmedNoIcon || trimmed;
 }

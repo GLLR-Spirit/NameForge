@@ -1,5 +1,7 @@
 import type { GenLanguageCode, LanguageCode } from '../types';
 import type { CompatibilityStrategy } from '../services/languageCompatibility';
+import { canonicalLanguage, LocaleDataKey, resolveCanonicalLocale } from './localeRegistry';
+import { UNIFIED_ANALYSIS_EXTRAS } from './unifiedAnalysisExtras';
 
 export type UnifiedAnalysisStatus = 'ready' | 'partial' | 'loading' | 'unavailable' | 'error';
 
@@ -282,10 +284,12 @@ type PartialOverride = {
   sections: UnifiedAnalysisLabels['sections'];
   fields: Partial<UnifiedAnalysisLabels['fields']>;
   dimensions: UnifiedAnalysisLabels['dimensions'];
+  dimensionHints?: Partial<UnifiedAnalysisLabels['dimensionHints']>;
   strategies?: Partial<UnifiedAnalysisLabels['strategies']>;
+  findings?: Partial<UnifiedAnalysisLabels['findings']>;
 };
 
-const OTHER_LANGUAGES: Partial<Record<LanguageCode, PartialOverride>> = {
+const OTHER_LANGUAGES: Partial<Record<LocaleDataKey, PartialOverride>> = {
   es: {
     sheetTitle: 'Ficha de análisis completo',
     sheetSubtitle: 'Perfil unificado: estructura, lengua, semántica, calidad y dirección visual',
@@ -666,60 +670,6 @@ const OTHER_LANGUAGES: Partial<Record<LanguageCode, PartialOverride>> = {
       distinctiveness: 'Wyróżnialność w partii', naturalness: 'Naturalność', categoryFit: 'Dopasowanie do kategorii',
     },
   },
-  sv: {
-    sheetTitle: 'Fullständig namnanalys',
-    sheetSubtitle: 'Samlad bild av struktur, språk, betydelse, kvalitet och visuell riktning',
-    triggerLabel: 'Fullständig analys',
-    statusLabels: { ready: 'Klar', partial: 'Delvis', loading: 'Laddar', unavailable: 'Ej tillgänglig', error: 'Fel' },
-    sections: {
-      identityStructure: 'Namnstruktur',
-      linguisticPhonetic: 'Språk- och skriftsystemsanalys',
-      semanticCultural: 'Semantisk och kulturell kontext',
-      qualityEvaluation: 'Kvalitetsbedömning',
-      visualVariations: 'Visuell riktning och varianter',
-      practicalRecommendations: 'Praktiska råd',
-    },
-    fields: {
-      generatorLabel: 'Kategori', styleLabel: 'Stil', targetLanguageLabel: 'Målspråk',
-      attestedBadge: 'Belagt verkligt namn', creativeBadge: 'Kreativt förslag',
-      qualityScore: 'Uppmätt resultat', qualityCoverage: 'Täckning',
-      measuredLabel: 'Uppmätt', pendingLabel: 'Väntar', unavailableLabel: 'Ej tillgänglig',
-      copyFullSummary: 'Kopiera hela analysen', summaryCopied: 'Analys kopierad!',
-      humanRatingLabel: 'Ditt betyg', addNote: 'Lägg till anteckning', editNote: 'Redigera anteckning',
-      listenButton: 'Lyssna',
-    },
-    dimensions: {
-      scriptIntegrity: 'Skriftsystemskontroll', textHygiene: 'Texthygien', readability: 'Läsbarhet och längd',
-      distinctiveness: 'Särprägel i urvalet', naturalness: 'Naturlighet', categoryFit: 'Kategoripassning',
-    },
-  },
-  vi: {
-    sheetTitle: 'Bảng phân tích tên đầy đủ',
-    sheetSubtitle: 'Hồ sơ hợp nhất về cấu trúc, ngôn ngữ, ngữ nghĩa, chất lượng và định hướng thị giác',
-    triggerLabel: 'Phân tích đầy đủ',
-    statusLabels: { ready: 'Sẵn sàng', partial: 'Một phần', loading: 'Đang tải', unavailable: 'Không khả dụng', error: 'Lỗi' },
-    sections: {
-      identityStructure: 'Cấu trúc tên',
-      linguisticPhonetic: 'Phân tích ngôn ngữ & chữ viết',
-      semanticCultural: 'Bối cảnh ngữ nghĩa & văn hóa',
-      qualityEvaluation: 'Đánh giá chất lượng',
-      visualVariations: 'Định hướng thị giác & biến thể',
-      practicalRecommendations: 'Khuyến nghị thực tế',
-    },
-    fields: {
-      generatorLabel: 'Danh mục', styleLabel: 'Phong cách', targetLanguageLabel: 'Ngôn ngữ đích',
-      attestedBadge: 'Tên thật được xác nhận', creativeBadge: 'Sáng tạo nguyên bản',
-      qualityScore: 'Điểm đo được', qualityCoverage: 'Độ phủ',
-      measuredLabel: 'Đã đo', pendingLabel: 'Chờ đánh giá', unavailableLabel: 'Không khả dụng',
-      copyFullSummary: 'Sao chép toàn bộ phân tích', summaryCopied: 'Đã sao chép phân tích!',
-      humanRatingLabel: 'Đánh giá của bạn', addNote: 'Thêm ghi chú', editNote: 'Sửa ghi chú',
-      listenButton: 'Nghe',
-    },
-    dimensions: {
-      scriptIntegrity: 'Tính nhất quán chữ viết', textHygiene: 'Độ sạch văn bản', readability: 'Độ dài & dễ đọc',
-      distinctiveness: 'Tính khác biệt', naturalness: 'Độ tự nhiên', categoryFit: 'Mức độ hợp danh mục',
-    },
-  },
   id: {
     sheetTitle: 'Lembar Analisis Nama Lengkap',
     sheetSubtitle: 'Profil terpadu struktur, bahasa, konteks makna, kualitas, dan arah visual',
@@ -747,296 +697,69 @@ const OTHER_LANGUAGES: Partial<Record<LanguageCode, PartialOverride>> = {
       distinctiveness: 'Keunikan batch', naturalness: 'Kealamian', categoryFit: 'Kesesuaian kategori',
     },
   },
-  th: {
-    sheetTitle: 'รายงานวิเคราะห์ชื่อฉบับสมบูรณ์',
-    sheetSubtitle: 'ข้อมูลรวมด้านโครงสร้าง ภาษา ความหมาย คุณภาพ และทิศทางภาพลักษณ์',
-    triggerLabel: 'วิเคราะห์แบบละเอียด',
-    statusLabels: { ready: 'พร้อม', partial: 'บางส่วน', loading: 'กำลังโหลด', unavailable: 'ไม่พร้อมใช้งาน', error: 'ข้อผิดพลาด' },
-    sections: {
-      identityStructure: 'โครงสร้างชื่อ',
-      linguisticPhonetic: 'การวิเคราะห์ภาษาและระบบอักษร',
-      semanticCultural: 'บริบทความหมายและวัฒนธรรม',
-      qualityEvaluation: 'การประเมินคุณภาพ',
-      visualVariations: 'ทิศทางภาพลักษณ์และรูปแบบต่อยอด',
-      practicalRecommendations: 'คำแนะนำการใช้งานจริง',
-    },
-    fields: {
-      generatorLabel: 'หมวดหมู่', styleLabel: 'สไตล์', targetLanguageLabel: 'ภาษาเป้าหมาย',
-      attestedBadge: 'ชื่อจริงที่ยืนยันได้', creativeBadge: 'การสร้างสรรค์ใหม่',
-      qualityScore: 'คะแนนที่วัดได้', qualityCoverage: 'ความครอบคลุม',
-      measuredLabel: 'วัดผลแล้ว', pendingLabel: 'รอการประเมิน', unavailableLabel: 'ไม่พร้อมใช้งาน',
-      copyFullSummary: 'คัดลอกบทวิเคราะห์ทั้งหมด', summaryCopied: 'คัดลอกบทวิเคราะห์แล้ว!',
-      humanRatingLabel: 'คะแนนของคุณ', addNote: 'เพิ่มบันทึก', editNote: 'แก้ไขบันทึก',
-      listenButton: 'ฟัง',
-    },
-    dimensions: {
-      scriptIntegrity: 'ความถูกต้องของอักษร', textHygiene: 'ความสะอาดของข้อความ', readability: 'ความอ่านง่ายและความยาว',
-      distinctiveness: 'ความแตกต่างในชุด', naturalness: 'ความเป็นธรรมชาติ', categoryFit: 'ความเหมาะกับหมวดหมู่',
-    },
-  },
-  el: {
-    sheetTitle: 'Πλήρης καρτέλα ανάλυσης ονόματος',
-    sheetSubtitle: 'Ενιαίο προφίλ δομής, γλώσσας, σημασιολογίας, ποιότητας και οπτικής κατεύθυνσης',
-    triggerLabel: 'Πλήρης ανάλυση',
-    statusLabels: { ready: 'Έτοιμο', partial: 'Μερικό', loading: 'Φόρτωση', unavailable: 'Μη διαθέσιμο', error: 'Σφάλμα' },
-    sections: {
-      identityStructure: 'Δομή ονόματος',
-      linguisticPhonetic: 'Γλωσσική ανάλυση & γραφή',
-      semanticCultural: 'Σημασιολογικό & πολιτισμικό πλαίσιο',
-      qualityEvaluation: 'Αξιολόγηση ποιότητας',
-      visualVariations: 'Οπτική κατεύθυνση & παραλλαγές',
-      practicalRecommendations: 'Πρακτικές συστάσεις',
-    },
-    fields: {
-      generatorLabel: 'Κατηγορία', styleLabel: 'Ύφος', targetLanguageLabel: 'Γλώσσα-στόχος',
-      attestedBadge: 'Επιβεβαιωμένο πραγματικό όνομα', creativeBadge: 'Δημιουργική σύνθεση',
-      qualityScore: 'Μετρημένη βαθμολογία', qualityCoverage: 'Κάλυψη',
-      measuredLabel: 'Μετρήθηκε', pendingLabel: 'Σε αναμονή', unavailableLabel: 'Μη διαθέσιμο',
-      copyFullSummary: 'Αντιγραφή πλήρους ανάλυσης', summaryCopied: 'Η ανάλυση αντιγράφηκε!',
-      humanRatingLabel: 'Η αξιολόγησή σας', addNote: 'Προσθήκη σημείωσης', editNote: 'Επεξεργασία σημείωσης',
-      listenButton: 'Ακρόαση',
-    },
-    dimensions: {
-      scriptIntegrity: 'Ακεραιότητα γραφής', textHygiene: 'Υγιεινή κειμένου', readability: 'Αναγνωσιμότητα & μήκος',
-      distinctiveness: 'Διακριτότητα παρτίδας', naturalness: 'Φυσικότητα', categoryFit: 'Συνάφεια κατηγορίας',
-    },
-  },
-  he: {
-    sheetTitle: 'גיליון ניתוח שם מלא',
-    sheetSubtitle: 'פרופיל מאוחד של מבנה, שפה, הקשר תרבותי, איכות וכיוון חזותי',
-    triggerLabel: 'ניתוח מלא',
-    statusLabels: { ready: 'מוכן', partial: 'חלקי', loading: 'טוען', unavailable: 'לא זמין', error: 'שגיאה' },
-    sections: {
-      identityStructure: 'מבנה השם',
-      linguisticPhonetic: 'ניתוח לשוני ומערכת כתב',
-      semanticCultural: 'הקשר סמנטי ותרבותי',
-      qualityEvaluation: 'הערכת איכות',
-      visualVariations: 'כיוון חזותי וגרסאות',
-      practicalRecommendations: 'המלצות מעשיות',
-    },
-    fields: {
-      generatorLabel: 'קטגוריה', styleLabel: 'סגנון', targetLanguageLabel: 'שפת יעד',
-      attestedBadge: 'שם אמיתי מאומת', creativeBadge: 'יצירה מקורית',
-      qualityScore: 'ציון מדוד', qualityCoverage: 'כיסוי',
-      measuredLabel: 'נמדד', pendingLabel: 'ממתין', unavailableLabel: 'לא זמין',
-      copyFullSummary: 'העתקת הניתוח המלא', summaryCopied: 'הניתוח הועתק!',
-      humanRatingLabel: 'הדירוג שלך', addNote: 'הוספת הערה', editNote: 'עריכת הערה',
-      listenButton: 'האזנה',
-    },
-    dimensions: {
-      scriptIntegrity: 'תקינות הכתב', textHygiene: 'ניקיון טקסט', readability: 'קריאות ואורך',
-      distinctiveness: 'בידול באצווה', naturalness: 'טבעיות', categoryFit: 'התאמה לקטגוריה',
-    },
-  },
-  cs: {
-    sheetTitle: 'Kompletní analýza názvu',
-    sheetSubtitle: 'Jednotný přehled struktury, jazyka, kontextu, kvality a vizuálního směru',
-    triggerLabel: 'Kompletní analýza',
-    statusLabels: { ready: 'Připraveno', partial: 'Částečné', loading: 'Načítání', unavailable: 'Nedostupné', error: 'Chyba' },
-    sections: {
-      identityStructure: 'Struktura názvu',
-      linguisticPhonetic: 'Jazyková a písemná analýza',
-      semanticCultural: 'Významový a kulturní kontext',
-      qualityEvaluation: 'Hodnocení kvality',
-      visualVariations: 'Vizuální směr a varianty',
-      practicalRecommendations: 'Praktická doporučení',
-    },
-    fields: {
-      generatorLabel: 'Kategorie', styleLabel: 'Styl', targetLanguageLabel: 'Cílový jazyk',
-      attestedBadge: 'Doložené skutečné jméno', creativeBadge: 'Kreativní návrh',
-      qualityScore: 'Naměřené skóre', qualityCoverage: 'Pokrytí',
-      measuredLabel: 'Změřeno', pendingLabel: 'Čeká', unavailableLabel: 'Nedostupné',
-      copyFullSummary: 'Kopírovat kompletní analýzu', summaryCopied: 'Analýza zkopírována!',
-      humanRatingLabel: 'Vaše hodnocení', addNote: 'Přidat poznámku', editNote: 'Upravit poznámku',
-      listenButton: 'Poslechnout',
-    },
-    dimensions: {
-      scriptIntegrity: 'Integrita písma', textHygiene: 'Hygiena textu', readability: 'Čitelnost a délka',
-      distinctiveness: 'Odlišnost v dávce', naturalness: 'Přirozenost', categoryFit: 'Shoda s kategorií',
-    },
-  },
-  ro: {
-    sheetTitle: 'Fișă completă de analiză a numelui',
-    sheetSubtitle: 'Profil unificat: structură, limbă, context semantic, calitate și direcție vizuală',
-    triggerLabel: 'Analiză completă',
-    statusLabels: { ready: 'Pregătit', partial: 'Parțial', loading: 'Se încarcă', unavailable: 'Indisponibil', error: 'Eroare' },
-    sections: {
-      identityStructure: 'Structura numelui',
-      linguisticPhonetic: 'Analiză lingvistică și scriere',
-      semanticCultural: 'Context semantic și cultural',
-      qualityEvaluation: 'Evaluarea calității',
-      visualVariations: 'Direcție vizuală și variante',
-      practicalRecommendations: 'Recomandări practice',
-    },
-    fields: {
-      generatorLabel: 'Categorie', styleLabel: 'Stil', targetLanguageLabel: 'Limba țintă',
-      attestedBadge: 'Nume real atestat', creativeBadge: 'Creație originală',
-      qualityScore: 'Scor măsurat', qualityCoverage: 'Acoperire',
-      measuredLabel: 'Măsurat', pendingLabel: 'În așteptare', unavailableLabel: 'Indisponibil',
-      copyFullSummary: 'Copiază analiza completă', summaryCopied: 'Analiză copiată!',
-      humanRatingLabel: 'Evaluarea ta', addNote: 'Adaugă notă', editNote: 'Editează nota',
-      listenButton: 'Ascultă',
-    },
-    dimensions: {
-      scriptIntegrity: 'Integritatea scrierii', textHygiene: 'Igiena textului', readability: 'Lizibilitate și lungime',
-      distinctiveness: 'Distincție în lot', naturalness: 'Naturalețe', categoryFit: 'Potrivire categorie',
-    },
-  },
-  da: {
-    sheetTitle: 'Komplet navneanalyse',
-    sheetSubtitle: 'Samlet profil for struktur, sprog, kontekst, kvalitet og visuel retning',
-    triggerLabel: 'Fuld analyse',
-    statusLabels: { ready: 'Klar', partial: 'Delvis', loading: 'Indlæser', unavailable: 'Ikke tilgængelig', error: 'Fejl' },
-    sections: {
-      identityStructure: 'Navnestruktur',
-      linguisticPhonetic: 'Sprog- og skriftanalyse',
-      semanticCultural: 'Semantisk og kulturel kontekst',
-      qualityEvaluation: 'Kvalitetsvurdering',
-      visualVariations: 'Visuel retning og varianter',
-      practicalRecommendations: 'Praktiske anbefalinger',
-    },
-    fields: {
-      generatorLabel: 'Kategori', styleLabel: 'Stil', targetLanguageLabel: 'Målsprog',
-      attestedBadge: 'Dokumenteret rigtigt navn', creativeBadge: 'Kreativ skabelse',
-      qualityScore: 'Målt score', qualityCoverage: 'Dækning',
-      measuredLabel: 'Målt', pendingLabel: 'Afventer', unavailableLabel: 'Ikke tilgængelig',
-      copyFullSummary: 'Kopiér hele analysen', summaryCopied: 'Analyse kopieret!',
-      humanRatingLabel: 'Din vurdering', addNote: 'Tilføj note', editNote: 'Redigér note',
-      listenButton: 'Lyt',
-    },
-    dimensions: {
-      scriptIntegrity: 'Skriftkonsistens', textHygiene: 'Teksthygiejne', readability: 'Læsbarhed og længde',
-      distinctiveness: 'Særpræg i gruppen', naturalness: 'Naturlighed', categoryFit: 'Kategorimatch',
-    },
-  },
-  fi: {
-    sheetTitle: 'Täydellinen nimianalyysi',
-    sheetSubtitle: 'Yhdistetty profiili: rakenne, kieli, merkitysyhteys, laatu ja visuaalinen suunta',
-    triggerLabel: 'Täydellinen analyysi',
-    statusLabels: { ready: 'Valmis', partial: 'Osittainen', loading: 'Ladataan', unavailable: 'Ei saatavilla', error: 'Virhe' },
-    sections: {
-      identityStructure: 'Nimen rakenne',
-      linguisticPhonetic: 'Kieli- ja kirjoitusjärjestelmäanalyysi',
-      semanticCultural: 'Semanttinen ja kulttuurinen konteksti',
-      qualityEvaluation: 'Laadunarviointi',
-      visualVariations: 'Visuaalinen suunta ja muunnelmat',
-      practicalRecommendations: 'Käytännön suositukset',
-    },
-    fields: {
-      generatorLabel: 'Kategoria', styleLabel: 'Tyyli', targetLanguageLabel: 'Kohdekieli',
-      attestedBadge: 'Vahvistettu oikea nimi', creativeBadge: 'Luova ehdotus',
-      qualityScore: 'Mitattu pistemäärä', qualityCoverage: 'Kattavuus',
-      measuredLabel: 'Mitattu', pendingLabel: 'Odottaa', unavailableLabel: 'Ei saatavilla',
-      copyFullSummary: 'Kopioi koko analyysi', summaryCopied: 'Analyysi kopioitu!',
-      humanRatingLabel: 'Oma arviosi', addNote: 'Lisää muistiinpano', editNote: 'Muokkaa muistiinpanoa',
-      listenButton: 'Kuuntele',
-    },
-    dimensions: {
-      scriptIntegrity: 'Kirjoitusjärjestelmä', textHygiene: 'Tekstihygienia', readability: 'Luettavuus ja pituus',
-      distinctiveness: 'Erottuvuus erässä', naturalness: 'Luontevuus', categoryFit: 'Sopivuus kategoriaan',
-    },
-  },
-  uk: {
-    sheetTitle: 'Повний аналіз імені',
-    sheetSubtitle: 'Єдиний профіль: структура, мова, семантика, якість і візуальний напрям',
-    triggerLabel: 'Повний аналіз',
-    statusLabels: { ready: 'Готово', partial: 'Частково', loading: 'Завантаження', unavailable: 'Недоступно', error: 'Помилка' },
-    sections: {
-      identityStructure: 'Структура назви',
-      linguisticPhonetic: 'Мовний та графічний аналіз',
-      semanticCultural: 'Семантичний і культурний контекст',
-      qualityEvaluation: 'Оцінка якості',
-      visualVariations: 'Візуальний напрям і варіації',
-      practicalRecommendations: 'Практичні поради',
-    },
-    fields: {
-      generatorLabel: 'Категорія', styleLabel: 'Стиль', targetLanguageLabel: 'Цільова мова',
-      attestedBadge: 'Підтверджене справжнє ім’я', creativeBadge: 'Творча назва',
-      qualityScore: 'Виміряна оцінка', qualityCoverage: 'Охоплення',
-      measuredLabel: 'Виміряно', pendingLabel: 'Очікує', unavailableLabel: 'Недоступно',
-      copyFullSummary: 'Копіювати повний аналіз', summaryCopied: 'Аналіз скопійовано!',
-      humanRatingLabel: 'Ваша оцінка', addNote: 'Додати нотатку', editNote: 'Редагувати нотатку',
-      listenButton: 'Слухати',
-    },
-    dimensions: {
-      scriptIntegrity: 'Цілісність письма', textHygiene: 'Чистота тексту', readability: 'Читаність і довжина',
-      distinctiveness: 'Виразність у добірці', naturalness: 'Природність', categoryFit: 'Відповідність категорії',
-    },
-  },
-  bn: {
-    sheetTitle: 'সম্পূর্ণ নাম বিশ্লেষণ পত্র',
-    sheetSubtitle: 'কাঠামো, ভাষা, অর্থগত প্রেক্ষাপট, মান এবং ভিজ্যুয়াল দিকনির্দেশনার সমন্বিত বিশ্লেষণ',
-    triggerLabel: 'সম্পূর্ণ বিশ্লেষণ',
-    statusLabels: { ready: 'প্রস্তুত', partial: 'আংশিক', loading: 'লোড হচ্ছে', unavailable: 'উপলব্ধ নয়', error: 'ত্রুটি' },
-    sections: {
-      identityStructure: 'নামের গঠন',
-      linguisticPhonetic: 'ভাষা ও লিপি বিশ্লেষণ',
-      semanticCultural: 'অর্থ ও সাংস্কৃতিক প্রেক্ষাপট',
-      qualityEvaluation: 'মান মূল্যায়ন',
-      visualVariations: 'ভিজ্যুয়াল দিকনির্দেশনা ও বিকল্প',
-      practicalRecommendations: 'ব্যবহারিক পরামর্শ',
-    },
-    fields: {
-      generatorLabel: 'বিভাগ', styleLabel: 'স্টাইল', targetLanguageLabel: 'লক্ষ্য ভাষা',
-      attestedBadge: 'যাচাইকৃত প্রকৃত নাম', creativeBadge: 'সৃজনশীল রূপ',
-      qualityScore: 'পরিমাপকৃত স্কোর', qualityCoverage: 'আওতা',
-      measuredLabel: 'পরিমাপকৃত', pendingLabel: 'অপেক্ষমাণ', unavailableLabel: 'উপলব্ধ নয়',
-      copyFullSummary: 'সম্পূর্ণ বিশ্লেষণ কপি করুন', summaryCopied: 'বিশ্লেষণ কপি হয়েছে!',
-      humanRatingLabel: 'আপনার মূল্যায়ন', addNote: 'নোট যোগ করুন', editNote: 'নোট সম্পাদনা',
-      listenButton: 'শুনুন',
-    },
-    dimensions: {
-      scriptIntegrity: 'লিপি সামঞ্জস্য', textHygiene: 'পাঠ্য পরিচ্ছন্নতা', readability: 'পাঠযোগ্যতা ও দৈর্ঘ্য',
-      distinctiveness: 'তালিকায় স্বাতন্ত্র্য', naturalness: 'স্বাভাবিকতা', categoryFit: 'বিভাগীয় উপযোগিতা',
-    },
-  },
-  nb: {
-    sheetTitle: 'Komplett navneanalyse',
-    sheetSubtitle: 'Samlet profil for struktur, språk, kontekst, kvalitet og visuell retning',
-    triggerLabel: 'Full analyse',
-    statusLabels: { ready: 'Klar', partial: 'Delvis', loading: 'Laster', unavailable: 'Ikke tilgjengelig', error: 'Feil' },
-    sections: {
-      identityStructure: 'Navnestruktur',
-      linguisticPhonetic: 'Språk- og skriftanalyse',
-      semanticCultural: 'Semantisk og kulturell kontekst',
-      qualityEvaluation: 'Kvalitetsvurdering',
-      visualVariations: 'Visuell retning og varianter',
-      practicalRecommendations: 'Praktiske råd',
-    },
-    fields: {
-      generatorLabel: 'Kategori', styleLabel: 'Stil', targetLanguageLabel: 'Målspråk',
-      attestedBadge: 'Bekreftet ekte navn', creativeBadge: 'Kreativt forslag',
-      qualityScore: 'Målt poengsum', qualityCoverage: 'Dekning',
-      measuredLabel: 'Målt', pendingLabel: 'Venter', unavailableLabel: 'Ikke tilgjengelig',
-      copyFullSummary: 'Kopier full analyse', summaryCopied: 'Analyse kopiert!',
-      humanRatingLabel: 'Din vurdering', addNote: 'Legg til notat', editNote: 'Rediger notat',
-      listenButton: 'Lytt',
-    },
-    dimensions: {
-      scriptIntegrity: 'Skriftkonsistens', textHygiene: 'Teksthygiene', readability: 'Lesbarhet og lengde',
-      distinctiveness: 'Særpreg i gruppen', naturalness: 'Naturlighet', categoryFit: 'Kategoritreff',
-    },
-  },
+};
+
+const AUTO_LANGUAGE_LABELS: Record<string, string> = {
+  en: 'Auto',
+  fr: 'Auto',
+  es: 'Automático',
+  de: 'Automatisch',
+  it: 'Automatico',
+  pt: 'Automático',
+  ar: 'تلقائي',
+  tr: 'Otomatik',
+  ja: '自動',
+  ko: '자동',
+  zh: '自动',
+  ru: 'Авто',
+  hi: 'स्वचालित',
+  nl: 'Automatisch',
+  pl: 'Automatycznie',
+  sv: 'Automatisk',
+  vi: 'Tự động',
+  id: 'Otomatis',
+  th: 'อัตโนมัติ',
+  el: 'Αυτόματο',
+  he: 'אוטומטי',
+  cs: 'Automaticky',
+  ro: 'Automat',
+  da: 'Automatisk',
+  fi: 'Automaattinen',
+  uk: 'Авто',
+  bn: 'স্বয়ংক্রিয়',
+  nb: 'Automatisk',
 };
 
 export function getUnifiedAnalysisLabels(language: string): UnifiedAnalysisLabels {
-  const normalized = language === 'no' ? 'nb' : language;
+  const normalized = canonicalLanguage(resolveCanonicalLocale(language));
   if (normalized === 'fr') return FRENCH_LABELS;
   if (normalized === 'en') return ENGLISH_LABELS;
   const base = ENGLISH_LABELS;
+  const extras = UNIFIED_ANALYSIS_EXTRAS[normalized];
   const over = OTHER_LANGUAGES[normalized];
-  if (!over) return base;
+  if (!extras && !over) return base;
+  const mergedFindings: Record<string, string> = { ...base.findings };
+  if (extras?.findings) {
+    for (const [k, v] of Object.entries(extras.findings)) {
+      if (typeof v === 'string') mergedFindings[k] = v;
+    }
+  }
+  if (over?.findings) {
+    for (const [k, v] of Object.entries(over.findings)) {
+      if (typeof v === 'string') mergedFindings[k] = v;
+    }
+  }
   return {
-    sheetTitle: over.sheetTitle ?? base.sheetTitle,
-    sheetSubtitle: over.sheetSubtitle ?? base.sheetSubtitle,
-    triggerLabel: over.triggerLabel ?? base.triggerLabel,
-    statusLabels: over.statusLabels ?? base.statusLabels,
-    sections: over.sections ?? base.sections,
-    fields: { ...base.fields, ...over.fields },
-    dimensions: over.dimensions ?? base.dimensions,
-    dimensionHints: base.dimensionHints,
-    strategies: { ...base.strategies, ...over.strategies },
-    findings: base.findings,
+    sheetTitle: over?.sheetTitle ?? extras?.sheetTitle ?? base.sheetTitle,
+    sheetSubtitle: over?.sheetSubtitle ?? extras?.sheetSubtitle ?? base.sheetSubtitle,
+    triggerLabel: over?.triggerLabel ?? extras?.triggerLabel ?? base.triggerLabel,
+    statusLabels: { ...base.statusLabels, ...extras?.statusLabels, ...over?.statusLabels },
+    sections: { ...base.sections, ...extras?.sections, ...over?.sections },
+    fields: { ...base.fields, ...extras?.fields, ...over?.fields },
+    dimensions: { ...base.dimensions, ...extras?.dimensions, ...over?.dimensions },
+    dimensionHints: { ...base.dimensionHints, ...extras?.dimensionHints, ...over?.dimensionHints },
+    strategies: { ...base.strategies, ...extras?.strategies, ...over?.strategies },
+    findings: mergedFindings,
   };
 }
 
@@ -1050,9 +773,10 @@ export function getLocalizedQualityFindingMessage(
 }
 
 export function formatTargetLanguageName(code: GenLanguageCode, uiLanguage: string): string {
-  if (code === 'auto') return uiLanguage === 'fr' ? 'Auto' : 'Auto';
+  const canonicalUi = resolveCanonicalLocale(uiLanguage);
+  if (code === 'auto') return AUTO_LANGUAGE_LABELS[canonicalLanguage(canonicalUi)] ?? 'Auto';
   try {
-    return new Intl.DisplayNames([uiLanguage], { type: 'language' }).of(code) ?? code.toUpperCase();
+    return new Intl.DisplayNames([canonicalUi], { type: 'language' }).of(code) ?? code.toUpperCase();
   } catch {
     return code.toUpperCase();
   }

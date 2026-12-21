@@ -1,5 +1,10 @@
+import { canonicalLanguage, resolveCanonicalLocale } from '../i18n/localeRegistry';
+import { EXTRA_BIO_CAPTION_TEMPLATES, applyNameToBioTemplateContent } from '../i18n/bioCaptionTemplates';
+
 export type BioCaptionKind = 'bio' | 'caption';
-export type BioCaptionLanguage = 'en' | 'fr' | 'ar';
+export type BioCaptionLanguage = 'en' | 'fr' | 'ar' | (string & {});
+
+export { applyNameToBioTemplateContent };
 
 export interface BioCaptionTemplate {
   id: string;
@@ -10,7 +15,7 @@ export interface BioCaptionTemplate {
   content: string;
 }
 
-const TEMPLATE_CATALOG: Record<BioCaptionLanguage, BioCaptionTemplate[]> = {
+const TEMPLATE_CATALOG: Record<string, BioCaptionTemplate[]> = {
   en: [
     { id: 'bio-personal', kind: 'bio', category: 'personal', title: 'Personal intro', description: 'A friendly profile introduction', content: '✦ A little about me\n☀ Sharing what I love\n✉ Say hello anytime' },
     { id: 'bio-creator', kind: 'bio', category: 'creator', title: 'Content creator', description: 'For creators and communities', content: '🎬 Creating • Inspiring • Connecting\nNew posts every week\n↓ Explore my latest work' },
@@ -44,13 +49,15 @@ const TEMPLATE_CATALOG: Record<BioCaptionLanguage, BioCaptionTemplate[]> = {
     { id: 'caption-engagement', kind: 'caption', category: 'creator', title: 'ابدأ النقاش', description: 'دعوة المتابعين للتفاعل', content: 'حان دوركم! 💬\n\nماذا تختارون: A أم B؟\nشاركونا في التعليقات.' },
     { id: 'caption-announcement', kind: 'caption', category: 'business', title: 'إعلان', description: 'مشاركة خبر أو تحديث', content: '📣 لدينا خبر جديد!\n\n[اكتب إعلانك هنا]\n\nاحفظ المنشور حتى لا تفوتك التفاصيل.' },
   ],
+  ...EXTRA_BIO_CAPTION_TEMPLATES,
 };
 
 export const DECORATIVE_SEPARATORS = ['• • •', '✦ ─ ✦', '━━━━━━━━', '♡ ┈ ♡', '✧･ﾟ: *✧･ﾟ:*', '➳ ───', '⋆｡°✩', '│ • │'];
 
 export function getBioCaptionTemplates(language: string, kind?: BioCaptionKind): BioCaptionTemplate[] {
-  const selectedLanguage: BioCaptionLanguage = language in TEMPLATE_CATALOG ? language as BioCaptionLanguage : 'en';
-  return TEMPLATE_CATALOG[selectedLanguage].filter((template) => !kind || template.kind === kind);
+  const dataLang = canonicalLanguage(resolveCanonicalLocale(language));
+  const selectedTemplates = TEMPLATE_CATALOG[dataLang] || TEMPLATE_CATALOG.en;
+  return selectedTemplates.filter((template) => !kind || template.kind === kind);
 }
 
 export function countBioCaptionCharacters(value: string): number {

@@ -17,6 +17,9 @@ import {
   getRecentlyUsedGenerators,
 } from '../services/generatorDiscovery';
 import { getTextDirection } from '../utils/locale';
+import { canonicalLanguage as toDataKey, resolveCanonicalLocale } from '../i18n/localeRegistry';
+import { CATALOG_MANIFEST } from '../data/catalog/catalogManifest';
+import { GeneratorGlyph } from '../components/GeneratorGlyph';
 
 interface GeneratorsListViewProps {
   onNavigate: (view: string, generatorId?: GeneratorId | string) => void;
@@ -44,7 +47,7 @@ interface CatalogueLocaleCopy {
   categories: Record<string, string>;
 }
 
-const CATALOGUE_COPY: Partial<Record<LanguageCode, CatalogueLocaleCopy>> = {
+const CATALOGUE_COPY: Partial<Record<string, CatalogueLocaleCopy>> = {
   en: {
     eyebrow: 'Complete catalogue of',
     title: 'All Name Generators',
@@ -638,12 +641,13 @@ export const GeneratorsListView: React.FC<GeneratorsListViewProps> = ({
     }
   }, [initialCategory]);
 
-  const t = CATALOGUE_COPY[language] || EN_COPY;
-  const discoveryLabels = getGeneratorDiscoveryLabels(language);
-  const shellLabels = getShellLabels(language);
+  const canonicalLanguage = resolveCanonicalLocale(language);
+  const t = CATALOGUE_COPY[toDataKey(canonicalLanguage)] || EN_COPY;
+  const discoveryLabels = getGeneratorDiscoveryLabels(canonicalLanguage);
+  const shellLabels = getShellLabels(canonicalLanguage);
   const categoryLabel = (id: string) =>
     shellLabels.families[id as keyof typeof shellLabels.families] ||
-    t.categories[id] ||
+    (t.categories as Record<string, string>)[id] ||
     shellLabels.families.all;
 
   const recentGenerators = useMemo(
@@ -745,24 +749,90 @@ export const GeneratorsListView: React.FC<GeneratorsListViewProps> = ({
     setSortMode('relevance');
   };
 
+  const familyAccentVar: Record<string, string> = {
+    fantasy: 'var(--nf-fam-fantasy)',
+    business: 'var(--nf-fam-business)',
+    creative: 'var(--nf-fam-creative)',
+    innovation: 'var(--nf-fam-innovation)',
+  };
+
   return (
-    <div dir={dir} lang={language} className="nf-page nf-page-layout nf-catalog py-10 sm:py-12 space-y-8">
-      <header className="nf-page-header text-center max-w-3xl mx-auto">
-        <p className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--nf-accent-ink)]">
-          {t.eyebrow} {ALL_GENERATORS_LIST.length} {t.generatorWord}
-        </p>
-        <h1 className="nf-animated-heading text-3xl sm:text-5xl font-black tracking-tight leading-tight">
-          {t.title}
-        </h1>
-        <p className="text-sm sm:text-base text-[var(--nf-muted)] leading-relaxed">{t.description}</p>
+    <div dir={dir} lang={language} className="nf-page nf-page-layout nf-catalog py-8 sm:py-12 space-y-8">
+      {/* Editorial Catalog Header */}
+      <header className="nf-page-header flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-[var(--nf-border)] pb-8">
+        <div className="space-y-2.5 max-w-3xl">
+          <h1 className="nf-animated-heading text-3xl sm:text-5xl font-bold tracking-tight leading-tight">
+            {t.title}
+          </h1>
+          <p className="text-sm sm:text-base text-[var(--nf-muted)] leading-relaxed">{t.description}</p>
+        </div>
+
+        <div className="flex items-center gap-5 shrink-0">
+          <div className="text-end">
+            <div
+              className="text-3xl sm:text-4xl font-bold text-[var(--nf-ink)] tabular-nums leading-none"
+              style={{ fontFamily: 'var(--nf-font-display)' }}
+            >
+              {ALL_GENERATORS_LIST.length}
+            </div>
+            <div className="font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--nf-subtle)] mt-1">
+              {t.generatorWord}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const pool = filtered.length > 0 ? filtered : ALL_GENERATORS_LIST;
+              const randomGen = pool[Math.floor(Math.random() * pool.length)];
+              onNavigate('generator-detail', randomGen.id);
+            }}
+            className="nf-category-random nf-btn-secondary px-4 py-2.5 text-xs font-semibold flex items-center gap-2 cursor-pointer"
+            title={t.randomTitle}
+          >
+            <Dices className="w-4 h-4 text-[var(--nf-accent-ink)]" aria-hidden="true" />
+            <span>{t.random}</span>
+          </button>
+        </div>
       </header>
 
+      {/* Editorial Cross-Link to the Taxonomy Index (uses <section>/<button>, preserving exact 234 <article> count) */}
       <section
-        className="nf-catalog-filters nf-panel p-4 sm:p-5 space-y-4"
+        aria-label={
+          language === 'fr'
+            ? `Index des ${CATALOG_MANIFEST.totalCategories.toLocaleString('fr-FR')} catégories`
+            : `${CATALOG_MANIFEST.totalCategories.toLocaleString('en-US')}-Category Index`
+        }
+        className="border border-[var(--nf-border)] bg-[var(--nf-surface)] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+      >
+        <div className="min-w-0">
+          <p className="text-sm text-[var(--nf-ink)] font-semibold">
+            {language === 'fr'
+              ? `Explorez nos ${CATALOG_MANIFEST.totalCategories.toLocaleString('fr-FR')} catégories thématiques reliées aux ${ALL_GENERATORS_LIST.length} générateurs actifs.`
+              : `Explore all ${CATALOG_MANIFEST.totalCategories.toLocaleString('en-US')} thematic categories mapped to our ${ALL_GENERATORS_LIST.length} live generators.`}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => onNavigate('categories')}
+          className="nf-btn-secondary px-4 py-2 text-xs font-semibold inline-flex items-center gap-2 shrink-0 cursor-pointer"
+        >
+          <span>
+            {language === 'fr'
+              ? `Ouvrir l’index (${CATALOG_MANIFEST.totalCategories.toLocaleString('fr-FR')})`
+              : `Open index (${CATALOG_MANIFEST.totalCategories.toLocaleString('en-US')})`}
+          </span>
+          <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" aria-hidden="true" />
+        </button>
+      </section>
+
+      {/* Architectural Filter Instrument Bar */}
+      <section
+        className="nf-catalog-filters nf-surface rounded-[var(--nf-radius-card)] overflow-hidden"
         aria-label={t.search}
       >
-        <div className="nf-catalog-filter-top flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="relative w-full lg:w-80">
+        {/* Row 1: Search & Family Tabs cleanly separated */}
+        <div className="p-4 sm:p-5 space-y-4">
+          <div className="relative w-full">
             <Search
               className="w-4 h-4 text-[var(--nf-subtle)] absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
@@ -773,35 +843,21 @@ export const GeneratorsListView: React.FC<GeneratorsListViewProps> = ({
               placeholder={t.search}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className={`nf-input w-full ps-10 ${search ? 'pe-9' : 'pe-3'} text-sm`}
+              className={`nf-input w-full h-11 ps-10 ${search ? 'pe-9' : 'pe-3'} text-sm`}
             />
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch('')}
                 aria-label={t.clear}
-                className="absolute end-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-[var(--nf-subtle)] hover:text-[var(--nf-ink)] hover:bg-[var(--nf-surface-muted)] transition cursor-pointer"
+                className="absolute end-2.5 top-1/2 -translate-y-1/2 p-1 rounded-[var(--nf-radius-sm)] text-[var(--nf-subtle)] hover:text-[var(--nf-ink)] hover:bg-[var(--nf-surface-muted)] transition cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             )}
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap w-full lg:w-auto lg:justify-end">
-            <button
-              type="button"
-              onClick={() => {
-                const pool = filtered.length > 0 ? filtered : ALL_GENERATORS_LIST;
-                const randomGen = pool[Math.floor(Math.random() * pool.length)];
-                onNavigate('generator-detail', randomGen.id);
-              }}
-              className="nf-category-random nf-btn-random px-3.5 py-2 text-xs flex items-center gap-1.5 cursor-pointer"
-              title={t.randomTitle}
-            >
-              <Dices className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{t.random}</span>
-            </button>
-
+          <div className="flex items-center gap-2 flex-wrap">
             {GENERATOR_FAMILIES_CONFIG.map((cat) => {
               const active = selectedCategory === cat.id;
               return (
@@ -810,19 +866,31 @@ export const GeneratorsListView: React.FC<GeneratorsListViewProps> = ({
                   type="button"
                   onClick={() => setSelectedCategory(cat.id)}
                   aria-pressed={active}
-                  className={`nf-category-filter px-3.5 py-2 text-xs flex items-center gap-1.5 cursor-pointer ${
-                    active ? 'nf-btn-primary' : 'nf-btn-secondary'
+                  className={`nf-category-filter px-3.5 py-2 text-xs font-semibold flex items-center gap-2 cursor-pointer transition rounded-[var(--nf-radius-sm)] border ${
+                    active
+                      ? 'nf-btn-primary border-[var(--nf-primary)]'
+                      : 'bg-[var(--nf-surface-muted)] text-[var(--nf-ink)] border-[var(--nf-border)] hover:border-[var(--nf-border-strong)]'
                   }`}
                 >
-                  <span aria-hidden="true">{cat.icon}</span>
+                  {cat.id !== 'all' && (
+                    <span
+                      className="inline-block w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: active ? 'var(--nf-primary-ink)' : (familyAccentVar[cat.id] || 'var(--nf-accent)') }}
+                      aria-hidden="true"
+                    />
+                  )}
                   <span>{categoryLabel(cat.id)}</span>
+                  <span className={`font-mono text-[10px] tabular-nums ${active ? 'opacity-80' : 'text-[var(--nf-subtle)]'}`}>
+                    {cat.count}
+                  </span>
                 </button>
               );
             })}
           </div>
         </div>
 
-        <div className="nf-catalog-filter-options flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        {/* Row 2: Secondary facets & live counter */}
+        <div className="nf-catalog-filter-options px-4 sm:px-5 py-3.5 bg-[var(--nf-surface-muted)] border-t border-[var(--nf-border)] flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
             <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--nf-muted)]">
               <span>{discoveryLabels.themeLabel}</span>
@@ -852,10 +920,8 @@ export const GeneratorsListView: React.FC<GeneratorsListViewProps> = ({
                 <option value="procedural">{discoveryLabels.modeProcedural}</option>
               </select>
             </label>
-          </div>
 
-          <div className="flex flex-wrap items-center justify-between lg:justify-end gap-4">
-            <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--nf-muted)] cursor-pointer">
+            <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--nf-muted)] cursor-pointer ps-1">
               <input
                 type="checkbox"
                 checked={searchInDescriptions}
@@ -864,7 +930,9 @@ export const GeneratorsListView: React.FC<GeneratorsListViewProps> = ({
               />
               <span>{t.searchDescriptions}</span>
             </label>
+          </div>
 
+          <div className="flex flex-wrap items-center justify-between xl:justify-end gap-4">
             <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--nf-muted)]">
               <span>{t.sortLabel}</span>
               <select
@@ -876,38 +944,35 @@ export const GeneratorsListView: React.FC<GeneratorsListViewProps> = ({
                 <option value="alphabetical">{t.sortAlphabetical}</option>
               </select>
             </label>
-          </div>
-        </div>
 
-        <div
-          className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--nf-border)] pt-3 text-xs text-[var(--nf-muted)] font-medium"
-          aria-live="polite"
-        >
-          <span>
-            {t.shown} <strong className="text-[var(--nf-ink)] font-bold tabular-nums">{filtered.length}</strong> {t.of}{' '}
-            <span className="tabular-nums">{ALL_GENERATORS_LIST.length}</span> {t.generatorWord}
-          </span>
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="nf-btn-ghost px-3 py-1.5 text-xs text-[var(--nf-accent-ink)] cursor-pointer"
-            >
-              {t.reset}
-            </button>
-          )}
+            <div className="flex items-center gap-3 text-xs text-[var(--nf-muted)] font-medium" aria-live="polite">
+              <span>
+                {t.shown} <strong className="text-[var(--nf-ink)] font-bold tabular-nums">{filtered.length}</strong> {t.of}{' '}
+                <span className="tabular-nums">{ALL_GENERATORS_LIST.length}</span> {t.generatorWord}
+              </span>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="nf-btn-ghost px-2.5 py-1 text-xs text-[var(--nf-accent-ink)] cursor-pointer"
+                >
+                  {t.reset}
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       </section>
 
       {/* Discovery Shelves (shown before filtering so active search prioritizes instant matches;
           intentionally uses <section>/<button> rather than <article> to keep the 234 catalog grid clean) */}
       {!hasActiveFilters && (
-        <div className="space-y-6">
+        <div className="space-y-8">
           {recentGenerators.length > 0 && (
-            <section className="nf-panel p-5 space-y-3" aria-label={discoveryLabels.recentTitle}>
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="text-sm font-extrabold text-[var(--nf-ink)] flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-[var(--nf-accent-ink)]" aria-hidden="true" />
+            <section className="space-y-3" aria-label={discoveryLabels.recentTitle}>
+              <div className="flex flex-wrap items-baseline justify-between gap-2 pb-2 border-b border-[var(--nf-border)]">
+                <h2 className="font-mono text-xs font-bold uppercase tracking-[0.12em] text-[var(--nf-ink)] flex items-center gap-2">
+                  <Clock className="w-3.5 h-3.5 text-[var(--nf-accent-ink)]" aria-hidden="true" />
                   <span>{discoveryLabels.recentTitle}</span>
                 </h2>
                 <span className="text-xs text-[var(--nf-muted)]">{discoveryLabels.recentSubtitle}</span>
@@ -918,71 +983,89 @@ export const GeneratorsListView: React.FC<GeneratorsListViewProps> = ({
                     key={gen.id}
                     type="button"
                     onClick={() => onNavigate('generator-detail', gen.id)}
-                    className="nf-surface p-3.5 text-start flex items-center gap-3 hover:border-[var(--nf-primary)] transition cursor-pointer"
+                    className="nf-surface p-3.5 rounded-[var(--nf-radius-control)] text-start flex items-center gap-3 hover:border-[var(--nf-primary)] transition cursor-pointer group"
                   >
-                    <span className="text-2xl leading-none shrink-0" aria-hidden="true">{gen.icon}</span>
+                    <span
+                      className="w-9 h-9 shrink-0 rounded-[var(--nf-radius-control)] border border-[var(--nf-border)] bg-[var(--nf-surface-muted)] flex items-center justify-center group-hover:border-[var(--nf-accent)] transition"
+                      style={{ color: familyAccentVar[gen.category] || 'var(--nf-accent-ink)' }}
+                      aria-hidden="true"
+                    >
+                      <GeneratorGlyph id={gen.id} category={gen.category} className="w-4 h-4" />
+                    </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-bold text-[var(--nf-ink)]">
+                      <span className="block truncate text-sm font-bold text-[var(--nf-ink)] group-hover:text-[var(--nf-accent-ink)] transition">
                         {getLocalizedGeneratorShortTitle(gen.id, language, gen.shortTitle)}
                       </span>
                       <span className="block truncate text-[11px] text-[var(--nf-muted)]">
                         {categoryLabel(gen.category)}
                       </span>
                     </span>
-                    <ArrowRight className="w-3.5 h-3.5 text-[var(--nf-subtle)] shrink-0" aria-hidden="true" />
+                    <ArrowRight className="w-3.5 h-3.5 text-[var(--nf-subtle)] group-hover:text-[var(--nf-ink)] shrink-0 rtl:rotate-180" aria-hidden="true" />
                   </button>
                 ))}
               </div>
             </section>
           )}
 
-          <section className="nf-panel p-5 space-y-4" aria-label={discoveryLabels.featuredTitle}>
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-sm font-extrabold text-[var(--nf-ink)] flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-[var(--nf-accent-ink)]" aria-hidden="true" />
+          {/* Editorial Highlight Shelves & Family Directory */}
+          <section className="space-y-4" aria-label={discoveryLabels.featuredTitle}>
+            <div className="flex flex-wrap items-baseline justify-between gap-2 pb-2 border-b border-[var(--nf-border)]">
+              <h2 className="font-mono text-xs font-bold uppercase tracking-[0.12em] text-[var(--nf-ink)] flex items-center gap-2">
+                <Sparkles className="w-3.5 h-3.5 text-[var(--nf-accent-ink)]" aria-hidden="true" />
                 <span>{discoveryLabels.featuredTitle}</span>
               </h2>
               <span className="text-xs text-[var(--nf-muted)]">{discoveryLabels.featuredSubtitle}</span>
             </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {featuredGenerators.map((gen) => (
                 <button
                   key={gen.id}
                   type="button"
                   onClick={() => onNavigate('generator-detail', gen.id)}
-                  className="nf-surface p-4 text-start flex items-start gap-3 hover:border-[var(--nf-primary)] transition cursor-pointer"
+                  className="nf-surface p-4 rounded-[var(--nf-radius-control)] text-start flex items-start gap-3 hover:border-[var(--nf-border-strong)] transition cursor-pointer group"
                 >
-                  <span className="text-2xl leading-none shrink-0 mt-0.5" aria-hidden="true">{gen.icon}</span>
+                  <span
+                    className="w-9 h-9 shrink-0 mt-0.5 rounded-[var(--nf-radius-control)] border border-[var(--nf-border)] bg-[var(--nf-surface-muted)] flex items-center justify-center group-hover:border-[var(--nf-accent)] transition"
+                    style={{ color: familyAccentVar[gen.category] || 'var(--nf-accent-ink)' }}
+                    aria-hidden="true"
+                  >
+                    <GeneratorGlyph id={gen.id} category={gen.category} className="w-4 h-4" />
+                  </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-bold text-[var(--nf-ink)]">
+                    <span className="block truncate text-sm font-bold text-[var(--nf-ink)] group-hover:text-[var(--nf-accent-ink)] transition">
                       {getLocalizedGeneratorTitle(gen.id, language, gen.title)}
                     </span>
                     <span className="mt-0.5 block text-xs text-[var(--nf-muted)] line-clamp-2">
                       {getLocalizedGeneratorDescription(gen, language)}
                     </span>
                   </span>
-                  <ArrowRight className="w-3.5 h-3.5 text-[var(--nf-subtle)] shrink-0 mt-1" aria-hidden="true" />
+                  <ArrowRight className="w-3.5 h-3.5 text-[var(--nf-subtle)] group-hover:text-[var(--nf-ink)] shrink-0 mt-1 rtl:rotate-180" aria-hidden="true" />
                 </button>
               ))}
             </div>
 
-            <div className="pt-2 border-t border-[var(--nf-border)]">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--nf-subtle)] mb-2.5">
+            <div className="pt-3">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--nf-subtle)] mb-2.5">
                 {discoveryLabels.familiesTitle}
               </p>
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 {familySummaries.map((fam) => (
                   <button
                     key={fam.id}
                     type="button"
                     onClick={() => setSelectedCategory(fam.id)}
-                    className="nf-surface px-3.5 py-2.5 text-start flex items-center justify-between gap-2 hover:border-[var(--nf-primary)] transition cursor-pointer"
+                    className="nf-panel px-4 py-3 rounded-[var(--nf-radius-md)] text-start flex items-center justify-between gap-2 hover:border-[var(--nf-border-strong)] transition cursor-pointer"
                   >
-                    <span className="flex items-center gap-2 min-w-0">
-                      <span aria-hidden="true">{fam.icon}</span>
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className="inline-block w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: familyAccentVar[fam.id] || 'var(--nf-accent)' }}
+                        aria-hidden="true"
+                      />
                       <span className="text-xs font-bold text-[var(--nf-ink)] truncate">{categoryLabel(fam.id)}</span>
                     </span>
-                    <span className="text-xs font-bold text-[var(--nf-accent-ink)] tabular-nums shrink-0">
+                    <span className="font-mono text-xs font-bold text-[var(--nf-accent-ink)] tabular-nums shrink-0">
                       {fam.actualCount}
                     </span>
                   </button>
@@ -993,22 +1076,32 @@ export const GeneratorsListView: React.FC<GeneratorsListViewProps> = ({
         </div>
       )}
 
+      {/* Main 234-Generator Directory Grid */}
       <div className="nf-generator-grid">
         {filtered.map((gen) => (
           <article
             key={gen.id}
-            className="nf-generator-card nf-surface group p-5 sm:p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--nf-primary)] flex flex-col"
+            className="nf-generator-card nf-surface group p-5 transition-colors duration-150 hover:border-[var(--nf-border-strong)] flex flex-col justify-between"
           >
             <div>
-              <div className="flex items-center justify-between gap-3 mb-3.5">
-                <span className="text-3xl leading-none transition-transform group-hover:scale-105" aria-hidden="true">
-                  {gen.icon}
+              <div className="flex items-center justify-between gap-3 mb-3">
+                <span
+                  className="w-9 h-9 shrink-0 rounded-[var(--nf-radius-control)] border border-[var(--nf-border)] bg-[var(--nf-surface-muted)] flex items-center justify-center group-hover:border-[var(--nf-accent)] transition"
+                  style={{ color: familyAccentVar[gen.category] || 'var(--nf-accent-ink)' }}
+                  aria-hidden="true"
+                >
+                  <GeneratorGlyph id={gen.id} category={gen.category} className="w-4 h-4" />
                 </span>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--nf-accent-ink)] text-end">
-                  {categoryLabel(gen.category)}
+                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--nf-muted)] text-end truncate">
+                  <span
+                    className="inline-block w-1.5 h-1.5 rounded-full shrink-0"
+                    style={{ backgroundColor: familyAccentVar[gen.category] || 'var(--nf-accent)' }}
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">{categoryLabel(gen.category)}</span>
                 </span>
               </div>
-              <h2 className="nf-generator-card-title text-lg font-extrabold text-[var(--nf-ink)] mb-2">
+              <h2 className="nf-generator-card-title text-base font-bold text-[var(--nf-ink)] mb-1.5 leading-snug">
                 {getLocalizedGeneratorTitle(gen.id, language, gen.title)}
               </h2>
               <p className="nf-generator-card-description text-xs text-[var(--nf-muted)] leading-relaxed line-clamp-3">
@@ -1016,14 +1109,17 @@ export const GeneratorsListView: React.FC<GeneratorsListViewProps> = ({
               </p>
             </div>
 
-            <div className="nf-generator-card-footer mt-auto pt-4 border-t border-[var(--nf-border)] flex items-center justify-end">
+            <div className="nf-generator-card-footer mt-auto pt-3.5 mt-4 border-t border-[var(--nf-border)] flex items-center justify-between gap-2">
+              <span className="font-mono text-[10px] text-[var(--nf-subtle)] truncate">
+                /{gen.id}
+              </span>
               <button
                 type="button"
                 onClick={() => onNavigate('generator-detail', gen.id)}
-                className="nf-card-action nf-btn-primary py-2 px-4 text-xs flex items-center gap-1.5 cursor-pointer"
+                className="nf-card-action text-xs font-semibold text-[var(--nf-accent-ink)] hover:text-[var(--nf-ink)] inline-flex items-center gap-1 cursor-pointer shrink-0 transition"
               >
                 <span>{t.forge}</span>
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" aria-hidden="true" />
               </button>
             </div>
           </article>
@@ -1033,7 +1129,7 @@ export const GeneratorsListView: React.FC<GeneratorsListViewProps> = ({
       {filtered.length === 0 && (
         <div className="nf-catalog-empty nf-panel border-dashed px-5 py-14 text-center text-[var(--nf-muted)] space-y-5">
           <div>
-            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--nf-surface)] border border-[var(--nf-border)] text-[var(--nf-subtle)]">
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-[var(--nf-radius-md)] bg-[var(--nf-surface)] border border-[var(--nf-border)] text-[var(--nf-subtle)]">
               <Search className="h-5 w-5" aria-hidden="true" />
             </div>
             <p className="text-sm">{search ? `${t.empty} “${search}”.` : t.empty}</p>
@@ -1047,7 +1143,7 @@ export const GeneratorsListView: React.FC<GeneratorsListViewProps> = ({
           </div>
 
           <div className="pt-4 border-t border-[var(--nf-border)] max-w-xl mx-auto">
-            <p className="text-xs font-bold uppercase tracking-wider text-[var(--nf-subtle)] mb-3">
+            <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--nf-subtle)] mb-3">
               {discoveryLabels.suggestionsTitle}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2">
@@ -1058,7 +1154,7 @@ export const GeneratorsListView: React.FC<GeneratorsListViewProps> = ({
                   onClick={() => onNavigate('generator-detail', gen.id)}
                   className="nf-btn-secondary px-3 py-1.5 text-xs flex items-center gap-1.5 cursor-pointer"
                 >
-                  <span aria-hidden="true">{gen.icon}</span>
+                  <GeneratorGlyph id={gen.id} category={gen.category} className="w-3.5 h-3.5 shrink-0" />
                   <span>{getLocalizedGeneratorShortTitle(gen.id, language, gen.shortTitle)}</span>
                 </button>
               ))}

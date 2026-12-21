@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useGeneratorLocalization } from '../hooks/useGeneratorLocalization';
 import {
-  Sparkles,
   ArrowRight,
   Shield,
   Zap,
@@ -15,13 +14,13 @@ import {
   Layers,
   Award,
   HelpCircle,
-  TrendingUp,
   Lock,
   Dices,
   RefreshCw,
   X,
 } from 'lucide-react';
 import { ALL_GENERATORS_LIST, GENERATOR_FAMILIES_CONFIG, GENERATORS_METADATA } from '../data/generators';
+import { CATALOG_MANIFEST } from '../data/catalog/catalogManifest';
 import { GeneratedName, GeneratorId, SavedNameEntry } from '../types';
 import { getSavedNames, subscribeToStorage } from '../services/storage';
 import { getAppSettings, resolveGenerationLanguage, subscribeToSettings } from '../services/settings';
@@ -30,9 +29,13 @@ import { getShellLabels } from '../i18n/shell';
 import { getStudioLabel } from '../i18n/studio';
 import { getLocalizedStyleLabel } from '../i18n/styleLabels';
 import { NameCard } from '../components/NameCard';
+import { GeneratorGlyph } from '../components/GeneratorGlyph';
 import { normalizeSearchText } from '../services/search';
 import { copyToClipboard } from '../utils/clipboard';
 import { getTextDirection } from '../utils/locale';
+import { canonicalLanguage, resolveCanonicalLocale } from '../i18n/localeRegistry';
+import westernMesaDusk from '../assets/images/western_mesa_dusk_1797681924643.jpg';
+import coffeehouseAtelierDesk from '../assets/images/coffeehouse_atelier_desk_1797681924768.jpg';
 
 interface HomeViewProps {
   onNavigate: (view: string, generatorId?: GeneratorId | string) => void;
@@ -61,8 +64,10 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
   const [quickResults, setQuickResults] = useState<GeneratedName[]>([]);
   const [quickGenerating, setQuickGenerating] = useState(false);
 
-  const t = getTranslations(settings.language);
-  const shellLabels = getShellLabels(settings.language);
+  const canonicalLang = resolveCanonicalLocale(settings.language);
+  const dataLang = canonicalLanguage(canonicalLang);
+  const t = getTranslations(canonicalLang);
+  const shellLabels = getShellLabels(canonicalLang);
   const familyLabels = shellLabels.families;
 
   const quickForgeCopy: Record<string, { badge: string; title: string; description: string; regenerate: string; categories: string[]; random?: string; randomTitle?: string }> = {
@@ -95,7 +100,8 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
     bn: { badge: 'দ্রুত নাম নির্মাণ', title: 'এক ক্লিকে NameForge চেষ্টা করুন', description: 'একটি জগৎ বেছে নিন, ঐচ্ছিক কীওয়ার্ড দিন এবং মুহূর্তেই ৩টি পরিচয় গড়ে নিন।', regenerate: 'আবার গড়ুন', categories: ['ব্র্যান্ড ও ব্যবসা', 'ফ্যান্টাসি ও বীর', 'স্টার্টআপ ও প্রযুক্তি', 'ড্রাগন ও পুরাণ', 'শিশুর নাম', 'গেমারট্যাগ', 'রেস্তোরাঁ ও ক্যাফে', 'এআই এজেন্ট'] },
     nb: { badge: 'RASK NAVNESMIE', title: 'Prøv NameForge med ett klikk', description: 'Velg et univers, skriv inn et valgfritt nøkkelord og smi 3 identiteter umiddelbart.', regenerate: 'Smi på nytt', categories: ['Merkevare og forretning', 'Fantasy og helter', 'Oppstart og teknologi', 'Drager og myter', 'Barnenavn', 'Gamertags', 'Restaurant og kafé', 'KI-agent'] },
   };
-  const quickCopy = quickForgeCopy[settings.language] || quickForgeCopy.en;
+  const quickCopy: { badge: string; title: string; description: string; regenerate: string; categories: string[]; random?: string; randomTitle?: string } =
+    quickForgeCopy[dataLang] || quickForgeCopy.en;
 
   const homeCtaCopy: Record<string, { title: string; description: string; browse: string; favorites: string }> = {
     en: { title: 'Ready to forge the perfect name for your project?', description: `Explore our ${ALL_GENERATORS_LIST.length} themed generators and save your favorite creations to private collections.`, browse: `Explore all ${ALL_GENERATORS_LIST.length} generators`, favorites: 'View my favorites' },
@@ -127,7 +133,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
     bn: { title: 'আপনার প্রকল্পের জন্য নিখুঁত নাম গড়তে প্রস্তুত?', description: `আমাদের ${ALL_GENERATORS_LIST.length}টি থিমভিত্তিক জেনারেটর ঘুরে দেখুন এবং প্রিয় সৃষ্টিগুলো ব্যক্তিগত সংগ্রহে সংরক্ষণ করুন।`, browse: `সব ${ALL_GENERATORS_LIST.length}টি জেনারেটর দেখুন`, favorites: 'আমার প্রিয়গুলো দেখুন' },
     nb: { title: 'Klar til å smi det perfekte navnet til prosjektet ditt?', description: `Utforsk våre ${ALL_GENERATORS_LIST.length} tematiske generatorer og lagre favorittskapelsene dine i private samlinger.`, browse: `Utforsk alle ${ALL_GENERATORS_LIST.length} generatorene`, favorites: 'Se favorittene mine' },
   };
-  const homeCta = homeCtaCopy[settings.language] || homeCtaCopy.en;
+  const homeCta = homeCtaCopy[dataLang] || homeCtaCopy.en;
 
   const faqUi: Record<string, { badge: string; title: string; description: string; all: string; general: string; features: string; technical: string; legal: string }> = {
     fr: { badge: 'RÉPONSES CLAIRES & HONNÊTES', title: 'Foire aux questions', description: 'Tout ce que vous devez savoir sur le moteur, les usages légaux et vos données.', all: 'Toutes les questions (18)', general: 'Principes généraux', features: 'Fonctionnalités', technical: 'Technique & vie privée', legal: 'Aspects légaux & marques' },
@@ -159,39 +165,42 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
     bn: { badge: 'স্পষ্ট ও সৎ উত্তর', title: 'সচরাচর জিজ্ঞাস্য', description: 'ইঞ্জিন, আইনি ব্যবহার এবং আপনার তথ্য সম্পর্কে যা কিছু জানা দরকার।', all: 'সব প্রশ্ন (১৮)', general: 'সাধারণ', features: 'বৈশিষ্ট্য', technical: 'প্রযুক্তি ও গোপনীয়তা', legal: 'আইন ও ট্রেডমার্ক' },
     nb: { badge: 'KLARE OG ÆRLIGE SVAR', title: 'Ofte stilte spørsmål', description: 'Alt du trenger å vite om motoren, juridisk bruk og dataene dine.', all: 'Alle spørsmål (18)', general: 'Generelt', features: 'Funksjoner', technical: 'Teknisk og personvern', legal: 'Juridisk og varemerker' },
   };
-  const faqLabels = faqUi[settings.language] || faqUi.en;
+  const faqLabels = faqUi[dataLang] || faqUi.en;
 
+  const catalogCountLabel = CATALOG_MANIFEST.totalCategories.toLocaleString(
+    dataLang === 'fr' || dataLang === 'ru' || dataLang === 'pl' ? 'fr-FR' : 'en-US'
+  );
   const homeSearchUi: Record<string, { title: string; featuredBadge: string; featuredTitle: string; catalog: string }> = {
-    en: { title: 'What would you like to name?', featuredBadge: 'FEATURED PICKS', featuredTitle: 'Popular Generators', catalog: `View the full catalog (${ALL_GENERATORS_LIST.length})` },
-    fr: { title: 'Quel univers souhaitez-vous nommer ?', featuredBadge: 'SÉLECTIONS À DÉCOUVRIR', featuredTitle: 'Générateurs populaires', catalog: `Voir tout le catalogue (${ALL_GENERATORS_LIST.length})` },
-    es: { title: '¿Qué te gustaría nombrar?', featuredBadge: 'SELECCIÓN DESTACADA', featuredTitle: 'Generadores populares', catalog: `Ver el catálogo completo (${ALL_GENERATORS_LIST.length})` },
-    de: { title: 'Was möchtest du benennen?', featuredBadge: 'EMPFOHLENE AUSWAHL', featuredTitle: 'Beliebte Generatoren', catalog: `Gesamten Katalog ansehen (${ALL_GENERATORS_LIST.length})` },
-    it: { title: 'Che cosa vorresti nominare?', featuredBadge: 'SCELTE IN EVIDENZA', featuredTitle: 'Generatori popolari', catalog: `Vedi il catalogo completo (${ALL_GENERATORS_LIST.length})` },
-    pt: { title: 'O que gostaria de nomear?', featuredBadge: 'SELEÇÕES EM DESTAQUE', featuredTitle: 'Geradores populares', catalog: `Ver catálogo completo (${ALL_GENERATORS_LIST.length})` },
-    ar: { title: 'ما الذي ترغب في اختيار اسم له؟', featuredBadge: 'اختيارات مميزة', featuredTitle: 'مولّدات شائعة', catalog: `عرض الفهرس الكامل (${ALL_GENERATORS_LIST.length})` },
-    tr: { title: 'Neye isim vermek istiyorsun?', featuredBadge: 'ÖNE ÇIKAN SEÇİMLER', featuredTitle: 'Popüler oluşturucular', catalog: `Tüm kataloğu gör (${ALL_GENERATORS_LIST.length})` },
-    ja: { title: '何に名前を付けますか？', featuredBadge: 'おすすめ', featuredTitle: '人気のジェネレーター', catalog: `カタログをすべて見る（${ALL_GENERATORS_LIST.length}）` },
-    ko: { title: '무엇의 이름을 만들고 싶으신가요?', featuredBadge: '추천 항목', featuredTitle: '인기 생성기', catalog: `전체 카탈로그 보기 (${ALL_GENERATORS_LIST.length})` },
-    zh: { title: '你想为哪些事物取名？', featuredBadge: '精选推荐', featuredTitle: '热门生成器', catalog: `查看完整目录（${ALL_GENERATORS_LIST.length}）` },
-    ru: { title: 'Для чего вы хотите придумать название?', featuredBadge: 'РЕКОМЕНДУЕМЫЕ ВАРИАНТЫ', featuredTitle: 'Популярные генераторы', catalog: `Весь каталог (${ALL_GENERATORS_LIST.length})` },
-    hi: { title: 'आप किस चीज़ का नाम रखना चाहते हैं?', featuredBadge: 'चुनिंदा विकल्प', featuredTitle: 'लोकप्रिय जनरेटर', catalog: `पूरा कैटलॉग देखें (${ALL_GENERATORS_LIST.length})` },
-    nl: { title: 'Wat wil je een naam geven?', featuredBadge: 'UITGELICHTE KEUZES', featuredTitle: 'Populaire generators', catalog: `Bekijk de volledige catalogus (${ALL_GENERATORS_LIST.length})` },
-    pl: { title: 'Czemu chcesz nadać nazwę?', featuredBadge: 'POLECANE WYBORY', featuredTitle: 'Popularne generatory', catalog: `Zobacz cały katalog (${ALL_GENERATORS_LIST.length})` },
-    sv: { title: 'Vad vill du hitta ett namn till?', featuredBadge: 'UTVALDA TIPS', featuredTitle: 'Populära generatorer', catalog: `Visa hela katalogen (${ALL_GENERATORS_LIST.length})` },
-    vi: { title: 'Bạn muốn đặt tên cho điều gì?', featuredBadge: 'LỰA CHỌN NỔI BẬT', featuredTitle: 'Công cụ tạo tên phổ biến', catalog: `Xem toàn bộ danh mục (${ALL_GENERATORS_LIST.length})` },
-    id: { title: 'Apa yang ingin Anda beri nama?', featuredBadge: 'PILIHAN UNGGULAN', featuredTitle: 'Generator populer', catalog: `Lihat katalog lengkap (${ALL_GENERATORS_LIST.length})` },
-    th: { title: 'คุณต้องการตั้งชื่อให้สิ่งใด?', featuredBadge: 'รายการแนะนำ', featuredTitle: 'เครื่องมือสร้างชื่อยอดนิยม', catalog: `ดูแค็ตตาล็อกทั้งหมด (${ALL_GENERATORS_LIST.length})` },
-    el: { title: 'Τι θα θέλατε να ονομάσετε;', featuredBadge: 'ΠΡΟΤΕΙΝΟΜΕΝΕΣ ΕΠΙΛΟΓΕΣ', featuredTitle: 'Δημοφιλείς γεννήτριες', catalog: `Προβολή πλήρους καταλόγου (${ALL_GENERATORS_LIST.length})` },
-    he: { title: 'למה תרצו לתת שם?', featuredBadge: 'בחירות מומלצות', featuredTitle: 'מחוללים פופולריים', catalog: `צפייה בקטלוג המלא (${ALL_GENERATORS_LIST.length})` },
-    cs: { title: 'Čemu chcete vymyslet název?', featuredBadge: 'DOPORUČENÝ VÝBĚR', featuredTitle: 'Oblíbené generátory', catalog: `Zobrazit celý katalog (${ALL_GENERATORS_LIST.length})` },
-    ro: { title: 'Pentru ce ai dori să găsești un nume?', featuredBadge: 'ALEGERI RECOMANDATE', featuredTitle: 'Generatoare populare', catalog: `Vezi catalogul complet (${ALL_GENERATORS_LIST.length})` },
-    da: { title: 'Hvad vil du finde et navn til?', featuredBadge: 'UDVALGTE FORSLAG', featuredTitle: 'Populære generatorer', catalog: `Se hele kataloget (${ALL_GENERATORS_LIST.length})` },
-    fi: { title: 'Mille haluaisit keksiä nimen?', featuredBadge: 'NOSTOT', featuredTitle: 'Suositut generaattorit', catalog: `Näytä koko luettelo (${ALL_GENERATORS_LIST.length})` },
-    uk: { title: 'Що б ви хотіли назвати?', featuredBadge: 'ВИБІР РЕДАКЦІЇ', featuredTitle: 'Популярні генератори', catalog: `Переглянути весь каталог (${ALL_GENERATORS_LIST.length})` },
-    bn: { title: 'আপনি কী নামকরণ করতে চান?', featuredBadge: 'বাছাই করা', featuredTitle: 'জনপ্রিয় জেনারেটর', catalog: `পুরো ক্যাটালগ দেখুন (${ALL_GENERATORS_LIST.length})` },
-    nb: { title: 'Hva vil du gi navn?', featuredBadge: 'UTVALGTE', featuredTitle: 'Populære generatorer', catalog: `Se hele katalogen (${ALL_GENERATORS_LIST.length})` },
+    en: { title: 'What would you like to name?', featuredBadge: 'FEATURED PICKS', featuredTitle: 'Popular Generators', catalog: `View the full catalog (${catalogCountLabel})` },
+    fr: { title: 'Quel univers souhaitez-vous nommer ?', featuredBadge: 'SÉLECTIONS À DÉCOUVRIR', featuredTitle: 'Générateurs populaires', catalog: `Voir tout le catalogue (${catalogCountLabel})` },
+    es: { title: '¿Qué te gustaría nombrar?', featuredBadge: 'SELECCIÓN DESTACADA', featuredTitle: 'Generadores populares', catalog: `Ver el catálogo completo (${catalogCountLabel})` },
+    de: { title: 'Was möchtest du benennen?', featuredBadge: 'EMPFOHLENE AUSWAHL', featuredTitle: 'Beliebte Generatoren', catalog: `Gesamten Katalog ansehen (${catalogCountLabel})` },
+    it: { title: 'Che cosa vorresti nominare?', featuredBadge: 'SCELTE IN EVIDENZA', featuredTitle: 'Generatori popolari', catalog: `Vedi il catalogo completo (${catalogCountLabel})` },
+    pt: { title: 'O que gostaria de nomear?', featuredBadge: 'SELEÇÕES EM DESTAQUE', featuredTitle: 'Geradores populares', catalog: `Ver catálogo completo (${catalogCountLabel})` },
+    ar: { title: 'ما الذي ترغب في اختيار اسم له؟', featuredBadge: 'اختيارات مميزة', featuredTitle: 'مولّدات شائعة', catalog: `عرض الفهرس الكامل (${catalogCountLabel})` },
+    tr: { title: 'Neye isim vermek istiyorsun?', featuredBadge: 'ÖNE ÇIKAN SEÇİMLER', featuredTitle: 'Popüler oluşturucular', catalog: `Tüm kataloğu gör (${catalogCountLabel})` },
+    ja: { title: '何に名前を付けますか？', featuredBadge: 'おすすめ', featuredTitle: '人気のジェネレーター', catalog: `カタログをすべて見る（${catalogCountLabel}）` },
+    ko: { title: '무엇의 이름을 만들고 싶으신가요?', featuredBadge: '추천 항목', featuredTitle: '인기 생성기', catalog: `전체 카탈로그 보기 (${catalogCountLabel})` },
+    zh: { title: '你想为哪些事物取名？', featuredBadge: '精选推荐', featuredTitle: '热门生成器', catalog: `查看完整目录（${catalogCountLabel}）` },
+    ru: { title: 'Для чего вы хотите придумать название?', featuredBadge: 'РЕКОМЕНДУЕМЫЕ ВАРИАНТЫ', featuredTitle: 'Популярные генераторы', catalog: `Весь каталог (${catalogCountLabel})` },
+    hi: { title: 'आप किस चीज़ का नाम रखना चाहते हैं?', featuredBadge: 'चुनिंदा विकल्प', featuredTitle: 'लोकप्रिय जनरेटर', catalog: `पूरा कैटलॉग देखें (${catalogCountLabel})` },
+    nl: { title: 'Wat wil je een naam geven?', featuredBadge: 'UITGELICHTE KEUZES', featuredTitle: 'Populaire generators', catalog: `Bekijk de volledige catalogus (${catalogCountLabel})` },
+    pl: { title: 'Czemu chcesz nadać nazwę?', featuredBadge: 'POLECANE WYBORY', featuredTitle: 'Popularne generatory', catalog: `Zobacz cały katalog (${catalogCountLabel})` },
+    sv: { title: 'Vad vill du hitta ett namn till?', featuredBadge: 'UTVALDA TIPS', featuredTitle: 'Populära generatorer', catalog: `Visa hela katalogen (${catalogCountLabel})` },
+    vi: { title: 'Bạn muốn đặt tên cho điều gì?', featuredBadge: 'LỰA CHỌN NỔI BẬT', featuredTitle: 'Công cụ tạo tên phổ biến', catalog: `Xem toàn bộ danh mục (${catalogCountLabel})` },
+    id: { title: 'Apa yang ingin Anda beri nama?', featuredBadge: 'PILIHAN UNGGULAN', featuredTitle: 'Generator populer', catalog: `Lihat katalog lengkap (${catalogCountLabel})` },
+    th: { title: 'คุณต้องการตั้งชื่อให้สิ่งใด?', featuredBadge: 'รายการแนะนำ', featuredTitle: 'เครื่องมือสร้างชื่อยอดนิยม', catalog: `ดูแค็ตตาล็อกทั้งหมด (${catalogCountLabel})` },
+    el: { title: 'Τι θα θέλατε να ονομάσετε;', featuredBadge: 'ΠΡΟΤΕΙΝΟΜΕΝΕΣ ΕΠΙΛΟΓΕΣ', featuredTitle: 'Δημοφιλείς γεννήτριες', catalog: `Προβολή πλήρους καταλόγου (${catalogCountLabel})` },
+    he: { title: 'למה תרצו לתת שם?', featuredBadge: 'בחירות מומלצות', featuredTitle: 'מחוללים פופולריים', catalog: `צפייה בקטלוג המלא (${catalogCountLabel})` },
+    cs: { title: 'Čemu chcete vymyslet název?', featuredBadge: 'DOPORUČENÝ VÝBĚR', featuredTitle: 'Oblíbené generátory', catalog: `Zobrazit celý katalog (${catalogCountLabel})` },
+    ro: { title: 'Pentru ce ai dori să găsești un nume?', featuredBadge: 'ALEGERI RECOMANDATE', featuredTitle: 'Generatoare populare', catalog: `Vezi catalogul complet (${catalogCountLabel})` },
+    da: { title: 'Hvad vil du finde et navn til?', featuredBadge: 'UDVALGTE FORSLAG', featuredTitle: 'Populære generatorer', catalog: `Se hele kataloget (${catalogCountLabel})` },
+    fi: { title: 'Mille haluaisit keksiä nimen?', featuredBadge: 'NOSTOT', featuredTitle: 'Suositut generaattorit', catalog: `Näytä koko luettelo (${catalogCountLabel})` },
+    uk: { title: 'Що б ви хотіли назвати?', featuredBadge: 'ВИБІР РЕДАКЦІЇ', featuredTitle: 'Популярні генератори', catalog: `Переглянути весь каталог (${catalogCountLabel})` },
+    bn: { title: 'আপনি কী নামকরণ করতে চান?', featuredBadge: 'বাছাই করা', featuredTitle: 'জনপ্রিয় জেনারেটর', catalog: `পুরো ক্যাটালগ দেখুন (${catalogCountLabel})` },
+    nb: { title: 'Hva vil du gi navn?', featuredBadge: 'UTVALGTE', featuredTitle: 'Populære generatorer', catalog: `Se hele katalogen (${catalogCountLabel})` },
   };
-  const homeSearchLabels = homeSearchUi[settings.language] || homeSearchUi.en;
+  const homeSearchLabels = homeSearchUi[dataLang] || homeSearchUi.en;
 
   const searchFeedbackUi: Record<string, { found: (count: number) => string; noResults: string }> = {
     en: { found: (count) => `${count} generator(s) found`, noResults: 'No exact matches; try different keywords' },
@@ -223,7 +232,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
     bn: { found: (count) => `${count}টি জেনারেটর পাওয়া গেছে`, noResults: 'হুবহু কোনো মিল নেই; অন্য কীওয়ার্ড চেষ্টা করুন' },
     nb: { found: (count) => `${count} generator(er) funnet`, noResults: 'Ingen eksakte treff; prøv andre nøkkelord' },
   };
-  const searchFeedback = searchFeedbackUi[settings.language] || searchFeedbackUi.en;
+  const searchFeedback = searchFeedbackUi[dataLang] || searchFeedbackUi.en;
 
   const quickSearchUi: Record<string, { keywordPlaceholder: string; apply: string; advancedHint: string; openGenerator: string }> = {
     en: { keywordPlaceholder: 'Keyword or inspiration theme (e.g. Nova, Wolf, Luna, Spark, Zen)…', apply: 'Apply', advancedHint: 'Like these suggestions? Explore advanced options:', openGenerator: 'Full generator' },
@@ -255,7 +264,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
     bn: { keywordPlaceholder: 'কীওয়ার্ড বা অনুপ্রেরণার বিষয় (যেমন Nova, Wolf, Luna, Spark, Zen)…', apply: 'প্রয়োগ করুন', advancedHint: 'এই প্রস্তাবগুলো ভালো লাগছে? উন্নত অপশন দেখুন:', openGenerator: 'পূর্ণ জেনারেটর' },
     nb: { keywordPlaceholder: 'Nøkkelord eller inspirasjonstema (f.eks. Nova, Wolf, Luna, Spark, Zen)…', apply: 'Bruk', advancedHint: 'Liker du disse forslagene? Utforsk avanserte valg:', openGenerator: 'Full generator' },
   };
-  const quickSearchLabels = quickSearchUi[settings.language] || quickSearchUi.en;
+  const quickSearchLabels = quickSearchUi[dataLang] || quickSearchUi.en;
 
   const topRatedUi: Record<string, { badge: string; notice: string; filterLabel: string; fantasy: string; business: string; creative: string; innovation: string; stars: string }> = {
     en: { badge: 'INDEPENDENT USER RATINGS', notice: 'Your personal ranking uses your actual 1–5 star ratings stored in this browser.', filterLabel: 'Filter by category:', fantasy: 'Fantasy, Myths & Games', business: 'Business & Brands', creative: 'Creative & eSports', innovation: 'Systems & Web3', stars: 'stars' },
@@ -287,7 +296,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
     bn: { badge: 'স্বাধীন ব্যবহারকারী রেটিং', notice: 'আপনার ব্যক্তিগত র‍্যাঙ্কিং এই ব্রাউজারে সংরক্ষিত আপনার আসল ১–৫ তারা রেটিং ব্যবহার করে।', filterLabel: 'বিভাগ অনুযায়ী ফিল্টার:', fantasy: 'ফ্যান্টাসি, পুরাণ ও গেম', business: 'ব্যবসা ও ব্র্যান্ড', creative: 'সৃজনশীলতা ও ইস্পোর্টস', innovation: 'সিস্টেম ও Web3', stars: 'তারা' },
     nb: { badge: 'UAVHENGIGE BRUKERVURDERINGER', notice: 'Din personlige rangering bruker dine faktiske 1–5-stjernevurderinger lagret i denne nettleseren.', filterLabel: 'Filtrer etter kategori:', fantasy: 'Fantasy, myter og spill', business: 'Forretning og merkevarer', creative: 'Kreativt og e-sport', innovation: 'Systemer og Web3', stars: 'stjerner' },
   };
-  const topRatedLabels = topRatedUi[settings.language] || topRatedUi.en;
+  const topRatedLabels = topRatedUi[dataLang] || topRatedUi.en;
 
   const refreshSaved = () => {
     setSavedEntries(getSavedNames());
@@ -305,6 +314,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
           quantity: 3,
           keyword: quickKeyword,
           genLanguage: resolveGenerationLanguage(currentSettings.defaultGenLanguage || 'auto', currentSettings.language),
+          interfaceLanguage: currentSettings.language,
         });
         setQuickResults(res);
       } finally {
@@ -315,7 +325,6 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
 
   useEffect(() => {
     refreshSaved();
-    handleQuickForge('brand');
     const unsubStorage = subscribeToStorage(refreshSaved);
     const unsubSettings = subscribeToSettings((s) => setSettings(s));
     return () => {
@@ -323,6 +332,10 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
       unsubSettings();
     };
   }, []);
+
+  useEffect(() => {
+    handleQuickForge();
+  }, [settings.language, settings.defaultGenLanguage]);
 
   const searchedGenerators = useMemo(() => {
     if (!searchQuery.trim()) return [];
@@ -424,15 +437,15 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
     return localizedFaq.filter((item) => item.category === faqCategory);
   }, [faqCategory, localizedFaq]);
 
-  const quickForgeUniverses: { id: GeneratorId; label: string; icon: string }[] = [
-    { id: 'brand', label: quickCopy.categories[0], icon: '🏢' },
-    { id: 'fantasy', label: quickCopy.categories[1], icon: '✨' },
-    { id: 'startup', label: quickCopy.categories[2], icon: '🚀' },
-    { id: 'dragon', label: quickCopy.categories[3], icon: '🐉' },
-    { id: 'baby_name', label: quickCopy.categories[4], icon: '👶' },
-    { id: 'gamertag', label: quickCopy.categories[5], icon: '🎮' },
-    { id: 'restaurant', label: quickCopy.categories[6], icon: '🍽️' },
-    { id: 'ai_bot', label: quickCopy.categories[7], icon: '🤖' },
+  const quickForgeUniverses: { id: GeneratorId; label: string }[] = [
+    { id: 'brand', label: quickCopy.categories[0] },
+    { id: 'fantasy', label: quickCopy.categories[1] },
+    { id: 'startup', label: quickCopy.categories[2] },
+    { id: 'dragon', label: quickCopy.categories[3] },
+    { id: 'baby_name', label: quickCopy.categories[4] },
+    { id: 'gamertag', label: quickCopy.categories[5] },
+    { id: 'restaurant', label: quickCopy.categories[6] },
+    { id: 'ai_bot', label: quickCopy.categories[7] },
   ];
 
   const activeQuickGenerator = GENERATORS_METADATA[quickGenId];
@@ -440,81 +453,162 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
     ? getLocalizedGeneratorShortTitle(quickGenId, settings.language, activeQuickGenerator.shortTitle)
     : '';
 
+  const heroSpecimens: {
+    name: string;
+    ipa: string;
+    generatorId: GeneratorId;
+    familyKey: 'fantasy' | 'business' | 'creative' | 'innovation';
+    accentVar: string;
+  }[] = [
+    { name: 'Aurelion', ipa: '/ɔːˈrɛl.i.ən/', generatorId: 'fantasy', familyKey: 'fantasy', accentVar: 'var(--nf-fam-fantasy)' },
+    { name: 'Vektoris', ipa: '/vɛkˈtɔːr.ɪs/', generatorId: 'brand', familyKey: 'business', accentVar: 'var(--nf-fam-business)' },
+    { name: 'Kurohane', ipa: '/kɯ.ɾo.ha.ne/', generatorId: 'anime', familyKey: 'creative', accentVar: 'var(--nf-fam-creative)' },
+    { name: 'Nyxara-9', ipa: '/nɪkˈsɑːr.ə/', generatorId: 'scifi', familyKey: 'innovation', accentVar: 'var(--nf-fam-innovation)' },
+  ];
+
+  const advantageItems = [
+    { num: '01', icon: Zap, title: t.advantages.adv1Title, desc: t.advantages.adv1Desc },
+    { num: '02', icon: Layers, title: t.advantages.adv2Title.replace(/\b134\b/g, catalogCountLabel), desc: t.advantages.adv2Desc },
+    { num: '03', icon: Shield, title: t.advantages.adv3Title, desc: t.advantages.adv3Desc },
+    { num: '04', icon: Lock, title: t.advantages.adv4Title, desc: t.advantages.adv4Desc },
+  ];
+
+  const familyAccentVar: Record<string, string> = {
+    fantasy: 'var(--nf-fam-fantasy)',
+    business: 'var(--nf-fam-business)',
+    creative: 'var(--nf-fam-creative)',
+    innovation: 'var(--nf-fam-innovation)',
+  };
+
   return (
     <div dir={getTextDirection(settings.language)} lang={settings.language} className="nf-page nf-page-layout nf-home pb-20">
-      {/* 1. Hero Section */}
-      <section className="nf-home-hero nf-home-hero--balanced relative text-center pt-12 pb-6 px-4">
-        <p className="inline-flex items-center justify-center gap-2 text-xs font-extrabold uppercase tracking-[0.18em] text-[var(--nf-accent-ink)] mb-5">
-          <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>{t.hero.badge.replace(/\b134\b/g, String(ALL_GENERATORS_LIST.length))}</span>
-        </p>
+      {/* 1. Asymmetrical Editorial Split Hero */}
+      <section className="nf-home-hero nf-container pt-8 sm:pt-12 pb-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+          {/* Left Column: Editorial Masthead & Clear Action Hierarchy */}
+          <div className="lg:col-span-7 space-y-6">
+            <h1 className="nf-animated-heading nf-hero-heading text-4xl sm:text-5xl lg:text-[3.85rem] font-extrabold tracking-tight leading-[1.06] text-[var(--nf-ink)]">
+              {t.hero.titleA} <span className="italic font-semibold text-[var(--nf-accent-ink)]">{t.hero.titleB}</span>
+            </h1>
 
-        <h1 className="nf-animated-heading nf-hero-heading text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight leading-[1.08] mb-5">
-          {t.hero.titleA} {t.hero.titleB}
-        </h1>
+            <p className="text-base sm:text-lg text-[var(--nf-muted)] max-w-2xl leading-relaxed border-s-2 border-[var(--nf-border-strong)] ps-4">
+              {t.hero.subtitle}
+            </p>
 
-        <p className="text-base sm:text-xl text-[var(--nf-muted)] max-w-3xl mx-auto leading-relaxed mb-9">
-          {t.hero.subtitle}
-        </p>
+            {/* Primary, Secondary & Ghost Action Hierarchy */}
+            <div className="nf-home-hero-actions flex flex-wrap items-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => onNavigate('categories')}
+                className="nf-btn-primary nf-home-action nf-home-action--primary w-full sm:w-auto px-6 py-3.5 text-sm flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <span>{t.hero.exploreBtn.replace(/\b134\b/g, catalogCountLabel)}</span>
+                <ArrowRight className="w-4 h-4 rtl:rotate-180" />
+              </button>
 
-        {/* Primary Action Buttons */}
-        <div className="nf-home-hero-actions flex flex-col sm:flex-row items-center justify-center gap-3 max-w-2xl mx-auto mb-10">
-          <button
-            type="button"
-            onClick={() => onNavigate('generators')}
-            className="nf-btn-primary nf-home-action nf-home-action--primary w-full sm:w-auto px-7 py-3.5 text-sm flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <span>{t.hero.exploreBtn.replace(/\b134\b/g, String(ALL_GENERATORS_LIST.length))}</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const randomGen = ALL_GENERATORS_LIST[Math.floor(Math.random() * ALL_GENERATORS_LIST.length)];
+                  onNavigate('generator-detail', randomGen.id);
+                }}
+                className="nf-btn-secondary nf-home-action nf-home-action--secondary w-full sm:w-auto px-5 py-3.5 text-sm flex items-center justify-center gap-2 cursor-pointer"
+                title={quickCopy.randomTitle || shellLabels.randomGeneratorTitle.replace('{count}', catalogCountLabel)}
+              >
+                <Dices className="w-4 h-4 text-[var(--nf-accent-ink)]" aria-hidden="true" />
+                <span>{(quickCopy.random || shellLabels.surpriseMe).replace(/^\s*🎲\s*/, '')}</span>
+              </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              const randomGen = ALL_GENERATORS_LIST[Math.floor(Math.random() * ALL_GENERATORS_LIST.length)];
-              onNavigate('generator-detail', randomGen.id);
-            }}
-            className="nf-btn-random nf-home-action nf-home-action--secondary w-full sm:w-auto px-6 py-3.5 text-sm flex items-center justify-center gap-2 cursor-pointer"
-            title={quickCopy.randomTitle || shellLabels.randomGeneratorTitle.replace('{count}', String(ALL_GENERATORS_LIST.length))}
-          >
-            <Dices className="w-4 h-4" aria-hidden="true" />
-            <span>{quickCopy.random || shellLabels.surpriseMe}</span>
-          </button>
+              <button
+                type="button"
+                data-testid="home-collections-button"
+                onClick={() => onNavigate('my-names')}
+                className="nf-home-action nf-home-action--tertiary w-full sm:w-auto px-4 py-3 text-sm font-semibold text-[var(--nf-secondary-ink)] hover:text-[var(--nf-ink)] hover:bg-[var(--nf-surface-muted)] rounded-[var(--nf-radius-control)] transition flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Bookmark className="w-4 h-4" aria-hidden="true" />
+                <span>{t.hero.myNamesBtn}</span>
+              </button>
+            </div>
+          </div>
 
-          <button
-            type="button"
-            data-testid="home-collections-button"
-            onClick={() => onNavigate('my-names')}
-            className="nf-btn-collections nf-home-action nf-home-action--tertiary w-full sm:w-auto px-6 py-3.5 text-sm flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <Bookmark className="w-4 h-4" aria-hidden="true" />
-            <span>{t.hero.myNamesBtn}</span>
-          </button>
-        </div>
+          {/* Right Column: Roaster's Specimen Ledger */}
+          <aside className="lg:col-span-5">
+            <div className="nf-menu-frame overflow-hidden">
+              <div className="relative h-28 sm:h-32 overflow-hidden border-b border-[var(--nf-border-strong)]">
+                <img
+                  src={westernMesaDusk}
+                  alt=""
+                  aria-hidden="true"
+                  className="w-full h-full object-cover object-center"
+                />
+                <div
+                  className="absolute inset-0 bg-gradient-to-t from-[#241711]/90 via-[#241711]/45 to-[#241711]/20"
+                  aria-hidden="true"
+                />
+                <div className="absolute inset-x-0 bottom-0 px-5 py-3.5 flex items-end justify-end gap-2 text-[#f5efe5]">
+                  <span className="font-mono text-[11px] text-[#e9ddc9] tabular-nums">
+                    {catalogCountLabel} {t.nav.generators.toLowerCase()}
+                  </span>
+                </div>
+              </div>
 
-        {/* Clean editorial fact strip */}
-        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-[var(--nf-muted)] font-semibold border-t border-[var(--nf-border)] pt-6 max-w-3xl mx-auto">
-          <span>{t.hero.fastStatGenerators.replace(/\b134\b/g, String(ALL_GENERATORS_LIST.length))}</span>
-          <span aria-hidden="true" className="text-[var(--nf-subtle)]">·</span>
-          <span>{t.hero.fastStatStyles}</span>
-          <span aria-hidden="true" className="text-[var(--nf-subtle)]">·</span>
-          <span>{t.hero.fastStatFree}</span>
+              <div className="divide-y divide-[var(--nf-border)] p-1.5">
+                {heroSpecimens.map((spec, idx) => {
+                  const meta = GENERATORS_METADATA[spec.generatorId];
+                  const genTitle = meta
+                    ? getLocalizedGeneratorShortTitle(spec.generatorId, settings.language, meta.shortTitle)
+                    : spec.generatorId;
+                  const famName = familyLabels[spec.familyKey] || spec.familyKey;
+                  return (
+                    <button
+                      key={spec.name}
+                      type="button"
+                      onClick={() => onNavigate('generator-detail', spec.generatorId)}
+                      className="w-full px-3.5 py-3 text-start flex items-center justify-between gap-3 hover:bg-[var(--nf-surface-muted)] rounded-[var(--nf-radius-control)] transition group cursor-pointer"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="min-w-0">
+                          <div className="flex items-baseline gap-2.5 flex-wrap">
+                            <span
+                              className="text-lg sm:text-xl font-bold tracking-tight text-[var(--nf-ink)] group-hover:text-[var(--nf-accent-ink)] transition"
+                              style={{ fontFamily: 'var(--nf-font-display)' }}
+                            >
+                              {spec.name}
+                            </span>
+                            <span className="font-mono text-[11px] text-[var(--nf-subtle)] nf-bidi-ltr">
+                              {spec.ipa}
+                            </span>
+                          </div>
+                          <div className="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--nf-muted)]">
+                            <span className="font-mono text-[11px] text-[var(--nf-accent-ink)] tabular-nums">
+                              0{idx + 1}
+                            </span>
+                            <span aria-hidden="true" className="text-[var(--nf-subtle)]">·</span>
+                            <span className="truncate font-medium">{genTitle}</span>
+                            <span aria-hidden="true" className="text-[var(--nf-subtle)]">·</span>
+                            <span className="truncate text-[var(--nf-subtle)]">{famName}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <ArrowRight className="w-4 h-4 text-[var(--nf-subtle)] group-hover:text-[var(--nf-ink)] shrink-0 rtl:rotate-180 transition" />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </aside>
         </div>
       </section>
 
       {/* 2. Express Quick Forge Workbench */}
       <section className="nf-container">
-        <div className="nf-surface p-6 sm:p-8 rounded-3xl space-y-6">
-          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pb-4 border-b border-[var(--nf-border)]">
+        <div className="nf-surface rounded-[var(--nf-radius-card)] overflow-hidden border-[var(--nf-border-strong)]">
+          <div className="nf-band-espresso px-5 sm:px-8 py-5 border-b border-[#ad7952]/35 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div>
-              <p className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.16em] text-[var(--nf-accent-ink)] mb-1.5">
-                <Zap className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{quickCopy.badge}</span>
-              </p>
-              <h2 className="nf-animated-heading text-xl sm:text-2xl font-black tracking-tight">
+              <h2 className="nf-animated-heading text-xl sm:text-2xl font-bold tracking-tight text-[#f5efe5]">
                 {quickCopy.title}
               </h2>
-              <p className="text-xs sm:text-sm text-[var(--nf-muted)] mt-1">
+              <p className="nf-muted-on-espresso text-xs sm:text-sm mt-1">
                 {quickCopy.description}
               </p>
             </div>
@@ -523,18 +617,14 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
               type="button"
               onClick={() => handleQuickForge()}
               disabled={quickGenerating}
-              className="nf-btn-primary py-2.5 px-5 text-xs flex items-center gap-2 cursor-pointer disabled:opacity-60"
+              className="py-2.5 px-5 text-xs font-bold rounded-[var(--nf-radius-control)] bg-[#c99364] hover:bg-[#d8a373] text-[#1b100b] border border-[#c99364] transition flex items-center gap-2 cursor-pointer disabled:opacity-60 shrink-0"
             >
-              {quickGenerating ? (
-                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Sparkles className="w-3.5 h-3.5" />
-              )}
+              {quickGenerating && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
               <span>{quickCopy.regenerate}</span>
             </button>
           </div>
 
-          <div className="space-y-3">
+          <div className="p-5 sm:p-8 space-y-5">
             <div className="flex items-center gap-1.5 flex-wrap">
               {quickForgeUniverses.map((chip) => {
                 const isSelected = quickGenId === chip.id;
@@ -547,14 +637,13 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                       setQuickGenId(chip.id);
                       handleQuickForge(chip.id);
                     }}
-                    className={`py-1.5 px-3 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border ${
+                    className={`py-1.5 px-3 rounded-[var(--nf-radius-control)] text-xs font-semibold transition cursor-pointer border ${
                       isSelected
                         ? 'bg-[var(--nf-primary)] text-[var(--nf-primary-ink)] border-[var(--nf-primary)]'
-                        : 'bg-[var(--nf-surface-muted)] text-[var(--nf-ink)] border-[var(--nf-border)] hover:border-[var(--nf-primary)]'
+                        : 'bg-[var(--nf-surface-muted)] text-[var(--nf-ink)] border-[var(--nf-border)] hover:border-[var(--nf-border-strong)]'
                     }`}
                   >
-                    <span aria-hidden="true">{chip.icon}</span>
-                    <span>{chip.label}</span>
+                    {chip.label}
                   </button>
                 );
               })}
@@ -570,101 +659,99 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') handleQuickForge();
                 }}
-                className="nf-input min-w-0 flex-1 px-3 sm:px-4 text-xs sm:text-sm font-medium"
+                className="nf-input min-w-0 flex-1 px-3.5 sm:px-4 text-xs sm:text-sm font-medium"
               />
               <button
                 type="button"
                 onClick={() => handleQuickForge()}
-                className="nf-btn-secondary shrink-0 px-3.5 sm:px-5 text-xs font-bold cursor-pointer"
+                className="nf-btn-secondary shrink-0 px-4 sm:px-5 text-xs font-semibold cursor-pointer"
               >
                 {quickSearchLabels.apply}
               </button>
             </div>
-          </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
-            {quickResults.map((item) => (
-              <NameCard key={item.name} item={item} onDataChange={refreshSaved} />
-            ))}
-          </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {quickResults.map((item) => (
+                <NameCard
+                  key={item.name}
+                  item={item}
+                  generationLanguage={settings.defaultGenLanguage}
+                  onDataChange={refreshSaved}
+                />
+              ))}
+            </div>
 
-          <div className="pt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--nf-muted)] border-t border-[var(--nf-border)]">
-            <span>{quickSearchLabels.advancedHint}</span>
-            <button
-              type="button"
-              onClick={() => onNavigate('generator-detail', quickGenId)}
-              className="text-[var(--nf-accent-ink)] hover:underline font-bold inline-flex items-center gap-1 cursor-pointer"
-            >
-              <span>
-                {quickSearchLabels.openGenerator} {activeQuickGeneratorTitle}
-              </span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+            <div className="pt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--nf-muted)] border-t border-[var(--nf-border)]">
+              <span>{quickSearchLabels.advancedHint}</span>
+              <button
+                type="button"
+                onClick={() => onNavigate('generator-detail', quickGenId)}
+                className="text-[var(--nf-accent-ink)] hover:underline font-semibold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <span>
+                  {quickSearchLabels.openGenerator} — {activeQuickGeneratorTitle}
+                </span>
+                <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" />
+              </button>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* 3. Platform Capabilities */}
-      <section className="nf-container">
-        <div className="text-center max-w-2xl mx-auto mb-10">
-          <h2 className="nf-animated-heading text-2xl sm:text-4xl font-black tracking-tight mb-3">
-            {t.advantages.title}
-          </h2>
-          <p className="text-sm text-[var(--nf-muted)] leading-relaxed">
+      {/* 3. Platform Capabilities — Editorial Numbered Ledger (Unboxed) */}
+      <section className="nf-container py-4">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end mb-8">
+          <div className="lg:col-span-7">
+            <h2 className="nf-animated-heading text-2xl sm:text-4xl font-bold tracking-tight">
+              {t.advantages.title}
+            </h2>
+          </div>
+          <p className="lg:col-span-5 text-sm text-[var(--nf-muted)] leading-relaxed">
             {t.advantages.subtitle}
           </p>
         </div>
 
-        <div className="nf-benefits-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-          <div className="nf-surface p-6 rounded-2xl transition hover:border-[var(--nf-primary)]">
-            <div className="w-11 h-11 rounded-xl bg-[var(--nf-primary-soft)] border border-[var(--nf-border)] flex items-center justify-center text-[var(--nf-accent-ink)] mb-4">
-              <Zap className="w-5 h-5" />
-            </div>
-            <h3 className="text-base font-black text-[var(--nf-ink)] mb-2">{t.advantages.adv1Title}</h3>
-            <p className="text-xs text-[var(--nf-muted)] leading-relaxed">{t.advantages.adv1Desc}</p>
-          </div>
-
-          <div className="nf-surface p-6 rounded-2xl transition hover:border-[var(--nf-primary)]">
-            <div className="w-11 h-11 rounded-xl bg-[var(--nf-primary-soft)] border border-[var(--nf-border)] flex items-center justify-center text-[var(--nf-accent-ink)] mb-4">
-              <Layers className="w-5 h-5" />
-            </div>
-            <h3 className="text-base font-black text-[var(--nf-ink)] mb-2">
-              {t.advantages.adv2Title.replace(/\b134\b/g, String(ALL_GENERATORS_LIST.length))}
-            </h3>
-            <p className="text-xs text-[var(--nf-muted)] leading-relaxed">{t.advantages.adv2Desc}</p>
-          </div>
-
-          <div className="nf-surface p-6 rounded-2xl transition hover:border-[var(--nf-primary)]">
-            <div className="w-11 h-11 rounded-xl bg-[var(--nf-primary-soft)] border border-[var(--nf-border)] flex items-center justify-center text-[var(--nf-accent-ink)] mb-4">
-              <Shield className="w-5 h-5" />
-            </div>
-            <h3 className="text-base font-black text-[var(--nf-ink)] mb-2">{t.advantages.adv3Title}</h3>
-            <p className="text-xs text-[var(--nf-muted)] leading-relaxed">{t.advantages.adv3Desc}</p>
-          </div>
-
-          <div className="nf-surface p-6 rounded-2xl transition hover:border-[var(--nf-primary)]">
-            <div className="w-11 h-11 rounded-xl bg-[var(--nf-primary-soft)] border border-[var(--nf-border)] flex items-center justify-center text-[var(--nf-accent-ink)] mb-4">
-              <Lock className="w-5 h-5" />
-            </div>
-            <h3 className="text-base font-black text-[var(--nf-ink)] mb-2">{t.advantages.adv4Title}</h3>
-            <p className="text-xs text-[var(--nf-muted)] leading-relaxed">{t.advantages.adv4Desc}</p>
-          </div>
+        <div className="nf-benefits-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-6 border-y border-[var(--nf-border-strong)] py-8">
+          {advantageItems.map((adv) => {
+            const IconComp = adv.icon;
+            return (
+              <div key={adv.num} className="space-y-3">
+                <div className="flex items-center justify-between pb-2 border-b border-[var(--nf-border)]">
+                  <span className="nf-stamp-kicker text-xs text-[var(--nf-accent-ink)] tabular-nums">
+                    {adv.num}
+                  </span>
+                  <IconComp className="w-4 h-4 text-[var(--nf-secondary-ink)]" aria-hidden="true" />
+                </div>
+                <h3 className="text-base font-bold text-[var(--nf-ink)] leading-snug">
+                  {adv.title}
+                </h3>
+                <p className="text-xs sm:text-sm text-[var(--nf-muted)] leading-relaxed">
+                  {adv.desc}
+                </p>
+              </div>
+            );
+          })}
         </div>
       </section>
 
-      {/* 4. Interactive Generator Finder */}
-      <section className="nf-reading-container">
-        <div className="nf-surface p-6 sm:p-8 rounded-3xl space-y-5">
-          <div className="text-center max-w-lg mx-auto">
-            <h3 className="nf-animated-heading text-xl sm:text-2xl font-black">
-              {homeSearchLabels.title}
-            </h3>
-            <p className="text-xs sm:text-sm text-[var(--nf-muted)] mt-1">
-              {t.categories.subtitle}
-            </p>
+      {/* 4. Interactive Generator Finder Band (Coffee Cream Surface) */}
+      <section className="nf-band-cream py-10 sm:py-12">
+        <div className="nf-reading-container space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+            <div>
+              <h2 className="nf-animated-heading text-xl sm:text-3xl font-bold tracking-tight">
+                {homeSearchLabels.title}
+              </h2>
+              <p className="text-xs sm:text-sm text-[var(--nf-muted)] mt-1">
+                {t.categories.subtitle}
+              </p>
+            </div>
+            <span className="nf-stamp-kicker text-[11px] text-[var(--nf-subtle)] shrink-0 tabular-nums">
+              {catalogCountLabel} {t.nav.generators}
+            </span>
           </div>
 
-          <div className="relative max-w-2xl mx-auto">
+          <div className="relative">
             <Search className="w-4 h-4 text-[var(--nf-subtle)] absolute start-4 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
@@ -679,7 +766,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                 type="button"
                 onClick={() => setSearchQuery('')}
                 aria-label={getStudioLabel(settings.language, 'clearInput')}
-                className="absolute end-3 top-1/2 -translate-y-1/2 p-1 rounded-lg text-[var(--nf-subtle)] hover:text-[var(--nf-ink)] hover:bg-[var(--nf-surface-muted)] transition cursor-pointer"
+                className="absolute end-3 top-1/2 -translate-y-1/2 p-1 rounded-[var(--nf-radius-control)] text-[var(--nf-subtle)] hover:text-[var(--nf-ink)] hover:bg-[var(--nf-surface-muted)] transition cursor-pointer"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -687,34 +774,31 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
           </div>
 
           {searchQuery.trim() && (
-            <div className="pt-2 animate-fade-in space-y-2.5">
-              <div className="text-xs font-bold text-[var(--nf-muted)] flex items-center justify-between gap-2">
+            <div className="pt-1 animate-fade-in space-y-2.5">
+              <div className="text-xs font-semibold text-[var(--nf-muted)] flex items-center justify-between gap-2">
                 <span>{searchFeedback.found(searchedGenerators.length)}</span>
                 {searchedGenerators.length === 0 && (
                   <span className="text-[var(--nf-danger)]">{searchFeedback.noResults}</span>
                 )}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-64 overflow-y-auto p-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-64 overflow-y-auto">
                 {searchedGenerators.map((gen) => (
                   <button
                     key={gen.id}
                     type="button"
                     onClick={() => onNavigate('generator-detail', gen.id)}
-                    className="nf-panel p-3 rounded-xl hover:border-[var(--nf-primary)] transition text-start flex items-center justify-between group cursor-pointer"
+                    className="nf-surface p-3 rounded-[var(--nf-radius-control)] hover:border-[var(--nf-primary)] transition text-start flex items-center justify-between group cursor-pointer"
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="text-xl shrink-0" aria-hidden="true">{gen.icon}</span>
-                      <div className="min-w-0">
-                        <div className="font-bold text-[var(--nf-ink)] text-xs group-hover:text-[var(--nf-accent-ink)] transition truncate">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-[var(--nf-ink)] text-xs group-hover:text-[var(--nf-accent-ink)] transition truncate">
                           {getLocalizedGeneratorTitle(gen.id, settings.language, gen.title)}
                         </div>
                         <div className="text-[11px] text-[var(--nf-muted)] truncate">
                           {familyLabels[gen.category as keyof typeof familyLabels] || familyLabels.all}
                         </div>
-                      </div>
                     </div>
-                    <ArrowRight className="w-4 h-4 text-[var(--nf-subtle)] group-hover:text-[var(--nf-ink)] transition shrink-0" />
+                    <ArrowRight className="w-4 h-4 text-[var(--nf-subtle)] group-hover:text-[var(--nf-ink)] transition shrink-0 rtl:rotate-180" />
                   </button>
                 ))}
               </div>
@@ -723,67 +807,141 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
         </div>
       </section>
 
-      {/* 5. Popular / Featured Generators */}
+      {/* 5. Popular / Featured Generators — Signature Espresso + Heritage Frame Spotlights + 6 Index Grid */}
       <section className="nf-container">
-        <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4 mb-8">
+        <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4 pb-5 mb-6 border-b border-[var(--nf-border-strong)]">
           <div>
-            <p className="inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.16em] text-[var(--nf-accent-ink)] mb-1.5">
-              <TrendingUp className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{homeSearchLabels.featuredBadge}</span>
-            </p>
-            <h2 className="nf-animated-heading text-2xl sm:text-4xl font-black tracking-tight">
+            <h2 className="nf-animated-heading text-2xl sm:text-4xl font-bold tracking-tight">
               {homeSearchLabels.featuredTitle}
             </h2>
           </div>
 
           <button
             type="button"
-            onClick={() => onNavigate('generators')}
-            className="text-xs font-bold text-[var(--nf-accent-ink)] hover:underline transition flex items-center gap-1.5 cursor-pointer"
+            onClick={() => onNavigate('categories')}
+            className="text-xs font-semibold text-[var(--nf-accent-ink)] hover:underline transition flex items-center gap-1.5 cursor-pointer"
           >
             <span>{homeSearchLabels.catalog}</span>
-            <ArrowRight className="w-4 h-4" />
+            <ArrowRight className="w-4 h-4 rtl:rotate-180" />
           </button>
         </div>
 
-        <div className="nf-featured-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {featuredGenerators.map((gen) => {
+        {/* Lead 2 Asymmetric Spotlight Generators */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5">
+          {featuredGenerators.slice(0, 2).map((gen, idx) => {
             const familyLabel = familyLabels[gen.category as keyof typeof familyLabels] || familyLabels.all;
+            const isEspresso = idx === 0;
             return (
               <div
                 key={gen.id}
-                className="nf-featured-card nf-surface p-6 rounded-2xl hover:border-[var(--nf-primary)] transition flex flex-col justify-between group"
+                className={`nf-featured-card p-6 sm:p-7 rounded-[var(--nf-radius-card)] flex flex-col justify-between gap-5 transition ${
+                  isEspresso
+                    ? 'nf-band-espresso border border-[#ad7952]/40'
+                    : 'nf-menu-frame hover:border-[var(--nf-primary)]'
+                }`}
               >
                 <div>
-                  <div className="flex items-center justify-between gap-2 mb-4">
-                    <div className="w-11 h-11 rounded-xl bg-[var(--nf-surface-muted)] border border-[var(--nf-border)] flex items-center justify-center text-2xl">
-                      <span aria-hidden="true">{gen.icon}</span>
-                    </div>
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--nf-muted)] text-end">
-                      {familyLabel}
+                  <div className="flex items-center justify-between gap-3 mb-4">
+                    <span
+                      className={`nf-stamp-kicker inline-flex items-center gap-2 text-[11px] ${
+                        isEspresso ? 'nf-accent-on-espresso' : 'text-[var(--nf-accent-ink)]'
+                      }`}
+                    >
+                      <span
+                        className="inline-block w-2 h-2 rounded-full"
+                        style={{ backgroundColor: isEspresso ? '#c99364' : (familyAccentVar[gen.category] || 'var(--nf-accent)') }}
+                        aria-hidden="true"
+                      />
+                      <span>{familyLabel}</span>
                     </span>
                   </div>
 
-                  <h3 className="nf-featured-card-title text-base font-black text-[var(--nf-ink)] mb-2">
+                  <h3
+                    dir="auto"
+                    className={`nf-featured-card-title text-2xl sm:text-[1.7rem] font-bold mb-2 ${
+                      isEspresso ? '!text-[#f5efe5]' : 'text-[var(--nf-ink)]'
+                    }`}
+                    style={{ fontFamily: 'var(--nf-font-display)' }}
+                  >
                     {getLocalizedGeneratorShortTitle(gen.id, settings.language, gen.shortTitle)}
                   </h3>
 
-                  <p className="nf-featured-card-description text-xs text-[var(--nf-muted)] leading-relaxed line-clamp-3">
+                  <p
+                    dir="auto"
+                    className={`nf-featured-card-description text-sm leading-relaxed ${
+                      isEspresso ? 'nf-muted-on-espresso' : 'text-[var(--nf-muted)]'
+                    }`}
+                  >
                     {getLocalizedGeneratorDescription(gen, settings.language)}
                   </p>
                 </div>
 
-                <div className="pt-4 mt-4 border-t border-[var(--nf-border)] flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold text-[var(--nf-subtle)] truncate">
-                    {gen.id}
+                <div
+                  className={`pt-4 border-t flex items-center justify-between gap-3 ${
+                    isEspresso ? 'border-[#e9ddc9]/15' : 'border-[var(--nf-border)]'
+                  }`}
+                >
+                  <span
+                    className={`font-mono text-[11px] truncate ${
+                      isEspresso ? 'nf-subtle-on-espresso' : 'text-[var(--nf-subtle)]'
+                    }`}
+                  >
+                    /{gen.id}
                   </span>
                   <button
                     type="button"
                     onClick={() => onNavigate('generator-detail', gen.id)}
-                    className="nf-btn-primary py-1.5 px-3 text-xs flex items-center gap-1 cursor-pointer shrink-0"
+                    className={`py-2 px-4 text-xs font-bold rounded-[var(--nf-radius-control)] flex items-center gap-1.5 cursor-pointer shrink-0 transition ${
+                      isEspresso
+                        ? 'bg-[#c99364] hover:bg-[#d8a373] text-[#1b100b] border border-[#c99364]'
+                        : 'nf-btn-primary'
+                    }`}
                   >
                     <span>{t.categories.openGenerator}</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
+                    <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Supporting 6 Curated Entries */}
+        <div className="nf-featured-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {featuredGenerators.slice(2).map((gen) => {
+            const familyLabel = familyLabels[gen.category as keyof typeof familyLabels] || familyLabels.all;
+            return (
+              <div
+                key={gen.id}
+                className="nf-featured-card nf-surface p-5 rounded-[var(--nf-radius-card)] hover:border-[var(--nf-border-strong)] transition flex flex-col justify-between gap-4"
+              >
+                <div>
+                  <div className="mb-2.5 min-w-0">
+                    <h3 dir="auto" className="nf-featured-card-title text-base font-bold text-[var(--nf-ink)] truncate">
+                      {getLocalizedGeneratorShortTitle(gen.id, settings.language, gen.shortTitle)}
+                    </h3>
+                  </div>
+                  <p dir="auto" className="nf-featured-card-description text-xs text-[var(--nf-muted)] leading-relaxed line-clamp-2">
+                    {getLocalizedGeneratorDescription(gen, settings.language)}
+                  </p>
+                </div>
+
+                <div className="pt-3 border-t border-[var(--nf-border)] flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--nf-muted)] truncate">
+                    <span
+                      className="inline-block w-1.5 h-1.5 rounded-full shrink-0"
+                      style={{ backgroundColor: familyAccentVar[gen.category] || 'var(--nf-accent)' }}
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{familyLabel}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('generator-detail', gen.id)}
+                    className="text-xs font-semibold text-[var(--nf-accent-ink)] hover:underline inline-flex items-center gap-1 cursor-pointer shrink-0"
+                  >
+                    <span>{t.categories.openGenerator}</span>
+                    <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" />
                   </button>
                 </div>
               </div>
@@ -792,25 +950,29 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
         </div>
       </section>
 
-      {/* 6. Explore Generator Families */}
-      <section className="nf-container py-4">
-        <div className="nf-surface rounded-3xl p-6 sm:p-10 text-center">
-          <p className="inline-flex items-center justify-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.16em] text-[var(--nf-accent-ink)] mb-3">
-            <Compass className="h-4 w-4" aria-hidden="true" />
-            <span>{t.categories.subtitle}</span>
-          </p>
-          <h2 className="nf-animated-heading text-2xl sm:text-4xl font-black tracking-tight mb-3">
-            {selectedFamily === 'all'
-              ? t.categories.title
-              : familyLabels[selectedFamily as keyof typeof familyLabels]}
-          </h2>
-          <p className="mx-auto max-w-2xl text-sm sm:text-base text-[var(--nf-muted)] leading-relaxed">
-            {selectedFamily === 'all'
-              ? t.categories.subtitle
-              : `${familyLabels[selectedFamily as keyof typeof familyLabels]} · ${t.categories.subtitle}`}
-          </p>
+      {/* 6. Explore Generator Families — Unboxed Editorial Directory */}
+      <section className="nf-container py-2">
+        <div className="border-t border-[var(--nf-border-strong)] pt-10 space-y-6">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+            <div>
+              <h2 className="nf-animated-heading text-2xl sm:text-4xl font-bold tracking-tight">
+                {selectedFamily === 'all'
+                  ? t.categories.title
+                  : familyLabels[selectedFamily as keyof typeof familyLabels]}
+              </h2>
+            </div>
 
-          <div className="nf-family-filter mt-6 flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => onNavigate('generators', selectedFamily)}
+              className="nf-btn-secondary inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs cursor-pointer shrink-0 self-start lg:self-auto"
+            >
+              <span>{homeCta.browse}</span>
+              <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
+            </button>
+          </div>
+
+          <div className="nf-family-filter flex flex-wrap items-center gap-2">
             {GENERATOR_FAMILIES_CONFIG.map((fam) => {
               const active = selectedFamily === fam.id;
               return (
@@ -819,15 +981,24 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                   type="button"
                   onClick={() => setSelectedFamily(fam.id)}
                   aria-pressed={active}
-                  className={`py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-2 cursor-pointer border ${
+                  className={`py-2 px-3.5 rounded-[var(--nf-radius-control)] text-xs sm:text-sm font-semibold transition flex items-center gap-2 cursor-pointer border ${
                     active
                       ? 'bg-[var(--nf-primary)] text-[var(--nf-primary-ink)] border-[var(--nf-primary)]'
-                      : 'bg-[var(--nf-surface-muted)] text-[var(--nf-ink)] border-[var(--nf-border)] hover:border-[var(--nf-primary)]'
+                      : 'bg-[var(--nf-surface)] text-[var(--nf-ink)] border-[var(--nf-border)] hover:border-[var(--nf-border-strong)]'
                   }`}
                 >
-                  <span aria-hidden="true">{fam.icon}</span>
+                  {fam.id !== 'all' && (
+                    <span
+                      className="inline-block w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: active ? 'var(--nf-primary-ink)' : (familyAccentVar[fam.id] || 'var(--nf-accent)') }}
+                      aria-hidden="true"
+                    />
+                  )}
                   <span>
-                    {familyLabels[fam.id as keyof typeof familyLabels]} ({fam.count})
+                    {familyLabels[fam.id as keyof typeof familyLabels]}
+                  </span>
+                  <span className={`font-mono text-[11px] tabular-nums ${active ? 'opacity-85' : 'text-[var(--nf-subtle)]'}`}>
+                    {fam.count}
                   </span>
                 </button>
               );
@@ -835,52 +1006,36 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
           </div>
 
           {familyGenerators.length > 0 && (
-            <div className="nf-family-results mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-start">
+            <div className="nf-family-results grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-start pt-2">
               {familyGenerators.slice(0, 8).map((gen) => (
                 <button
                   key={gen.id}
                   type="button"
                   onClick={() => onNavigate('generator-detail', gen.id)}
-                  className="nf-panel nf-family-result flex min-w-0 items-center gap-3 rounded-xl p-4 text-start transition hover:border-[var(--nf-primary)] cursor-pointer"
+                  className="nf-surface nf-family-result flex min-w-0 items-center gap-3 rounded-[var(--nf-radius-card)] p-4 text-start transition hover:border-[var(--nf-primary)] cursor-pointer group"
                 >
-                  <span className="text-2xl shrink-0" aria-hidden="true">
-                    {gen.icon}
-                  </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-bold text-[var(--nf-ink)]">
+                    <span dir="auto" className="block truncate text-sm font-bold text-[var(--nf-ink)] group-hover:text-[var(--nf-accent-ink)] transition">
                       {getLocalizedGeneratorShortTitle(gen.id, settings.language, gen.shortTitle)}
                     </span>
-                    <span className="mt-0.5 block text-xs text-[var(--nf-muted)] line-clamp-2">
+                    <span dir="auto" className="mt-0.5 block text-xs text-[var(--nf-muted)] line-clamp-2">
                       {getLocalizedGeneratorDescription(gen, settings.language)}
                     </span>
                   </span>
-                  <ArrowRight className="h-4 w-4 shrink-0 text-[var(--nf-subtle)]" />
+                  <ArrowRight className="h-4 w-4 shrink-0 text-[var(--nf-subtle)] group-hover:text-[var(--nf-ink)] rtl:rotate-180" />
                 </button>
               ))}
             </div>
           )}
-
-          <button
-            type="button"
-            onClick={() => onNavigate('generators', selectedFamily)}
-            className="nf-btn-primary mt-7 inline-flex items-center justify-center gap-2 px-6 py-3 text-sm cursor-pointer"
-          >
-            <span>{homeCta.browse}</span>
-            <ArrowRight className="h-4 w-4" />
-          </button>
         </div>
       </section>
 
-      {/* 7. Top Rated Names */}
+      {/* 7. Top Rated Names — Framed Coffeehouse Tasting Ledger */}
       <section className="nf-container">
-        <div className="nf-surface p-6 sm:p-10 rounded-3xl space-y-6">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-[var(--nf-border)] pb-6">
+        <div className="nf-menu-frame p-6 sm:p-8 space-y-6">
+          <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4 border-b border-[var(--nf-border)] pb-5">
             <div>
-              <p className="inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.16em] text-[var(--nf-warning)] mb-1.5">
-                <Award className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{topRatedLabels.badge}</span>
-              </p>
-              <h2 className="nf-animated-heading text-2xl sm:text-3xl font-black tracking-tight">
+              <h2 className="nf-animated-heading text-2xl sm:text-3xl font-bold tracking-tight">
                 {t.topRated.title}
               </h2>
               <p className="text-xs sm:text-sm text-[var(--nf-muted)] mt-1">
@@ -888,22 +1043,22 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
               </p>
             </div>
 
-            <div className="nf-panel text-xs text-[var(--nf-muted)] font-semibold px-3.5 py-2.5 rounded-xl max-w-md">
-              <span>{topRatedLabels.notice}</span>
-            </div>
+            <p className="text-xs text-[var(--nf-muted)] max-w-sm leading-relaxed">
+              {topRatedLabels.notice}
+            </p>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-xs text-[var(--nf-muted)] font-bold me-1">
+            <span className="text-xs text-[var(--nf-muted)] font-semibold me-1">
               {topRatedLabels.filterLabel}
             </span>
             {(
               [
                 ['all', t.topRated.filterAll],
-                ['fantasy', `✨ ${topRatedLabels.fantasy}`],
-                ['business', `🏢 ${topRatedLabels.business}`],
-                ['creative', `🎨 ${topRatedLabels.creative}`],
-                ['innovation', `🚀 ${topRatedLabels.innovation}`],
+                ['fantasy', topRatedLabels.fantasy],
+                ['business', topRatedLabels.business],
+                ['creative', topRatedLabels.creative],
+                ['innovation', topRatedLabels.innovation],
               ] as const
             ).map(([catKey, label]) => {
               const active = ratedCategoryFilter === catKey;
@@ -913,10 +1068,10 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                   type="button"
                   onClick={() => setRatedCategoryFilter(catKey)}
                   aria-pressed={active}
-                  className={`py-1.5 px-3 rounded-xl text-xs font-bold transition cursor-pointer border ${
+                  className={`py-1.5 px-3 rounded-[var(--nf-radius-control)] text-xs font-semibold transition cursor-pointer border ${
                     active
                       ? 'bg-[var(--nf-primary)] text-[var(--nf-primary-ink)] border-[var(--nf-primary)]'
-                      : 'bg-[var(--nf-surface-muted)] text-[var(--nf-ink)] border-[var(--nf-border)] hover:border-[var(--nf-primary)]'
+                      : 'bg-[var(--nf-surface-muted)] text-[var(--nf-ink)] border-[var(--nf-border)] hover:border-[var(--nf-border-strong)]'
                   }`}
                 >
                   {label}
@@ -941,22 +1096,26 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                 return (
                   <div
                     key={entry.id}
-                    className="nf-top-rated-card nf-panel p-4 rounded-2xl hover:border-[var(--nf-primary)] transition flex flex-col justify-between"
+                    className="nf-top-rated-card nf-panel p-4 rounded-[var(--nf-radius-control)] hover:border-[var(--nf-primary)] transition flex flex-col justify-between"
                   >
                     <div>
-                      <div className="flex items-center justify-between gap-2 mb-2 text-[11px] font-bold">
-                        <span className="text-[var(--nf-warning)] flex items-center gap-1">
+                      <div className="flex items-center justify-between gap-2 mb-2 text-[11px] font-semibold">
+                        <span className="text-[var(--nf-warning)] flex items-center gap-1 font-mono">
                           <Star className="w-3.5 h-3.5 fill-current" />
                           <span>
                             {entry.rating || 5}/5 {topRatedLabels.stars}
                           </span>
                         </span>
-                        <span className="uppercase tracking-wider text-[var(--nf-muted)]">
+                        <span className="uppercase tracking-wider text-[var(--nf-muted)] truncate">
                           {localizedGenTitle}
                         </span>
                       </div>
 
-                      <h3 className="text-lg font-black text-[var(--nf-ink)] tracking-tight break-words">
+                      <h3
+                        dir="auto"
+                        className="text-xl font-bold text-[var(--nf-ink)] tracking-tight break-words nf-bidi-isolate"
+                        style={{ fontFamily: 'var(--nf-font-display)' }}
+                      >
                         {entry.name}
                       </h3>
 
@@ -992,18 +1151,20 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
               })}
             </div>
           ) : (
-            <div className="py-10 px-4 text-center max-w-md mx-auto space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-[var(--nf-warning-bg)] border border-[var(--nf-warning-border)] text-[var(--nf-warning)] mx-auto flex items-center justify-center">
-                <Star className="w-6 h-6" />
+            <div className="py-8 px-4 border-t border-[var(--nf-border)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3 max-w-lg">
+                <Star className="w-5 h-5 text-[var(--nf-warning)] shrink-0 mt-0.5" aria-hidden="true" />
+                <div>
+                  <h3 className="text-sm font-bold text-[var(--nf-ink)]">{t.topRated.emptyText}</h3>
+                  <p className="text-xs text-[var(--nf-muted)] mt-0.5 leading-relaxed">
+                    {t.topRated.emptySubtext}
+                  </p>
+                </div>
               </div>
-              <h3 className="text-base font-bold text-[var(--nf-ink)]">{t.topRated.emptyText}</h3>
-              <p className="text-xs text-[var(--nf-muted)] leading-relaxed">
-                {t.topRated.emptySubtext}
-              </p>
               <button
                 type="button"
-                onClick={() => onNavigate('generators')}
-                className="nf-btn-primary mt-2 py-2.5 px-5 text-xs cursor-pointer"
+                onClick={() => onNavigate('categories')}
+                className="nf-btn-secondary py-2 px-4 text-xs cursor-pointer shrink-0"
               >
                 {t.topRated.discoverBtn}
               </button>
@@ -1012,135 +1173,161 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
         </div>
       </section>
 
-      {/* 8. How It Works (3 Steps) */}
-      <section className="nf-container">
-        <div className="text-center max-w-2xl mx-auto mb-10">
-          <h2 className="nf-animated-heading text-2xl sm:text-4xl font-black tracking-tight mb-3">
+      {/* 8. How It Works — Heritage 3-Column Menu Timeline */}
+      <section className="nf-container py-4">
+        <div className="max-w-2xl mb-8">
+          <h2 className="nf-animated-heading text-2xl sm:text-4xl font-bold tracking-tight mb-2">
             {t.howItWorks.title}
           </h2>
           <p className="text-sm text-[var(--nf-muted)]">{t.howItWorks.subtitle}</p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="nf-surface p-7 rounded-2xl">
-            <div className="text-3xl font-black text-[var(--nf-accent-ink)] opacity-70 mb-3">01</div>
-            <h3 className="text-lg font-black text-[var(--nf-ink)] mb-2">{t.howItWorks.step1Title}</h3>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 border-t border-[var(--nf-border-strong)] pt-8">
+          <div className="space-y-2.5">
+            <div className="text-4xl font-bold text-[var(--nf-accent-ink)] tabular-nums" style={{ fontFamily: 'var(--nf-font-slab)' }}>
+              01
+            </div>
+            <h3 className="text-lg font-bold text-[var(--nf-ink)]">{t.howItWorks.step1Title}</h3>
             <p className="text-xs sm:text-sm text-[var(--nf-muted)] leading-relaxed">
-              {t.howItWorks.step1Desc.replace(/\b134\b/g, String(ALL_GENERATORS_LIST.length))}
+              {t.howItWorks.step1Desc.replace(/\b134\b/g, catalogCountLabel)}
             </p>
           </div>
 
-          <div className="nf-surface p-7 rounded-2xl">
-            <div className="text-3xl font-black text-[var(--nf-accent-ink)] opacity-70 mb-3">02</div>
-            <h3 className="text-lg font-black text-[var(--nf-ink)] mb-2">{t.howItWorks.step2Title}</h3>
+          <div className="space-y-2.5">
+            <div className="text-4xl font-bold text-[var(--nf-accent-ink)] tabular-nums" style={{ fontFamily: 'var(--nf-font-slab)' }}>
+              02
+            </div>
+            <h3 className="text-lg font-bold text-[var(--nf-ink)]">{t.howItWorks.step2Title}</h3>
             <p className="text-xs sm:text-sm text-[var(--nf-muted)] leading-relaxed">{t.howItWorks.step2Desc}</p>
           </div>
 
-          <div className="nf-surface p-7 rounded-2xl">
-            <div className="text-3xl font-black text-[var(--nf-accent-ink)] opacity-70 mb-3">03</div>
-            <h3 className="text-lg font-black text-[var(--nf-ink)] mb-2">{t.howItWorks.step3Title}</h3>
+          <div className="space-y-2.5">
+            <div className="text-4xl font-bold text-[var(--nf-accent-ink)] tabular-nums" style={{ fontFamily: 'var(--nf-font-slab)' }}>
+              03
+            </div>
+            <h3 className="text-lg font-bold text-[var(--nf-ink)]">{t.howItWorks.step3Title}</h3>
             <p className="text-xs sm:text-sm text-[var(--nf-muted)] leading-relaxed">{t.howItWorks.step3Desc}</p>
           </div>
         </div>
       </section>
 
-      {/* 9. Frequently Asked Questions */}
-      <section ref={faqSectionRef} data-testid="home-faq-section" className="nf-reading-container nf-faq-section">
-        <div className="text-center max-w-2xl mx-auto mb-8">
-          <p className="inline-flex items-center justify-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.16em] text-[var(--nf-accent-ink)] mb-2">
-            <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{faqLabels.badge}</span>
-          </p>
-          <h2 className="nf-animated-heading text-2xl sm:text-4xl font-black tracking-tight mb-3">
-            {faqLabels.title}
-          </h2>
-          <p className="text-sm text-[var(--nf-muted)]">{faqLabels.description}</p>
+      {/* 9. Frequently Asked Questions — 2-Column Editorial Accordion */}
+      <section ref={faqSectionRef} data-testid="home-faq-section" className="nf-container nf-faq-section py-4">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start border-t border-[var(--nf-border-strong)] pt-10">
+          <div className="lg:col-span-4 space-y-4">
+            <h2 className="nf-animated-heading text-2xl sm:text-3xl font-bold tracking-tight">
+              {faqLabels.title}
+            </h2>
+            <p className="text-sm text-[var(--nf-muted)] leading-relaxed">
+              {faqLabels.description}
+            </p>
 
-          <div className="nf-faq-filters flex flex-wrap items-center justify-center gap-2 mt-6">
-            {[
-              { id: 'all', label: faqLabels.all },
-              { id: 'general', label: faqLabels.general },
-              { id: 'features', label: faqLabels.features },
-              { id: 'technical', label: faqLabels.technical },
-              { id: 'legal', label: faqLabels.legal },
-            ].map((cat) => {
-              const active = faqCategory === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => setFaqCategory(cat.id)}
-                  aria-pressed={active}
-                  className={`py-1.5 px-3 rounded-xl text-xs font-bold transition cursor-pointer border ${
-                    active
-                      ? 'bg-[var(--nf-primary)] text-[var(--nf-primary-ink)] border-[var(--nf-primary)]'
-                      : 'bg-[var(--nf-surface)] text-[var(--nf-ink)] border-[var(--nf-border)] hover:border-[var(--nf-primary)]'
-                  }`}
-                >
-                  {cat.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="nf-faq-list space-y-3">
-          {filteredFaq.map((item, idx) => {
-            const isOpen = openFaqIndex === idx;
-            return (
-              <div key={idx} className="nf-faq-item nf-surface rounded-2xl overflow-hidden transition">
-                <button
-                  type="button"
-                  aria-expanded={isOpen}
-                  onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
-                  className="nf-faq-question w-full p-4 sm:p-5 text-start flex items-center justify-between gap-4 cursor-pointer hover:bg-[var(--nf-surface-muted)] transition"
-                >
-                  <span className="font-bold text-[var(--nf-ink)] text-sm sm:text-base leading-snug">
-                    {item.q}
-                  </span>
-                  <ChevronDown
-                    className={`w-5 h-5 text-[var(--nf-accent-ink)] shrink-0 transition-transform duration-200 ${
-                      isOpen ? 'rotate-180' : ''
+            <div className="nf-faq-filters flex flex-wrap items-center gap-2 pt-2">
+              {[
+                { id: 'all', label: faqLabels.all },
+                { id: 'general', label: faqLabels.general },
+                { id: 'features', label: faqLabels.features },
+                { id: 'technical', label: faqLabels.technical },
+                { id: 'legal', label: faqLabels.legal },
+              ].map((cat) => {
+                const active = faqCategory === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setFaqCategory(cat.id)}
+                    aria-pressed={active}
+                    className={`py-1.5 px-3 rounded-[var(--nf-radius-control)] text-xs font-semibold transition cursor-pointer border ${
+                      active
+                        ? 'bg-[var(--nf-primary)] text-[var(--nf-primary-ink)] border-[var(--nf-primary)]'
+                        : 'bg-[var(--nf-surface)] text-[var(--nf-ink)] border-[var(--nf-border)] hover:border-[var(--nf-border-strong)]'
                     }`}
-                  />
-                </button>
+                  >
+                    {cat.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-                {isOpen && (
-                  <div className="nf-faq-answer px-5 pb-5 pt-3 text-xs sm:text-sm text-[var(--nf-muted)] leading-relaxed border-t border-[var(--nf-border)] bg-[var(--nf-surface-muted)] animate-fade-in">
-                    {item.a}
+          <div className="lg:col-span-8">
+            <div className="nf-faq-list divide-y divide-[var(--nf-border)] border-y border-[var(--nf-border-strong)]">
+              {filteredFaq.map((item, idx) => {
+                const isOpen = openFaqIndex === idx;
+                return (
+                  <div key={idx} className="nf-faq-item">
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
+                      className="nf-faq-question w-full py-4 sm:py-5 px-2 text-start flex items-center justify-between gap-4 cursor-pointer hover:bg-[var(--nf-surface-muted)]/60 transition"
+                    >
+                      <span className="font-bold text-[var(--nf-ink)] text-sm sm:text-base leading-snug">
+                        {item.q}
+                      </span>
+                      <ChevronDown
+                        className={`w-5 h-5 text-[var(--nf-accent-ink)] shrink-0 transition-transform duration-200 ${
+                          isOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+
+                    {isOpen && (
+                      <div className="nf-faq-answer px-2 pb-5 pt-1 text-xs sm:text-sm text-[var(--nf-muted)] leading-relaxed animate-fade-in">
+                        {item.a}
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-            );
-          })}
+                );
+              })}
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* 10. Final CTA Banner */}
+      {/* 10. Signature Deep Espresso Closing Atelier Band */}
       <section className="nf-container">
-        <div className="nf-surface p-8 sm:p-12 rounded-3xl text-center space-y-5">
-          <h2 className="nf-animated-heading text-2xl sm:text-4xl font-black tracking-tight">
-            {homeCta.title}
-          </h2>
-          <p className="text-sm text-[var(--nf-muted)] max-w-xl mx-auto leading-relaxed">
-            {homeCta.description}
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-            <button
-              type="button"
-              onClick={() => onNavigate('generators')}
-              className="nf-btn-primary py-3 px-7 text-sm cursor-pointer"
-            >
-              {homeCta.browse}
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('my-names')}
-              className="nf-btn-collections py-3 px-6 text-sm inline-flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <Bookmark className="w-4 h-4" aria-hidden="true" />
-              <span>{homeCta.favorites}</span>
-            </button>
+        <div className="nf-band-espresso rounded-[var(--nf-radius-card)] border border-[#ad7952]/40 overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+          <div className="lg:col-span-7 p-7 sm:p-10 flex flex-col justify-center space-y-5">
+            <div className="space-y-2.5 max-w-xl">
+              <h2 className="nf-animated-heading text-2xl sm:text-3xl font-bold tracking-tight text-[#f5efe5]">
+                {homeCta.title}
+              </h2>
+              <p className="nf-muted-on-espresso text-sm leading-relaxed">
+                {homeCta.description}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => onNavigate('categories')}
+                className="py-3 px-6 text-sm font-bold rounded-[var(--nf-radius-control)] bg-[#c99364] hover:bg-[#d8a373] text-[#1b100b] border border-[#c99364] transition inline-flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <span>{homeCta.browse}</span>
+                <ArrowRight className="w-4 h-4 rtl:rotate-180" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('my-names')}
+                className="py-3 px-5 text-sm font-semibold rounded-[var(--nf-radius-control)] border border-[#e9ddc9]/35 text-[#f5efe5] hover:bg-[#382319] transition inline-flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Bookmark className="w-4 h-4 text-[#dfa978]" aria-hidden="true" />
+                <span>{homeCta.favorites}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 relative min-h-[220px] lg:min-h-0 border-t lg:border-t-0 lg:border-s border-[#ad7952]/30">
+            <img
+              src={coffeehouseAtelierDesk}
+              alt=""
+              aria-hidden="true"
+              className="w-full h-full object-cover object-center"
+            />
+            <div
+              className="absolute inset-0 bg-gradient-to-t lg:bg-gradient-to-r from-[#241711]/55 via-transparent to-transparent"
+              aria-hidden="true"
+            />
           </div>
         </div>
       </section>

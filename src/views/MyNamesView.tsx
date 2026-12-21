@@ -18,18 +18,29 @@ import {
   Plus,
   Folder,
   X,
+  ArrowRight,
+  Type,
+  ArrowUpDown,
+  CheckSquare,
 } from 'lucide-react';
 import {
+  MAX_SAVED_NAMES,
+  MAX_HISTORY_ENTRIES,
   clearAllSavedNames,
   deleteSavedName,
   getSavedNames,
   setStoredRating,
   toggleLikeName,
   toggleSaveName,
+  upsertSavedName,
+  bulkUpsertSavedNames,
+  bulkDeleteSavedNames,
+  bulkAssignCollection,
   getCollections,
   deleteCollection,
   assignNameToCollection,
   getGenerationHistory,
+  deleteHistoryEntry,
   clearGenerationHistory,
   exportDataJSON,
   exportDataCSV,
@@ -42,15 +53,17 @@ import { NoteModal } from '../components/NoteModal';
 import { CollectionModal } from '../components/CollectionModal';
 import { ProjectWorkspace } from '../components/ProjectWorkspace';
 import { CompareModal } from '../components/CompareModal';
-import { ALL_GENERATORS_LIST, GENERATORS_METADATA } from '../data/generators';
+import { GENERATORS_METADATA } from '../data/generators';
 import { getAppSettings, subscribeToSettings } from '../services/settings';
 import { getTranslations } from '../i18n';
 import { getMyNamesAuditLabels } from '../i18n/myNames';
 import { getLocalizedStyleLabel } from '../i18n/styleLabels';
 import { getUnifiedAnalysisLabels } from '../i18n/unifiedAnalysisLabels';
+import { getStudioMyNamesUiCopy } from '../i18n/studioMyNamesUi';
 import { useGeneratorLocalization } from '../hooks/useGeneratorLocalization';
 import { copyToClipboard } from '../utils/clipboard';
 import { getTextDirection } from '../utils/locale';
+import { canonicalLanguage as toDataKey, resolveCanonicalLocale } from '../i18n/localeRegistry';
 
 const CompleteNameAnalysisModal = lazy(() =>
   import('../components/CompleteNameAnalysisModal').then((module) => ({
@@ -59,13 +72,15 @@ const CompleteNameAnalysisModal = lazy(() =>
 );
 
 interface MyNamesViewProps {
-  onNavigate: (view: string, generatorId?: GeneratorId) => void;
+  onNavigate: (view: string, generatorId?: GeneratorId | string) => void;
 }
 
 export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
   const { shortTitle: getLocalizedGeneratorShortTitle } = useGeneratorLocalization();
   const [currentLanguage, setCurrentLanguage] = useState(() => getAppSettings().language);
   useEffect(() => subscribeToSettings((settings) => setCurrentLanguage(settings.language)), []);
+  const canonicalLanguage = resolveCanonicalLocale(currentLanguage);
+  const dataLang = toDataKey(canonicalLanguage);
 
   const libraryText: Record<string, { empty: string; emptyDescription: string; generate: string; noResults: string; collections: string; collectionsDescription: string; create: string; noCollections: string; noCollectionsDescription: string; clear: string }> = {
     fr: { empty: 'Votre collection est vide', emptyDescription: "Vous n’avez pas encore enregistré de nom. Utilisez les actions « Enregistrer » ou « J’aime » dans un générateur pour constituer votre collection !", generate: 'Générer des noms', noResults: 'Aucun nom ne correspond à vos critères de recherche.', collections: 'Vos collections thématiques', collectionsDescription: 'Regroupez vos noms par livre, faction, campagne ou équipe.', create: 'Créer une collection', noCollections: 'Aucune collection créée', noCollectionsDescription: 'Créez votre première collection pour classer vos noms par projet ou campagne.', clear: 'Tout supprimer' },
@@ -97,7 +112,7 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
     bn: { empty: 'আপনার সংগ্রহ খালি', emptyDescription: 'আপনি এখনও কোনো নাম সংরক্ষণ করেননি। সংগ্রহ গড়তে জেনারেটরে সংরক্ষণ বা পছন্দ ব্যবহার করুন!', generate: 'নাম তৈরি করুন', noResults: 'আপনার অনুসন্ধানের সঙ্গে কোনো নাম মেলেনি।', collections: 'আপনার থিমভিত্তিক সংগ্রহ', collectionsDescription: 'বই, দল, ক্যাম্পেইন বা টিম অনুযায়ী নাম গুছিয়ে রাখুন।', create: 'সংগ্রহ তৈরি করুন', noCollections: 'কোনো সংগ্রহ তৈরি হয়নি', noCollectionsDescription: 'প্রকল্প বা ক্যাম্পেইন অনুযায়ী নাম সাজাতে প্রথম সংগ্রহটি তৈরি করুন।', clear: 'সব মুছুন' },
     nb: { empty: 'Samlingen din er tom', emptyDescription: 'Du har ikke lagret noen navn ennå. Bruk Lagre eller Lik i en generator for å bygge samlingen din!', generate: 'Lag navn', noResults: 'Ingen navn samsvarer med søket ditt.', collections: 'Dine tematiske samlinger', collectionsDescription: 'Grupper navn etter bok, fraksjon, kampanje eller team.', create: 'Opprett en samling', noCollections: 'Ingen samlinger opprettet', noCollectionsDescription: 'Opprett din første samling for å organisere navn etter prosjekt eller kampanje.', clear: 'Slett alle' },
   };
-  const copy = libraryText[currentLanguage] || libraryText.en;
+  const copy = libraryText[dataLang] || libraryText.en;
 
   const controlText: Record<string, {
     compareLimit: string; localBadge: string; exportJson: string; exportCsv: string;
@@ -133,9 +148,10 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
     bn: { compareLimit: "একসঙ্গে সর্বোচ্চ ৪টি নাম তুলনা করা যায়।", localBadge: "স্থানীয় ব্যক্তিগত স্থান", exportJson: "সবকিছু JSON হিসেবে ব্যাকআপ করুন", exportCsv: "CSV স্প্রেডশিট হিসেবে রপ্তানি", restore: "JSON ফাইল থেকে পুনরুদ্ধার", allCollections: "সব সংগ্রহ", noCollection: "কোনো সংগ্রহ নেই", allGenerators: "সব জেনারেটর", searchPlaceholder: "নাম, নোট বা স্টাইল দিয়ে ফিল্টার করুন...", compare: "তুলনা", recentHistory: "সাম্প্রতিক তৈরির ইতিহাস", emptyHistory: "ইতিহাস খালি" },
     nb: { compareLimit: "Du kan sammenligne opptil 4 navn samtidig.", localBadge: "LOKALT PERSONLIG ROM", exportJson: "Sikkerhetskopier alt som JSON", exportCsv: "Eksporter som CSV-regneark", restore: "Gjenopprett fra en JSON-fil", allCollections: "Alle samlinger", noCollection: "Ingen samling", allGenerators: "Alle generatorer", searchPlaceholder: "Filtrer etter navn, notat eller stil...", compare: "Sammenlign", recentHistory: "Nylig genereringshistorikk", emptyHistory: "Historikken er tom" },
   };
-  const controls = controlText[currentLanguage] || controlText.en;
-  const extraLabels = getMyNamesAuditLabels(currentLanguage);
-  const t = getTranslations(currentLanguage);
+  const controls = controlText[dataLang] || controlText.en;
+  const extraLabels = getMyNamesAuditLabels(canonicalLanguage);
+  const ui = getStudioMyNamesUiCopy(canonicalLanguage);
+  const t = getTranslations(canonicalLanguage);
 
   const actionText: Record<string, {
     deleteCollectionConfirm: string; clearHistoryConfirm: string; clearHistory: string;
@@ -172,7 +188,7 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
     bn: { copyFiltered: "ফিল্টার করা নাম কপি করুন", copyAll: "সব কপি করুন", copied: "কপি হয়েছে", copyShort: "কপি", deleteCollectionConfirm: "আপনার পুরো সংগ্রহ মুছে ফেলবেন?", clearHistoryConfirm: "তৈরির ইতিহাস মুছবেন?", clearHistory: "ইতিহাস মুছুন", assignFolder: "একটি সংগ্রহে সরান...", copyName: "নাম কপি করুন", deleteForever: "স্থায়ীভাবে মুছুন", editCollection: "সংগ্রহ সম্পাদনা", delete: "মুছুন", save: "সংরক্ষণ", like: "পছন্দ", recentHistoryShort: "সাম্প্রতিক ইতিহাস" },
     nb: { copyFiltered: "Kopier filtrerte navn", copyAll: "Kopier alle", copied: "Kopiert", copyShort: "Kopier", deleteCollectionConfirm: "Slette hele samlingen din?", clearHistoryConfirm: "Tømme genereringshistorikken?", clearHistory: "Tøm historikk", assignFolder: "Flytt til en samling...", copyName: "Kopier navnet", deleteForever: "Slett permanent", editCollection: "Rediger samling", delete: "Slett", save: "Lagre", like: "Lik", recentHistoryShort: "Nylig historikk" },
   };
-  const actions = actionText[currentLanguage] || actionText.en;
+  const actions = actionText[dataLang] || actionText.en;
 
   const [entries, setEntries] = useState<SavedNameEntry[]>([]);
   const [collections, setCollections] = useState<NamedCollection[]>([]);
@@ -191,13 +207,35 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
   const [filterTab, setFilterTab] = useState<'all' | 'saved' | 'liked' | 'notes'>('all');
   const [filterGenerator, setFilterGenerator] = useState<string>('all');
   const [filterCollectionId, setFilterCollectionId] = useState<string>('all');
+  const [ratingFilter, setRatingFilter] = useState<'all' | '5' | '4' | '3' | 'unrated'>('all');
+  const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'az' | 'za' | 'rating'>('newest');
   const [search, setSearch] = useState('');
+
+  const [showQuickAdd, setShowQuickAdd] = useState(false);
+  const [quickAddTab, setQuickAddTab] = useState<'single' | 'batch'>('single');
+  const [quickName, setQuickName] = useState('');
+  const [quickNote, setQuickNote] = useState('');
+  const [quickCollectionId, setQuickCollectionId] = useState('');
+  const [batchText, setBatchText] = useState('');
+  const [quickAddError, setQuickAddError] = useState<string | null>(null);
+
+  const [bulkMode, setBulkMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
+
+  const [historySearch, setHistorySearch] = useState('');
+  const [historyGenerator, setHistoryGenerator] = useState('all');
+  const [visibleNamesLimit, setVisibleNamesLimit] = useState(60);
+  const [visibleHistoryLimit, setVisibleHistoryLimit] = useState(60);
+  const [copiedHistoryAll, setCopiedHistoryAll] = useState(false);
+  const [copiedCollectionId, setCopiedCollectionId] = useState<string | null>(null);
 
   const [copiedName, setCopiedName] = useState<string | null>(null);
   const [copiedAll, setCopiedAll] = useState(false);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [showClearHistoryConfirm, setShowClearHistoryConfirm] = useState(false);
   const [confirmDeleteCollectionId, setConfirmDeleteCollectionId] = useState<string | null>(null);
+  const [confirmDeleteEntryId, setConfirmDeleteEntryId] = useState<string | null>(null);
 
   const [selectedForCompare, setSelectedForCompare] = useState<string[]>([]);
   const [compareNotice, setCompareNotice] = useState<string | null>(null);
@@ -231,6 +269,14 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
     return () => unsubscribe();
   }, []);
 
+  useEffect(() => {
+    setVisibleNamesLimit(60);
+  }, [filterTab, filterGenerator, filterCollectionId, ratingFilter, sortBy, search]);
+
+  useEffect(() => {
+    setVisibleHistoryLimit(60);
+  }, [historySearch, historyGenerator]);
+
   const handleCopySingle = async (name: string) => {
     const ok = await copyToClipboard(name);
     if (ok) {
@@ -249,6 +295,11 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
     }
   };
 
+  const showTransientStatus = (message: string, duration = 3500) => {
+    setImportStatus(message);
+    window.setTimeout(() => setImportStatus(null), duration);
+  };
+
   const handleExportJSON = () => {
     const jsonStr = exportDataJSON();
     const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
@@ -258,6 +309,7 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
     a.download = `nameforge-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
+    showTransientStatus(`${ui.exportSuccess} (JSON)`);
   };
 
   const handleExportCSV = () => {
@@ -269,6 +321,110 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
     a.download = `nameforge-export-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
+    showTransientStatus(`${ui.exportSuccess} (CSV)`);
+  };
+
+  const handleExportTXT = () => {
+    const list = filteredEntries.length ? filteredEntries : entries;
+    if (!list.length) return;
+    const text = list.map((e) => e.name).join('\n');
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `nameforge-names-${new Date().toISOString().slice(0, 10)}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showTransientStatus(`${ui.exportSuccess} (TXT)`);
+  };
+
+  const handleExportMarkdown = () => {
+    const list = filteredEntries.length ? filteredEntries : entries;
+    if (!list.length) return;
+    const colMap = new Map(collections.map((c) => [c.id, c.name]));
+    const lines = [
+      `# ${t.nav.myNames} (${list.length})`,
+      '',
+      ...list.map((e) => {
+        const meta: string[] = [];
+        if (e.rating) meta.push(`${e.rating}/5`);
+        if (e.collectionId && colMap.has(e.collectionId)) meta.push(colMap.get(e.collectionId)!);
+        if (e.generator) meta.push(e.generator);
+        const suffix = meta.length ? ` — *${meta.join(' · ')}*` : '';
+        const noteLine = e.note ? `\n  > ${e.note.replace(/\r?\n/g, ' ')}` : '';
+        return `- **${e.name}**${suffix}${noteLine}`;
+      }),
+    ];
+    const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `nameforge-shortlist-${new Date().toISOString().slice(0, 10)}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showTransientStatus(`${ui.exportSuccess} (Markdown)`);
+  };
+
+  const handleQuickAddSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = quickName.trim();
+    if (!clean) {
+      setQuickAddError(ui.quickAddEmptyError);
+      return;
+    }
+    const res = upsertSavedName({
+      name: clean,
+      generator: 'custom',
+      style: 'manual',
+      note: quickNote.trim() || undefined,
+      collectionId: quickCollectionId || undefined,
+      saved: true,
+    });
+    if (res.status === 'limit_reached') {
+      setQuickAddError(ui.limitReachedNames);
+      return;
+    }
+    if (res.status !== 'invalid') {
+      setQuickName('');
+      setQuickNote('');
+      setQuickAddError(null);
+      setActiveMainTab('names');
+      reloadData();
+      showTransientStatus(res.status === 'added' ? ui.quickAddAdded : ui.quickAddUpdated);
+    }
+  };
+
+  const handleBatchImportSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const parts = batchText
+      .split(/\r?\n|,|;/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (!parts.length) {
+      setQuickAddError(ui.quickAddEmptyError);
+      return;
+    }
+    const res = bulkUpsertSavedNames(
+      parts.map((name) => ({ name })),
+      {
+        generator: 'custom',
+        style: 'manual',
+        collectionId: quickCollectionId || undefined,
+      }
+    );
+    setQuickAddError(null);
+    if (res.added > 0 || res.updated > 0) {
+      setBatchText('');
+      setActiveMainTab('names');
+      reloadData();
+    }
+    showTransientStatus(
+      ui.batchImportResult
+        .replace('{added}', String(res.added))
+        .replace('{updated}', String(res.updated))
+        .replace('{skipped}', String(res.skippedLimit)),
+      4500
+    );
   };
 
   const handleFileImport = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -316,9 +472,10 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
     reloadData();
   };
 
-  const handleDelete = (name: string, generator?: string) => {
+  const handleDelete = (name: string, generator?: string, id?: string) => {
     deleteSavedName(name, generator);
     setSelectedForCompare(selectedForCompare.filter((n) => n !== name));
+    if (id) setSelectedIds((prev) => prev.filter((x) => x !== id));
     reloadData();
   };
 
@@ -326,6 +483,8 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
     clearAllSavedNames();
     setShowClearConfirm(false);
     setSelectedForCompare([]);
+    setSelectedIds([]);
+    setConfirmBulkDelete(false);
     reloadData();
   };
 
@@ -335,30 +494,131 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
     reloadData();
   };
 
-  const filteredEntries = entries.filter((item) => {
-    if (filterTab === 'saved' && !item.saved) return false;
-    if (filterTab === 'liked' && !item.liked) return false;
-    if (filterTab === 'notes' && !item.note?.trim()) return false;
+  const handleToggleBulkSelect = (id: string) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+    setConfirmBulkDelete(false);
+  };
 
-    if (filterGenerator !== 'all' && item.generator.toLowerCase() !== filterGenerator.toLowerCase()) {
-      return false;
+  const handleBulkCopySelected = async () => {
+    const names = entries.filter((e) => selectedIds.includes(e.id)).map((e) => e.name);
+    if (!names.length) return;
+    const ok = await copyToClipboard(names.join('\n'));
+    if (ok) showTransientStatus(`${actions.copied} (${names.length})`, 2200);
+  };
+
+  const handleBulkMove = (targetCollectionId: string) => {
+    if (!selectedIds.length) return;
+    const count = bulkAssignCollection(selectedIds, targetCollectionId || undefined);
+    if (count > 0) {
+      reloadData();
+      showTransientStatus(`${count}`, 2200);
     }
+  };
 
-    if (filterCollectionId !== 'all') {
-      if (filterCollectionId === 'none' && item.collectionId) return false;
-      if (filterCollectionId !== 'none' && item.collectionId !== filterCollectionId) return false;
+  const handleBulkDeleteConfirmed = () => {
+    if (!selectedIds.length) return;
+    bulkDeleteSavedNames(selectedIds);
+    setSelectedIds([]);
+    setConfirmBulkDelete(false);
+    setBulkMode(false);
+    reloadData();
+  };
+
+  const handleCopyCollectionNames = async (colId: string) => {
+    const names = entries.filter((e) => e.collectionId === colId).map((e) => e.name);
+    if (!names.length) return;
+    const ok = await copyToClipboard(names.join('\n'));
+    if (ok) {
+      setCopiedCollectionId(colId);
+      setTimeout(() => setCopiedCollectionId(null), 1500);
     }
+  };
 
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      const matchName = item.name.toLowerCase().includes(q);
-      const matchNote = item.note?.toLowerCase().includes(q);
-      const matchStyle = item.style?.toLowerCase().includes(q);
-      if (!matchName && !matchNote && !matchStyle) return false;
+  const availableGenerators = Array.from(
+    new Set(entries.map((item) => item.generator).filter(Boolean))
+  ).sort((a, b) => a.localeCompare(b));
+
+  const availableHistoryGenerators = Array.from(
+    new Set(history.map((item) => item.generator).filter(Boolean))
+  ).sort((a, b) => a.localeCompare(b));
+
+  const filteredHistory = history.filter((item) => {
+    if (historyGenerator !== 'all' && item.generator !== historyGenerator) return false;
+    if (historySearch.trim()) {
+      const q = historySearch.toLowerCase();
+      if (
+        !item.name.toLowerCase().includes(q) &&
+        !(item.style || '').toLowerCase().includes(q) &&
+        !(item.generator || '').toLowerCase().includes(q)
+      ) {
+        return false;
+      }
     }
-
     return true;
   });
+
+  const handleCopyVisibleHistory = async () => {
+    if (!filteredHistory.length) return;
+    const ok = await copyToClipboard(filteredHistory.map((h) => h.name).join('\n'));
+    if (ok) {
+      setCopiedHistoryAll(true);
+      setTimeout(() => setCopiedHistoryAll(false), 1600);
+    }
+  };
+
+  const handleSaveVisibleHistory = () => {
+    if (!filteredHistory.length) return;
+    const res = bulkUpsertSavedNames(
+      filteredHistory.map((h) => ({ name: h.name, generator: h.generator, style: h.style }))
+    );
+    reloadData();
+    showTransientStatus(
+      ui.batchImportResult
+        .replace('{added}', String(res.added))
+        .replace('{updated}', String(res.updated))
+        .replace('{skipped}', String(res.skippedLimit)),
+      4500
+    );
+  };
+
+  const filteredEntries = entries
+    .filter((item) => {
+      if (filterTab === 'saved' && !item.saved) return false;
+      if (filterTab === 'liked' && !item.liked) return false;
+      if (filterTab === 'notes' && !item.note?.trim()) return false;
+
+      if (filterGenerator !== 'all' && item.generator.toLowerCase() !== filterGenerator.toLowerCase()) {
+        return false;
+      }
+
+      if (filterCollectionId !== 'all') {
+        if (filterCollectionId === 'none' && item.collectionId) return false;
+        if (filterCollectionId !== 'none' && item.collectionId !== filterCollectionId) return false;
+      }
+
+      if (ratingFilter === '5' && (item.rating || 0) < 5) return false;
+      if (ratingFilter === '4' && (item.rating || 0) < 4) return false;
+      if (ratingFilter === '3' && (item.rating || 0) < 3) return false;
+      if (ratingFilter === 'unrated' && (item.rating || 0) > 0) return false;
+
+      if (search.trim()) {
+        const q = search.toLowerCase();
+        const matchName = item.name.toLowerCase().includes(q);
+        const matchNote = item.note?.toLowerCase().includes(q);
+        const matchStyle = item.style?.toLowerCase().includes(q);
+        const matchGen = item.generator?.toLowerCase().includes(q);
+        if (!matchName && !matchNote && !matchStyle && !matchGen) return false;
+      }
+
+      return true;
+    })
+    .sort((a, b) => {
+      if (sortBy === 'az') return a.name.localeCompare(b.name, canonicalLanguage);
+      if (sortBy === 'za') return b.name.localeCompare(a.name, canonicalLanguage);
+      if (sortBy === 'rating') return (b.rating || 0) - (a.rating || 0) || b.createdAt.localeCompare(a.createdAt);
+      if (sortBy === 'oldest') return a.createdAt.localeCompare(b.createdAt);
+      return b.createdAt.localeCompare(a.createdAt);
+    });
 
   const withNotesStatLabel = extraLabels.withNotes.replace(/^📝\s*/, '');
 
@@ -410,7 +670,7 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
                 tone: '',
                 description: matchedResult?.note || '',
                 bestFor: '',
-                icon: GENERATORS_METADATA[targetGen]?.icon || '✨',
+                icon: '',
               },
               batchNames: selectedForCompare.length ? selectedForCompare : entries.map((e) => e.name),
             });
@@ -446,7 +706,7 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
               <h3 className="text-base font-bold text-[var(--nf-ink)]">{actions.deleteCollectionConfirm}</h3>
             </div>
             <p className="text-xs text-[var(--nf-muted)] leading-relaxed">
-              {t.settingsModal.confirmClearMsg}
+              {t.settingsModal.confirmClearMsg} {ui.projectsKeptHint}
             </p>
             <div className="flex items-center justify-end gap-2.5 pt-2">
               <button
@@ -459,7 +719,7 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
               <button
                 type="button"
                 onClick={handleClearEverything}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-red-600 hover:bg-red-500 cursor-pointer"
+                className="px-4 py-2 rounded-lg text-xs font-bold text-white bg-[#b42338] hover:bg-[#991b2e] cursor-pointer"
               >
                 {t.settingsModal.confirmClearYes}
               </button>
@@ -474,7 +734,7 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
           role="dialog"
           aria-modal="true"
         >
-          <div className="nf-surface w-full max-w-md border border-[var(--nf-danger-border)] rounded-2xl p-6 shadow-2xl space-y-4">
+          <div className="nf-surface w-full max-w-md border border-[var(--nf-danger-border)] rounded-xl p-6 shadow-2xl space-y-4">
             <div className="flex items-center gap-2.5 text-[var(--nf-danger)]">
               <AlertTriangle className="w-5 h-5" />
               <h3 className="text-base font-bold text-[var(--nf-ink)]">{actions.clearHistoryConfirm}</h3>
@@ -493,7 +753,7 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
               <button
                 type="button"
                 onClick={handleClearHistory}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-red-600 hover:bg-red-500 cursor-pointer"
+                className="px-4 py-2 rounded-lg text-xs font-bold text-white bg-[#b42338] hover:bg-[#991b2e] cursor-pointer"
               >
                 {actions.clearHistory}
               </button>
@@ -502,21 +762,179 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
         </div>
       )}
 
-      {/* Header */}
-      <div className="nf-page-header text-center max-w-3xl mx-auto">
-        <p className="inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.16em] text-[var(--nf-accent-ink)]">
-          <Bookmark className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>{controls.localBadge}</span>
-        </p>
-        <h1 className="nf-animated-heading text-3xl sm:text-5xl font-black tracking-tight leading-tight">
-          {t.nav.myNames}
-        </h1>
-        <p className="text-xs sm:text-sm text-[var(--nf-muted)] max-w-xl mx-auto">
-          {t.settingsModal.dataDesc}
-        </p>
-      </div>
+      {/* Editorial Foundry Archive Header */}
+      <header className="nf-page-header text-start border-b border-[var(--nf-border)] pb-6 mb-0">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div className="min-w-0">
+            <h1
+              className="text-3xl sm:text-5xl font-bold tracking-tight text-[var(--nf-ink)] leading-tight"
+              style={{ fontFamily: 'var(--nf-font-display)' }}
+            >
+              {t.nav.myNames}
+            </h1>
+            <p className="mt-1.5 text-sm text-[var(--nf-muted)] max-w-2xl leading-relaxed">
+              {t.settingsModal.dataDesc}
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setShowQuickAdd((v) => !v);
+                setQuickAddError(null);
+              }}
+              aria-expanded={showQuickAdd}
+              className="nf-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{ui.quickAddToggle}</span>
+            </button>
+          </div>
+        </div>
+      </header>
 
-      <ProjectWorkspace />
+      {showQuickAdd && (
+        <div
+          className="nf-surface p-4 sm:p-5 rounded-[var(--nf-radius-card)] border border-[var(--nf-primary)] space-y-3"
+          role="region"
+          aria-label={ui.quickAddTitle}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={quickAddTab === 'single'}
+                onClick={() => {
+                  setQuickAddTab('single');
+                  setQuickAddError(null);
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer border ${
+                  quickAddTab === 'single'
+                    ? 'bg-[var(--nf-primary)] text-[var(--nf-primary-ink)] border-[var(--nf-primary)]'
+                    : 'bg-[var(--nf-surface-muted)] text-[var(--nf-muted)] border-[var(--nf-border)] hover:text-[var(--nf-ink)]'
+                }`}
+              >
+                {ui.singleTab}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={quickAddTab === 'batch'}
+                onClick={() => {
+                  setQuickAddTab('batch');
+                  setQuickAddError(null);
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer border ${
+                  quickAddTab === 'batch'
+                    ? 'bg-[var(--nf-primary)] text-[var(--nf-primary-ink)] border-[var(--nf-primary)]'
+                    : 'bg-[var(--nf-surface-muted)] text-[var(--nf-muted)] border-[var(--nf-border)] hover:text-[var(--nf-ink)]'
+                }`}
+              >
+                {ui.batchImportTab}
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowQuickAdd(false)}
+              aria-label={ui.close}
+              className="p-1 rounded-lg text-[var(--nf-subtle)] hover:text-[var(--nf-ink)] hover:bg-[var(--nf-surface-muted)] cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {quickAddTab === 'single' ? (
+            <form onSubmit={handleQuickAddSubmit} className="space-y-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_180px_auto] gap-2.5">
+                <input
+                  type="text"
+                  value={quickName}
+                  onChange={(e) => {
+                    setQuickName(e.target.value);
+                    if (quickAddError) setQuickAddError(null);
+                  }}
+                  placeholder={ui.quickAddNamePlaceholder}
+                  aria-label={ui.quickAddNamePlaceholder}
+                  maxLength={120}
+                  className="nf-input h-10 px-3 text-sm font-semibold"
+                  autoFocus
+                />
+                <input
+                  type="text"
+                  value={quickNote}
+                  onChange={(e) => setQuickNote(e.target.value)}
+                  placeholder={ui.quickAddNotePlaceholder}
+                  aria-label={ui.quickAddNotePlaceholder}
+                  maxLength={300}
+                  className="nf-input h-10 px-3 text-xs"
+                />
+                <select
+                  value={quickCollectionId}
+                  onChange={(e) => setQuickCollectionId(e.target.value)}
+                  aria-label={controls.allCollections}
+                  className="nf-input h-10 px-3 text-xs font-semibold cursor-pointer"
+                >
+                  <option value="">{controls.noCollection}</option>
+                  {collections.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="submit"
+                  className="nf-btn-primary h-10 px-4 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{ui.quickAddSubmit}</span>
+                </button>
+              </div>
+            </form>
+          ) : (
+            <form onSubmit={handleBatchImportSubmit} className="space-y-2.5">
+              <textarea
+                value={batchText}
+                onChange={(e) => {
+                  setBatchText(e.target.value);
+                  if (quickAddError) setQuickAddError(null);
+                }}
+                rows={4}
+                placeholder={ui.batchImportPlaceholder}
+                aria-label={ui.batchImportTab}
+                className="nf-input w-full p-3 text-sm leading-relaxed"
+                autoFocus
+              />
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <select
+                  value={quickCollectionId}
+                  onChange={(e) => setQuickCollectionId(e.target.value)}
+                  aria-label={controls.allCollections}
+                  className="nf-input h-9 px-3 text-xs font-semibold cursor-pointer"
+                >
+                  <option value="">{controls.noCollection}</option>
+                  {collections.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="submit"
+                  className="nf-btn-primary h-9 px-4 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{ui.batchImportSubmit}</span>
+                </button>
+              </div>
+            </form>
+          )}
+
+          {quickAddError && (
+            <p className="text-xs font-semibold text-[var(--nf-danger)]">{quickAddError}</p>
+          )}
+        </div>
+      )}
 
       {importStatus && (
         <div
@@ -544,60 +962,105 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
         </div>
       )}
 
-      {/* Stats Bar */}
-      <div className="nf-library-stats grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2.5">
-        <div className="nf-surface p-3.5 rounded-2xl text-center">
-          <div className="text-xl sm:text-2xl font-black text-[var(--nf-ink)]">{stats.total}</div>
-          <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--nf-muted)] mt-0.5">
+      {/* Unified Hairline Architectural Ledger */}
+      <div className="nf-library-stats grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-px bg-[var(--nf-border)] border border-[var(--nf-border)] rounded-[var(--nf-radius-card)] overflow-hidden">
+        <div className="bg-[var(--nf-surface)] px-3.5 py-3 text-start">
+          <div className="font-mono text-2xl font-bold tabular-nums text-[var(--nf-ink)]">{stats.total}</div>
+          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] rtl:tracking-normal text-[var(--nf-subtle)] mt-1">
             {extraLabels.trackedNames}
           </div>
         </div>
-        <div className="nf-surface p-3.5 rounded-2xl text-center">
-          <div className="text-xl sm:text-2xl font-black text-[var(--nf-accent-ink)]">{stats.saved}</div>
-          <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--nf-muted)] mt-0.5">
+        <div className="bg-[var(--nf-surface)] px-3.5 py-3 text-start">
+          <div className="font-mono text-2xl font-bold tabular-nums text-[var(--nf-accent-ink)]">{stats.saved}</div>
+          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] rtl:tracking-normal text-[var(--nf-subtle)] mt-1">
             {t.nameCard.saved}
           </div>
         </div>
-        <div className="nf-surface p-3.5 rounded-2xl text-center">
-          <div className="text-xl sm:text-2xl font-black text-[var(--nf-danger)]">{stats.liked}</div>
-          <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--nf-muted)] mt-0.5">
+        <div className="bg-[var(--nf-surface)] px-3.5 py-3 text-start">
+          <div className="font-mono text-2xl font-bold tabular-nums text-[var(--nf-danger)]">{stats.liked}</div>
+          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] rtl:tracking-normal text-[var(--nf-subtle)] mt-1">
             {t.nameCard.liked}
           </div>
         </div>
-        <div className="nf-surface p-3.5 rounded-2xl text-center">
-          <div className="text-xl sm:text-2xl font-black text-[var(--nf-secondary-ink)]">{stats.collections}</div>
-          <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--nf-muted)] mt-0.5">
+        <div className="bg-[var(--nf-surface)] px-3.5 py-3 text-start">
+          <div className="font-mono text-2xl font-bold tabular-nums text-[var(--nf-secondary-ink)]">{stats.collections}</div>
+          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] rtl:tracking-normal text-[var(--nf-subtle)] mt-1">
             {copy.collections}
           </div>
         </div>
-        <div className="nf-surface p-3.5 rounded-2xl text-center">
-          <div className="text-xl sm:text-2xl font-black text-[var(--nf-warning)]">{stats.notes}</div>
-          <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--nf-muted)] mt-0.5">
+        <div className="bg-[var(--nf-surface)] px-3.5 py-3 text-start">
+          <div className="font-mono text-2xl font-bold tabular-nums text-[var(--nf-warning)]">{stats.notes}</div>
+          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] rtl:tracking-normal text-[var(--nf-subtle)] mt-1">
             {withNotesStatLabel}
           </div>
         </div>
-        <div className="nf-surface p-3.5 rounded-2xl text-center col-span-2 sm:col-span-1">
-          <div className="text-xl sm:text-2xl font-black text-[var(--nf-success)]">{stats.history}</div>
-          <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--nf-muted)] mt-0.5">
+        <div className="bg-[var(--nf-surface)] px-3.5 py-3 text-start">
+          <div className="font-mono text-2xl font-bold tabular-nums text-[var(--nf-success)]">{stats.history}</div>
+          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] rtl:tracking-normal text-[var(--nf-subtle)] mt-1">
             {actions.recentHistoryShort}
           </div>
         </div>
       </div>
 
-      {/* Main Mode Tabs */}
-      <div className="nf-library-tabs flex items-center justify-between border-b border-[var(--nf-border)] pb-3 flex-wrap gap-3">
-        <div className="flex items-center gap-2 flex-wrap">
+      {/* 100-Slot Capacity Progress Bars */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {[
+          {
+            label: ui.capacityNamesLabel,
+            used: entries.length,
+            max: MAX_SAVED_NAMES,
+          },
+          {
+            label: ui.capacityHistoryLabel,
+            used: history.length,
+            max: MAX_HISTORY_ENTRIES,
+          },
+        ].map((meter) => {
+          const pct = Math.min(100, Math.round((meter.used / meter.max) * 100));
+          const color =
+            meter.used >= meter.max
+              ? 'var(--nf-danger)'
+              : pct >= 85
+              ? 'var(--nf-warning)'
+              : 'var(--nf-primary)';
+          return (
+            <div
+              key={meter.label}
+              className="nf-surface px-4 py-2.5 rounded-[var(--nf-radius-control)] space-y-1.5"
+            >
+              <div className="flex items-center justify-between gap-2 font-mono text-[11px] font-semibold">
+                <span className="uppercase tracking-[0.12em] rtl:tracking-normal text-[var(--nf-muted)]">
+                  {meter.label}
+                </span>
+                <span className="tabular-nums" style={{ color: pct >= 85 ? color : 'var(--nf-ink)' }}>
+                  {meter.used} / {meter.max}
+                </span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--nf-surface-muted)]">
+                <div
+                  className="h-full rounded-full transition-all duration-300"
+                  style={{ width: `${pct}%`, backgroundColor: color }}
+                />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Main Mode Tabs & Export/Backup Controls */}
+      <div className="nf-library-tabs flex flex-col lg:flex-row lg:items-center justify-between border-b border-[var(--nf-border)] pb-3 gap-3">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0">
           <button
             type="button"
             onClick={() => setActiveMainTab('names')}
             aria-pressed={activeMainTab === 'names'}
-            className={`px-4 py-2 text-xs font-bold transition cursor-pointer flex items-center gap-2 ${
+            className={`px-3.5 py-2 text-xs font-bold transition cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 tabular-nums ${
               activeMainTab === 'names' ? 'nf-btn-primary' : 'nf-btn-secondary'
             }`}
           >
             <Bookmark className="w-3.5 h-3.5" />
             <span>
-              {t.nav.myNames} ({entries.length})
+              {t.nav.myNames} ({entries.length}/{MAX_SAVED_NAMES})
             </span>
           </button>
 
@@ -605,7 +1068,7 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
             type="button"
             onClick={() => setActiveMainTab('collections')}
             aria-pressed={activeMainTab === 'collections'}
-            className={`px-4 py-2 text-xs font-bold transition cursor-pointer flex items-center gap-2 ${
+            className={`px-3.5 py-2 text-xs font-bold transition cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 tabular-nums ${
               activeMainTab === 'collections' ? 'nf-btn-primary' : 'nf-btn-secondary'
             }`}
           >
@@ -619,23 +1082,23 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
             type="button"
             onClick={() => setActiveMainTab('history')}
             aria-pressed={activeMainTab === 'history'}
-            className={`px-4 py-2 text-xs font-bold transition cursor-pointer flex items-center gap-2 ${
+            className={`px-3.5 py-2 text-xs font-bold transition cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 tabular-nums ${
               activeMainTab === 'history' ? 'nf-btn-primary' : 'nf-btn-secondary'
             }`}
           >
             <History className="w-3.5 h-3.5" />
             <span>
-              {actions.recentHistoryShort} ({history.length})
+              {actions.recentHistoryShort} ({history.length}/{MAX_HISTORY_ENTRIES})
             </span>
           </button>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-1.5 flex-wrap">
           {selectedForCompare.length > 0 && (
             <button
               type="button"
               onClick={() => setShowCompareModal(true)}
-              className="nf-btn-primary px-3.5 py-2 text-xs flex items-center gap-1.5 cursor-pointer"
+              className="nf-btn-primary px-3 py-1.5 text-xs flex items-center gap-1.5 cursor-pointer"
             >
               <Scale className="w-3.5 h-3.5" />
               <span>
@@ -646,18 +1109,31 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
 
           <button
             type="button"
-            onClick={handleExportJSON}
-            className="nf-btn-secondary px-3 py-1.5 text-xs flex items-center gap-1.5 cursor-pointer"
-            title={controls.exportJson}
+            onClick={handleExportTXT}
+            disabled={entries.length === 0}
+            className="nf-btn-secondary px-2.5 py-1.5 text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-45"
+            title={ui.exportTxt}
           >
-            <Download className="w-3.5 h-3.5 text-[var(--nf-accent-ink)]" />
-            <span>JSON</span>
+            <Download className="w-3.5 h-3.5 text-[var(--nf-muted)]" />
+            <span>{ui.exportTxt}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportMarkdown}
+            disabled={entries.length === 0}
+            className="nf-btn-secondary px-2.5 py-1.5 text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-45"
+            title={ui.exportMd}
+          >
+            <Download className="w-3.5 h-3.5 text-[var(--nf-muted)]" />
+            <span>{ui.exportMd}</span>
           </button>
 
           <button
             type="button"
             onClick={handleExportCSV}
-            className="nf-btn-secondary px-3 py-1.5 text-xs flex items-center gap-1.5 cursor-pointer"
+            disabled={entries.length === 0}
+            className="nf-btn-secondary px-2.5 py-1.5 text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-45"
             title={controls.exportCsv}
           >
             <Download className="w-3.5 h-3.5 text-[var(--nf-secondary-ink)]" />
@@ -666,8 +1142,18 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
 
           <button
             type="button"
+            onClick={handleExportJSON}
+            className="nf-btn-secondary px-2.5 py-1.5 text-xs flex items-center gap-1.5 cursor-pointer"
+            title={controls.exportJson}
+          >
+            <Download className="w-3.5 h-3.5 text-[var(--nf-accent-ink)]" />
+            <span>JSON</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="nf-btn-secondary px-3 py-1.5 text-xs flex items-center gap-1.5 cursor-pointer"
+            className="nf-btn-secondary px-2.5 py-1.5 text-xs flex items-center gap-1.5 cursor-pointer"
             title={controls.restore}
           >
             <Upload className="w-3.5 h-3.5 text-[var(--nf-success)]" />
@@ -679,34 +1165,44 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
       {/* TAB 1: Saved Names */}
       {activeMainTab === 'names' && (
         <div className="space-y-6">
-          <div className="nf-surface nf-library-toolbar space-y-3.5 p-4 rounded-2xl">
+          <div className="nf-surface nf-library-toolbar space-y-3.5 p-4 rounded-[var(--nf-radius-card)]">
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
                 {(
                   [
-                    ['all', extraLabels.all],
-                    ['saved', extraLabels.saved],
-                    ['liked', extraLabels.favorites],
-                    ['notes', extraLabels.withNotes],
+                    ['all', extraLabels.all, null],
+                    ['saved', extraLabels.saved, Bookmark],
+                    ['liked', extraLabels.favorites, Heart],
+                    ['notes', extraLabels.withNotes, FileText],
                   ] as const
-                ).map(([tabKey, label]) => (
-                  <button
-                    key={tabKey}
-                    type="button"
-                    onClick={() => setFilterTab(tabKey)}
-                    aria-pressed={filterTab === tabKey}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer border ${
-                      filterTab === tabKey
-                        ? 'bg-[var(--nf-primary)] text-[var(--nf-primary-ink)] border-[var(--nf-primary)]'
-                        : 'bg-[var(--nf-surface-muted)] text-[var(--nf-ink)] border-[var(--nf-border)] hover:border-[var(--nf-primary)]'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
+                ).map(([tabKey, rawLabel, Icon]) => {
+                  const cleanLabel = rawLabel.replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, '');
+                  const active = filterTab === tabKey;
+                  return (
+                    <button
+                      key={tabKey}
+                      type="button"
+                      onClick={() => setFilterTab(tabKey)}
+                      aria-pressed={active}
+                      className={`px-3 py-1.5 rounded-[var(--nf-radius-control)] text-xs font-semibold transition whitespace-nowrap cursor-pointer border inline-flex items-center gap-1.5 ${
+                        active
+                          ? 'bg-[var(--nf-primary)] text-[var(--nf-primary-ink)] border-[var(--nf-primary)]'
+                          : 'bg-[var(--nf-surface-muted)] text-[var(--nf-ink)] border-[var(--nf-border)] hover:border-[var(--nf-primary)]'
+                      }`}
+                    >
+                      {Icon && (
+                        <Icon
+                          className={`w-3.5 h-3.5 shrink-0 ${active ? '' : 'text-[var(--nf-accent-ink)]'}`}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span>{cleanLabel}</span>
+                    </button>
+                  );
+                })}
               </div>
 
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 w-full sm:w-auto">
                 <select
                   aria-label={controls.allCollections}
                   value={filterCollectionId}
@@ -729,39 +1225,101 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
                   className="nf-input h-9 px-3 text-xs font-semibold cursor-pointer"
                 >
                   <option value="all">{controls.allGenerators}</option>
-                  {ALL_GENERATORS_LIST.map((g) => (
-                    <option key={g.id} value={g.id}>
-                      {g.icon} {getLocalizedGeneratorShortTitle(g.id, currentLanguage, g.shortTitle)}
+                  {availableGenerators.map((genId) => (
+                    <option key={genId} value={genId}>
+                      {getLocalizedGeneratorShortTitle(genId as GeneratorId, currentLanguage, genId)}
                     </option>
                   ))}
                 </select>
+
+                <select
+                  aria-label={ui.ratingAll}
+                  value={ratingFilter}
+                  onChange={(e) => setRatingFilter(e.target.value as typeof ratingFilter)}
+                  className="nf-input h-9 px-3 text-xs font-semibold cursor-pointer"
+                >
+                  <option value="all">{ui.ratingAll}</option>
+                  <option value="5">{ui.rating5}</option>
+                  <option value="4">{ui.rating4Plus}</option>
+                  <option value="3">{ui.rating3Plus}</option>
+                  <option value="unrated">{ui.ratingUnrated}</option>
+                </select>
+
+                <div className="relative flex items-center">
+                  <ArrowUpDown className="w-3.5 h-3.5 text-[var(--nf-subtle)] absolute start-2.5 pointer-events-none" />
+                  <select
+                    aria-label={ui.sortLabel}
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+                    className="nf-input h-9 w-full ps-8 pe-3 text-xs font-semibold cursor-pointer"
+                  >
+                    <option value="newest">{ui.sortNewest}</option>
+                    <option value="oldest">{ui.sortOldest}</option>
+                    <option value="az">{ui.sortAZ}</option>
+                    <option value="za">{ui.sortZA}</option>
+                    <option value="rating">{ui.sortRating}</option>
+                  </select>
+                </div>
               </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-[var(--nf-border)]">
-              <div className="relative w-full sm:w-80">
-                <Search className="w-3.5 h-3.5 text-[var(--nf-subtle)] absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  aria-label={controls.searchPlaceholder}
-                  placeholder={controls.searchPlaceholder}
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className={`nf-input w-full h-9 ps-9 ${search ? 'pe-8' : 'pe-3'} text-xs`}
-                />
-                {search && (
-                  <button
-                    type="button"
-                    onClick={() => setSearch('')}
-                    aria-label={extraLabels.resetFilters}
-                    className="absolute end-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-[var(--nf-subtle)] hover:text-[var(--nf-ink)] hover:bg-[var(--nf-surface-muted)] transition cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3 border-t border-[var(--nf-border)]">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 w-full sm:w-auto">
+                <div className="relative w-full sm:w-72">
+                  <Search className="w-3.5 h-3.5 text-[var(--nf-subtle)] absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    aria-label={controls.searchPlaceholder}
+                    placeholder={controls.searchPlaceholder}
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    className={`nf-input w-full h-9 ps-9 ${search ? 'pe-8' : 'pe-3'} text-xs`}
+                  />
+                  {search && (
+                    <button
+                      type="button"
+                      onClick={() => setSearch('')}
+                      aria-label={extraLabels.resetFilters}
+                      className="absolute end-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-[var(--nf-subtle)] hover:text-[var(--nf-ink)] hover:bg-[var(--nf-surface-muted)] transition cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+                {entries.length > 0 && (
+                  <span className="font-mono text-[11px] font-semibold tabular-nums text-[var(--nf-subtle)] whitespace-nowrap">
+                    {ui.showingCount
+                      .replace('{shown}', String(filteredEntries.length))
+                      .replace('{total}', String(entries.length))}
+                  </span>
                 )}
               </div>
 
-              <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+              <div className="flex items-center gap-2 w-full sm:w-auto justify-end flex-wrap">
+                {entries.length > 0 && (
+                  <button
+                    type="button"
+                    aria-pressed={bulkMode}
+                    onClick={() => {
+                      setBulkMode((prev) => {
+                        if (prev) {
+                          setSelectedIds([]);
+                          setConfirmBulkDelete(false);
+                        }
+                        return !prev;
+                      });
+                    }}
+                    className={`px-3 py-1.5 text-xs font-bold flex items-center gap-1.5 rounded-lg border transition cursor-pointer ${
+                      bulkMode
+                        ? 'bg-[var(--nf-primary-soft)] text-[var(--nf-accent-ink)] border-[var(--nf-primary)]'
+                        : 'nf-btn-secondary'
+                    }`}
+                  >
+                    <CheckSquare className="w-3.5 h-3.5" />
+                    <span>{ui.bulkSelectToggle}</span>
+                  </button>
+                )}
+
                 {filteredEntries.length > 0 && (
                   <button
                     type="button"
@@ -791,7 +1349,7 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
                   <button
                     type="button"
                     onClick={() => setShowClearConfirm(true)}
-                    className="px-3 py-1.5 rounded-xl bg-[var(--nf-danger-bg)] text-[var(--nf-danger)] border border-[var(--nf-danger-border)] text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-[var(--nf-danger-bg)] text-[var(--nf-danger)] border border-[var(--nf-danger-border)] text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>{copy.clear}</span>
@@ -799,28 +1357,133 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
                 )}
               </div>
             </div>
+
+            {bulkMode && (
+              <div className="pt-3 border-t border-[var(--nf-border)] flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-xs font-bold tabular-nums text-[var(--nf-accent-ink)]">
+                    {ui.selectedCount.replace('{count}', String(selectedIds.length))}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedIds(filteredEntries.map((e) => e.id))}
+                    className="nf-btn-secondary px-2.5 py-1 text-xs cursor-pointer"
+                  >
+                    {ui.selectAllVisible}
+                  </button>
+                  {selectedIds.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedIds([]);
+                        setConfirmBulkDelete(false);
+                      }}
+                      className="nf-btn-secondary px-2.5 py-1 text-xs cursor-pointer"
+                    >
+                      {ui.clearSelection}
+                    </button>
+                  )}
+                </div>
+
+                {selectedIds.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleBulkCopySelected()}
+                      className="nf-btn-secondary px-2.5 py-1 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>{ui.copySelected}</span>
+                    </button>
+                    {collections.length > 0 && (
+                      <select
+                        aria-label={ui.moveSelectedTo}
+                        defaultValue=""
+                        onChange={(e) => {
+                          if (e.target.value !== '') {
+                            handleBulkMove(e.target.value === '__none__' ? '' : e.target.value);
+                            e.target.value = '';
+                          }
+                        }}
+                        className="nf-input h-8 px-2.5 text-xs font-semibold cursor-pointer"
+                      >
+                        <option value="" disabled>{ui.moveSelectedTo}</option>
+                        <option value="__none__">{controls.noCollection}</option>
+                        {collections.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    {confirmBulkDelete ? (
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={handleBulkDeleteConfirmed}
+                          className="rounded-lg bg-[#b42338] px-2.5 py-1 text-xs font-bold text-white cursor-pointer"
+                        >
+                          {ui.confirmDeleteSelected.replace('{count}', String(selectedIds.length))}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmBulkDelete(false)}
+                          className="nf-btn-secondary px-2 py-1 text-xs cursor-pointer"
+                        >
+                          {ui.cancel}
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmBulkDelete(true)}
+                        className="px-2.5 py-1 rounded-lg bg-[var(--nf-danger-bg)] text-[var(--nf-danger)] border border-[var(--nf-danger-border)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>{ui.deleteSelected}</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {entries.length === 0 ? (
-            <div className="nf-surface p-12 text-center rounded-3xl space-y-4">
-              <div className="w-14 h-14 rounded-2xl bg-[var(--nf-primary-soft)] text-[var(--nf-accent-ink)] flex items-center justify-center mx-auto text-2xl">
-                <Bookmark className="w-6 h-6" />
+            <div className="nf-surface p-10 sm:p-12 text-center rounded-[var(--nf-radius-card)] space-y-4">
+              <div className="w-12 h-12 rounded-[var(--nf-radius-control)] bg-[var(--nf-primary-soft)] border border-[var(--nf-border)] text-[var(--nf-accent-ink)] flex items-center justify-center mx-auto">
+                <Bookmark className="w-5 h-5" />
               </div>
-              <h3 className="nf-animated-heading text-xl font-bold">{copy.empty}</h3>
-              <p className="text-xs sm:text-sm text-[var(--nf-muted)] max-w-md mx-auto">
+              <h3
+                className="text-2xl font-bold text-[var(--nf-ink)]"
+                style={{ fontFamily: 'var(--nf-font-display)' }}
+              >
+                {copy.empty}
+              </h3>
+              <p className="text-sm text-[var(--nf-muted)] max-w-md mx-auto leading-relaxed">
                 {copy.emptyDescription}
               </p>
-              <button
-                type="button"
-                onClick={() => onNavigate('generators')}
-                className="nf-btn-primary px-5 py-2.5 text-xs inline-flex items-center gap-2 cursor-pointer"
-              >
-                <Sparkles className="w-4 h-4" />
-                <span>{copy.generate}</span>
-              </button>
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('categories')}
+                  className="nf-btn-primary px-5 py-2.5 text-xs inline-flex items-center gap-2 cursor-pointer"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span>{copy.generate}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowQuickAdd(true)}
+                  className="nf-btn-secondary px-5 py-2.5 text-xs inline-flex items-center gap-2 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>{ui.quickAddToggle}</span>
+                </button>
+              </div>
             </div>
           ) : filteredEntries.length === 0 ? (
-            <div className="nf-surface rounded-2xl text-center py-12 px-4 text-[var(--nf-muted)]">
+            <div className="nf-surface rounded-[var(--nf-radius-card)] text-center py-12 px-4 text-[var(--nf-muted)]">
               <p className="text-sm">{copy.noResults}</p>
               <button
                 type="button"
@@ -828,6 +1491,7 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
                   setFilterTab('all');
                   setFilterGenerator('all');
                   setFilterCollectionId('all');
+                  setRatingFilter('all');
                   setSearch('');
                 }}
                 className="mt-2 text-xs font-bold text-[var(--nf-accent-ink)] hover:underline cursor-pointer"
@@ -836,10 +1500,12 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
               </button>
             </div>
           ) : (
-            <div className="nf-library-card-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredEntries.map((item) => {
+            <>
+              <div className="nf-library-card-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filteredEntries.slice(0, visibleNamesLimit).map((item) => {
                 const assignedCol = collections.find((c) => c.id === item.collectionId);
                 const isSelected = selectedForCompare.includes(item.name);
+                const isBulkSelected = selectedIds.includes(item.id);
                 const localizedGen = getLocalizedGeneratorShortTitle(
                   item.generator as GeneratorId,
                   currentLanguage,
@@ -849,14 +1515,23 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
                 return (
                   <article
                     key={item.id}
-                    className={`nf-surface p-5 rounded-2xl transition flex flex-col justify-between space-y-4 ${
-                      isSelected ? 'ring-2 ring-[var(--nf-primary)] border-[var(--nf-primary)]' : ''
+                    className={`nf-surface p-5 rounded-[var(--nf-radius-card)] transition flex flex-col justify-between space-y-4 ${
+                      isBulkSelected || isSelected ? 'ring-2 ring-[var(--nf-primary)] border-[var(--nf-primary)]' : ''
                     }`}
                   >
                     <div>
-                      <div className="flex items-center justify-between gap-2 mb-2">
-                        <div className="flex items-center gap-2 flex-wrap min-w-0 text-[11px] font-bold">
-                          <span className="uppercase tracking-wider text-[var(--nf-accent-ink)]">
+                      <div className="flex items-center justify-between gap-2 mb-2.5">
+                        <div className="flex items-center gap-2 flex-wrap min-w-0 font-mono text-[10px] font-semibold">
+                          {bulkMode && (
+                            <input
+                              type="checkbox"
+                              checked={isBulkSelected}
+                              onChange={() => handleToggleBulkSelect(item.id)}
+                              aria-label={item.name}
+                              className="h-4 w-4 rounded accent-[var(--nf-primary)] cursor-pointer shrink-0"
+                            />
+                          )}
+                          <span className="uppercase tracking-[0.14em] rtl:tracking-normal text-[var(--nf-accent-ink)]">
                             {localizedGen}
                           </span>
                           {assignedCol && (
@@ -864,10 +1539,10 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
                               <span aria-hidden="true" className="text-[var(--nf-subtle)]">
                                 ·
                               </span>
-                              <span className="inline-flex items-center gap-1.5 text-[var(--nf-muted)] truncate">
+                              <span className="inline-flex items-center gap-1.5 text-[var(--nf-muted)] truncate font-sans text-[11px]">
                                 <span
-                                  className="w-2 h-2 rounded-full shrink-0"
-                                  style={{ backgroundColor: assignedCol.color || '#6366f1' }}
+                                  className="w-2 h-2 rounded-sm shrink-0"
+                                  style={{ backgroundColor: assignedCol.color || 'var(--nf-primary)' }}
                                 />
                                 <span className="truncate">{assignedCol.name}</span>
                               </span>
@@ -875,20 +1550,25 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
                           )}
                         </div>
 
-                        <label className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--nf-muted)] hover:text-[var(--nf-ink)] cursor-pointer shrink-0">
+                        <label className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--nf-muted)] hover:text-[var(--nf-ink)] cursor-pointer shrink-0">
                           <input
                             type="checkbox"
                             checked={isSelected}
                             onChange={() => handleToggleCompareSelection(item.name)}
-                            className="rounded border-[var(--nf-border-strong)] cursor-pointer"
+                            className="rounded border-[var(--nf-border-strong)] accent-[var(--nf-primary)] cursor-pointer"
                           />
                           <span>{controls.compare}</span>
                         </label>
                       </div>
 
-                      <h3 className="text-xl font-black text-[var(--nf-ink)] break-words">{item.name}</h3>
+                      <h3
+                        className="text-2xl font-bold tracking-tight text-[var(--nf-ink)] break-words leading-snug"
+                        style={{ fontFamily: 'var(--nf-font-display)' }}
+                      >
+                        {item.name}
+                      </h3>
                       {item.style && (
-                        <p className="text-xs text-[var(--nf-muted)] font-semibold mt-0.5">
+                        <p className="text-xs text-[var(--nf-muted)] font-medium mt-0.5">
                           {getLocalizedStyleLabel(item.style, currentLanguage, item.generator)}
                         </p>
                       )}
@@ -899,20 +1579,20 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
                             key={starIndex}
                             type="button"
                             onClick={() => handleRate(item.name, starIndex, item.rating)}
-                            className="p-0.5 text-[var(--nf-subtle)] hover:text-amber-500 transition cursor-pointer"
+                            className="p-0.5 text-[var(--nf-subtle)] hover:text-[var(--nf-warning)] transition cursor-pointer"
                             title={extraLabels.rateStars.replace('{count}', String(starIndex))}
                             aria-label={extraLabels.rateStars.replace('{count}', String(starIndex))}
                           >
                             <Star
                               className={`w-3.5 h-3.5 ${
                                 starIndex <= (item.rating || 0)
-                                  ? 'text-amber-500 fill-amber-500'
+                                  ? 'text-[var(--nf-warning)] fill-[var(--nf-warning)]'
                                   : 'text-[var(--nf-border-strong)]'
                               }`}
                             />
                           </button>
                         ))}
-                        <span className="text-[11px] text-[var(--nf-subtle)] ms-1">
+                        <span className="font-mono text-[11px] tabular-nums text-[var(--nf-subtle)] ms-1">
                           {item.rating ? `${item.rating}/5` : extraLabels.notRated}
                         </span>
                       </div>
@@ -937,7 +1617,7 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
                       </div>
 
                       {item.note ? (
-                        <div className="nf-panel mt-2.5 p-2.5 rounded-xl text-xs text-[var(--nf-ink)] leading-relaxed italic">
+                        <div className="mt-3 p-2.5 rounded-r-lg border-s-2 border-[var(--nf-accent)] bg-[var(--nf-surface-muted)] text-xs text-[var(--nf-ink)] leading-relaxed italic">
                           "{item.note}"
                         </div>
                       ) : null}
@@ -1025,8 +1705,18 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
 
                         <button
                           type="button"
+                          onClick={() => onNavigate('style-studio', item.name)}
+                          className="nf-btn-secondary py-1.5 px-2.5 text-xs flex items-center justify-center cursor-pointer"
+                          title={ui.styleInStudio}
+                          aria-label={`${ui.styleInStudio}: ${item.name}`}
+                        >
+                          <Type className="w-3.5 h-3.5 text-[var(--nf-accent-ink)]" />
+                        </button>
+
+                        <button
+                          type="button"
                           onClick={() => void handleCopySingle(item.name)}
-                          className="nf-btn-secondary py-1.5 px-3 text-xs flex items-center justify-center gap-1 cursor-pointer"
+                          className="nf-btn-secondary py-1.5 px-2.5 text-xs flex items-center justify-center gap-1 cursor-pointer"
                           title={actions.copyName}
                           aria-label={actions.copyName}
                         >
@@ -1037,21 +1727,57 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
                           )}
                         </button>
 
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(item.name, item.generator)}
-                          className="py-1.5 px-2.5 rounded-xl bg-[var(--nf-danger-bg)] text-[var(--nf-danger)] border border-[var(--nf-danger-border)] text-xs cursor-pointer"
-                          title={actions.deleteForever}
-                          aria-label={actions.deleteForever}
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        {confirmDeleteEntryId === item.id ? (
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                handleDelete(item.name, item.generator, item.id);
+                                setConfirmDeleteEntryId(null);
+                              }}
+                              className="py-1.5 px-2 rounded-xl bg-[#b42338] text-white text-[11px] font-bold cursor-pointer"
+                              aria-label={actions.deleteForever}
+                            >
+                              {ui.clearNameConfirm}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteEntryId(null)}
+                              className="nf-btn-secondary py-1.5 px-1.5 text-xs cursor-pointer"
+                              aria-label={ui.cancel}
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteEntryId(item.id)}
+                            className="py-1.5 px-2.5 rounded-xl bg-[var(--nf-danger-bg)] text-[var(--nf-danger)] border border-[var(--nf-danger-border)] text-xs cursor-pointer"
+                            title={actions.deleteForever}
+                            aria-label={actions.deleteForever}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   </article>
                 );
               })}
-            </div>
+              </div>
+              {filteredEntries.length > visibleNamesLimit && (
+                <div className="flex justify-center pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setVisibleNamesLimit((n) => n + 60)}
+                    className="nf-btn-secondary px-5 py-2.5 text-xs font-bold tabular-nums cursor-pointer"
+                  >
+                    + {Math.min(60, filteredEntries.length - visibleNamesLimit)} ({visibleNamesLimit} / {filteredEntries.length})
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </div>
       )}
@@ -1061,7 +1787,12 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
         <div className="space-y-6">
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div>
-              <h2 className="nf-animated-heading text-xl font-bold">{copy.collections}</h2>
+              <h2
+                className="text-2xl font-bold text-[var(--nf-ink)]"
+                style={{ fontFamily: 'var(--nf-font-display)' }}
+              >
+                {copy.collections}
+              </h2>
               <p className="text-xs text-[var(--nf-muted)] mt-0.5">{copy.collectionsDescription}</p>
             </div>
             <button
@@ -1075,9 +1806,14 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
           </div>
 
           {collections.length === 0 ? (
-            <div className="nf-surface p-12 text-center rounded-3xl space-y-3">
-              <FolderPlus className="w-12 h-12 text-[var(--nf-accent-ink)] mx-auto opacity-80" />
-              <h3 className="text-base font-bold text-[var(--nf-ink)]">{copy.noCollections}</h3>
+            <div className="nf-surface p-12 text-center rounded-[var(--nf-radius-card)] space-y-3">
+              <FolderPlus className="w-10 h-10 text-[var(--nf-accent-ink)] mx-auto opacity-85" />
+              <h3
+                className="text-lg font-bold text-[var(--nf-ink)]"
+                style={{ fontFamily: 'var(--nf-font-display)' }}
+              >
+                {copy.noCollections}
+              </h3>
               <p className="text-xs text-[var(--nf-muted)] max-w-sm mx-auto">
                 {copy.noCollectionsDescription}
               </p>
@@ -1097,20 +1833,25 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
                 return (
                   <div
                     key={col.id}
-                    className="nf-surface p-5 rounded-2xl transition flex flex-col justify-between space-y-4"
+                    className="nf-surface p-5 rounded-[var(--nf-radius-card)] transition flex flex-col justify-between space-y-4"
                   >
                     <div>
-                      <div className="flex items-center justify-between gap-2 mb-2">
+                      <div className="flex items-center justify-between gap-2 mb-2.5">
                         <div
-                          className="w-3.5 h-3.5 rounded-full"
-                          style={{ backgroundColor: col.color || '#6366f1' }}
+                          className="w-3.5 h-3.5 rounded-sm border border-[var(--nf-border)]"
+                          style={{ backgroundColor: col.color || 'var(--nf-primary)' }}
                         />
-                        <span className="text-xs font-bold text-[var(--nf-accent-ink)]">
+                        <span className="font-mono text-[11px] font-semibold tabular-nums text-[var(--nf-accent-ink)]">
                           {count} · {extraLabels.trackedNames}
                         </span>
                       </div>
 
-                      <h3 className="text-lg font-black text-[var(--nf-ink)]">{col.name}</h3>
+                      <h3
+                        className="text-xl font-bold text-[var(--nf-ink)]"
+                        style={{ fontFamily: 'var(--nf-font-display)' }}
+                      >
+                        {col.name}
+                      </h3>
                       {col.description && (
                         <p className="text-xs text-[var(--nf-muted)] mt-1 line-clamp-2">{col.description}</p>
                       )}
@@ -1124,12 +1865,28 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
                             setFilterCollectionId(col.id);
                             setActiveMainTab('names');
                           }}
-                          className="text-xs font-bold text-[var(--nf-accent-ink)] hover:underline cursor-pointer"
+                          className="text-xs font-bold text-[var(--nf-accent-ink)] hover:underline cursor-pointer inline-flex items-center gap-1"
                         >
-                          {`${t.nav.myNames} (${count}) →`}
+                          <span>{`${t.nav.myNames} (${count})`}</span>
+                          <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" aria-hidden="true" />
                         </button>
 
                         <div className="flex items-center gap-1.5">
+                          {count > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => void handleCopyCollectionNames(col.id)}
+                              className="nf-btn-secondary px-2 py-1.5 text-xs inline-flex items-center gap-1 cursor-pointer"
+                              title={ui.copyCollectionNames}
+                              aria-label={ui.copyCollectionNames}
+                            >
+                              {copiedCollectionId === col.id ? (
+                                <Check className="w-3.5 h-3.5 text-[var(--nf-success)]" />
+                              ) : (
+                                <Copy className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => setEditingCollection(col)}
@@ -1153,7 +1910,7 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
                       </div>
 
                       {isConfirmingDelete && (
-                        <div className="p-2.5 rounded-xl bg-[var(--nf-danger-bg)] border border-[var(--nf-danger-border)] flex items-center justify-between gap-2 text-xs">
+                        <div className="p-2.5 rounded-lg bg-[var(--nf-danger-bg)] border border-[var(--nf-danger-border)] flex items-center justify-between gap-2 text-xs">
                           <span className="text-[var(--nf-danger)] font-semibold truncate">
                             {actions.deleteCollectionConfirm}
                           </span>
@@ -1172,7 +1929,7 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
                                 setConfirmDeleteCollectionId(null);
                                 reloadData();
                               }}
-                              className="px-2 py-1 rounded-lg bg-red-600 hover:bg-red-500 text-white text-[11px] font-bold cursor-pointer"
+                              className="px-2 py-1 rounded-md bg-[#b42338] hover:bg-[#991b2e] text-white text-[11px] font-bold cursor-pointer"
                             >
                               {actions.delete}
                             </button>
@@ -1190,65 +1947,153 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
 
       {/* TAB 3: Recent History */}
       {activeMainTab === 'history' && (
-        <div className="space-y-6">
-          <div className="flex items-center justify-between gap-4 flex-wrap">
+        <div className="space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 flex-wrap">
             <div>
-              <h2 className="nf-animated-heading text-xl font-bold">{controls.recentHistory}</h2>
-              <p className="text-xs text-[var(--nf-muted)] mt-0.5">{controls.recentHistory}</p>
+              <h2
+                className="text-2xl font-bold text-[var(--nf-ink)] tabular-nums"
+                style={{ fontFamily: 'var(--nf-font-display)' }}
+              >
+                {controls.recentHistory} ({history.length}/{MAX_HISTORY_ENTRIES})
+              </h2>
             </div>
             {history.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setShowClearHistoryConfirm(true)}
-                className="px-3 py-1.5 rounded-xl bg-[var(--nf-danger-bg)] text-[var(--nf-danger)] border border-[var(--nf-danger-border)] text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>{actions.clearHistory}</span>
-              </button>
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={handleSaveVisibleHistory}
+                  disabled={filteredHistory.length === 0}
+                  className="nf-btn-secondary px-3 py-1.5 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-45"
+                >
+                  <Bookmark className="w-3.5 h-3.5 text-[var(--nf-accent-ink)]" />
+                  <span>{ui.saveVisibleHistory} ({filteredHistory.length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyVisibleHistory()}
+                  disabled={filteredHistory.length === 0}
+                  className="nf-btn-secondary px-3 py-1.5 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-45"
+                >
+                  {copiedHistoryAll ? (
+                    <Check className="w-3.5 h-3.5 text-[var(--nf-success)]" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )}
+                  <span>{copiedHistoryAll ? actions.copied : ui.copyVisibleHistory}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowClearHistoryConfirm(true)}
+                  className="px-3 py-1.5 rounded-lg bg-[var(--nf-danger-bg)] text-[var(--nf-danger)] border border-[var(--nf-danger-border)] text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>{actions.clearHistory}</span>
+                </button>
+              </div>
             )}
           </div>
 
+          {history.length > 0 && (
+            <div className="nf-surface p-3.5 rounded-[var(--nf-radius-card)] flex flex-col sm:flex-row gap-2.5">
+              <div className="relative flex-1">
+                <Search className="w-3.5 h-3.5 text-[var(--nf-subtle)] absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  aria-label={ui.historySearchPlaceholder}
+                  placeholder={ui.historySearchPlaceholder}
+                  value={historySearch}
+                  onChange={(e) => setHistorySearch(e.target.value)}
+                  className={`nf-input w-full h-9 ps-9 ${historySearch ? 'pe-8' : 'pe-3'} text-xs`}
+                />
+                {historySearch && (
+                  <button
+                    type="button"
+                    onClick={() => setHistorySearch('')}
+                    aria-label={extraLabels.resetFilters}
+                    className="absolute end-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-[var(--nf-subtle)] hover:text-[var(--nf-ink)] cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+              <select
+                aria-label={controls.allGenerators}
+                value={historyGenerator}
+                onChange={(e) => setHistoryGenerator(e.target.value)}
+                className="nf-input h-9 px-3 text-xs font-semibold cursor-pointer sm:w-52"
+              >
+                <option value="all">{controls.allGenerators}</option>
+                {availableHistoryGenerators.map((genId) => (
+                  <option key={genId} value={genId}>
+                    {getLocalizedGeneratorShortTitle(genId as GeneratorId, currentLanguage, genId)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           {history.length === 0 ? (
-            <div className="nf-surface p-12 text-center rounded-3xl space-y-3">
-              <History className="w-12 h-12 text-[var(--nf-subtle)] mx-auto" />
-              <h3 className="text-base font-bold text-[var(--nf-ink)]">{controls.emptyHistory}</h3>
+            <div className="nf-surface p-12 text-center rounded-[var(--nf-radius-card)] space-y-3">
+              <History className="w-10 h-10 text-[var(--nf-subtle)] mx-auto" />
+              <h3
+                className="text-lg font-bold text-[var(--nf-ink)]"
+                style={{ fontFamily: 'var(--nf-font-display)' }}
+              >
+                {controls.emptyHistory}
+              </h3>
               <p className="text-xs text-[var(--nf-muted)]">{copy.emptyDescription}</p>
             </div>
+          ) : filteredHistory.length === 0 ? (
+            <div className="nf-surface p-10 text-center rounded-[var(--nf-radius-card)] text-sm text-[var(--nf-muted)]">
+              <p>{copy.noResults}</p>
+            </div>
           ) : (
-            <div className="nf-history-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-              {history.map((item) => {
+            <>
+              <div className="nf-history-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              {filteredHistory.slice(0, visibleHistoryLimit).map((item) => {
                 const isSaved = entries.some(
                   (e) => e.name.toLowerCase() === item.name.toLowerCase() && e.saved
                 );
                 const isLiked = entries.some(
                   (e) => e.name.toLowerCase() === item.name.toLowerCase() && e.liked
                 );
+                const genDate = new Date(item.generatedAt);
 
                 return (
                   <div
                     key={item.id}
-                    className="nf-surface p-4 rounded-2xl transition flex flex-col justify-between space-y-3"
+                    className="nf-surface p-4 rounded-[var(--nf-radius-card)] transition flex flex-col justify-between space-y-3"
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2 mb-1.5">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--nf-accent-ink)]">
+                        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] rtl:tracking-normal text-[var(--nf-accent-ink)] truncate">
                           {getLocalizedGeneratorShortTitle(
                             item.generator as GeneratorId,
                             currentLanguage,
                             item.generator
                           )}
                         </span>
-                        <span className="text-[11px] text-[var(--nf-subtle)]">
-                          {new Date(item.generatedAt).toLocaleTimeString([], {
+                        <span className="font-mono text-[10px] tabular-nums text-[var(--nf-subtle)] whitespace-nowrap shrink-0">
+                          {genDate.toLocaleDateString(canonicalLanguage, {
+                            month: 'short',
+                            day: 'numeric',
+                          })}{' '}
+                          ·{' '}
+                          {genDate.toLocaleTimeString(canonicalLanguage, {
                             hour: '2-digit',
                             minute: '2-digit',
                           })}
                         </span>
                       </div>
 
-                      <h4 className="text-lg font-black text-[var(--nf-ink)] break-words">{item.name}</h4>
+                      <h4
+                        className="text-xl font-bold text-[var(--nf-ink)] break-words leading-snug"
+                        style={{ fontFamily: 'var(--nf-font-display)' }}
+                      >
+                        {item.name}
+                      </h4>
                       {item.style && (
-                        <p className="text-xs text-[var(--nf-muted)] font-semibold mt-0.5">
+                        <p className="text-xs text-[var(--nf-muted)] font-medium mt-0.5">
                           {getLocalizedStyleLabel(item.style, currentLanguage, item.generator)}
                         </p>
                       )}
@@ -1283,8 +2128,31 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
 
                         <button
                           type="button"
+                          onClick={() => onNavigate('style-studio', item.name)}
+                          className="p-1.5 rounded-lg border text-xs font-bold nf-btn-secondary cursor-pointer"
+                          title={ui.styleInStudio}
+                          aria-label={`${ui.styleInStudio}: ${item.name}`}
+                        >
+                          <Type className="w-3.5 h-3.5 text-[var(--nf-accent-ink)]" />
+                        </button>
+
+                        <button
+                          type="button"
                           onClick={() => {
-                            toggleSaveName(item.name, item.generator, item.style);
+                            if (isSaved) {
+                              toggleSaveName(item.name, item.generator, item.style);
+                            } else {
+                              const res = upsertSavedName({
+                                name: item.name,
+                                generator: item.generator,
+                                style: item.style,
+                                saved: true,
+                              });
+                              if (res.status === 'limit_reached') {
+                                showTransientStatus(ui.limitReachedNames, 4000);
+                                return;
+                              }
+                            }
                             reloadData();
                           }}
                           aria-pressed={isSaved}
@@ -1316,33 +2184,55 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
                         >
                           <Heart className={`w-3.5 h-3.5 ${isLiked ? 'fill-current' : ''}`} />
                         </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            deleteHistoryEntry(item.id);
+                            reloadData();
+                          }}
+                          className="p-1.5 rounded-lg border text-xs nf-btn-secondary text-[var(--nf-subtle)] hover:text-[var(--nf-danger)] cursor-pointer"
+                          title={ui.removeHistoryItem}
+                          aria-label={`${ui.removeHistoryItem}: ${item.name}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
                       </div>
 
                       <button
                         type="button"
                         onClick={() => void handleCopySingle(item.name)}
-                        className="nf-btn-secondary px-3 py-1.5 text-xs flex items-center gap-1 cursor-pointer"
+                        className="nf-btn-secondary px-2.5 py-1.5 text-xs flex items-center gap-1 cursor-pointer"
                       >
                         {copiedName === item.name ? (
-                          <>
-                            <Check className="w-3.5 h-3.5 text-[var(--nf-success)]" />
-                            <span>{actions.copied}</span>
-                          </>
+                          <Check className="w-3.5 h-3.5 text-[var(--nf-success)]" />
                         ) : (
-                          <>
-                            <Copy className="w-3.5 h-3.5" />
-                            <span>{actions.copyShort}</span>
-                          </>
+                          <Copy className="w-3.5 h-3.5" />
                         )}
                       </button>
                     </div>
                   </div>
                 );
               })}
-            </div>
+              </div>
+              {filteredHistory.length > visibleHistoryLimit && (
+                <div className="flex justify-center pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setVisibleHistoryLimit((n) => n + 60)}
+                    className="nf-btn-secondary px-5 py-2.5 text-xs font-bold tabular-nums cursor-pointer"
+                  >
+                    + {Math.min(60, filteredHistory.length - visibleHistoryLimit)} ({visibleHistoryLimit} / {filteredHistory.length})
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </div>
       )}
+
+      {/* Collapsible Projects Workspace (moved below main saved names area so names appear above the fold) */}
+      <ProjectWorkspace />
     </div>
   );
 };

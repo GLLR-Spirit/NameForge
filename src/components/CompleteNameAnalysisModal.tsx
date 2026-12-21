@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
+  ArrowRight,
   ArrowUpRight,
   Bookmark,
   Check,
@@ -16,7 +17,6 @@ import {
   Printer,
   Scale,
   ShieldAlert,
-  Sparkles,
   Star,
   Volume2,
   Wand2,
@@ -46,7 +46,7 @@ import {
 import { getNameIntelligenceLabels } from '../i18n/nameIntelligenceLabels';
 import { copyToClipboard } from '../utils/clipboard';
 import { getTextDirection } from '../utils/locale';
-import { resolveCanonicalLocale } from '../i18n/localeRegistry';
+import { canonicalLanguage, resolveCanonicalLocale } from '../i18n/localeRegistry';
 import { useEscapeKey, useModalFocus } from '../hooks';
 import { BrandMoodboard } from './BrandMoodboard';
 import { CompareModal } from './CompareModal';
@@ -177,7 +177,7 @@ const REVIEW_GUIDANCE: Record<string, string> = {
   nb: 'Test uttale og tydelighet med personer i målgruppen før du bruker et navn offentlig. Ved kommersiell bruk bør du kontrollere tilgjengeligheten til domenet og varemerket separat; NameForge utfører ikke disse kontrollene.',
 };
 
-const LEGAL_NOTICE: Partial<Record<LanguageCode, string>> = {
+const LEGAL_NOTICE: Record<string, string> = {
   en: 'Creative suggestion only. Check official trademark and domain registries before using this name commercially.',
   fr: 'Suggestion créative uniquement. Vérifiez les registres officiels des marques et des domaines avant tout usage commercial.',
   es: 'Sugerencia creativa únicamente. Consulte los registros oficiales de marcas y dominios antes de usar este nombre comercialmente.',
@@ -304,8 +304,9 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
 
   const report = analysis.report;
   const canonicalLang = resolveCanonicalLocale(language);
-  const structureCopy = STRUCTURE_LABELS[canonicalLang] ?? STRUCTURE_LABELS.en;
-  const metricCopy = METRIC_LABELS[canonicalLang] ?? METRIC_LABELS.en;
+  const dataLang = canonicalLanguage(canonicalLang);
+  const structureCopy = STRUCTURE_LABELS[dataLang] ?? STRUCTURE_LABELS.en;
+  const metricCopy = METRIC_LABELS[dataLang] ?? METRIC_LABELS.en;
 
   const activePreset = useMemo(() => {
     const presets = report.visualIdentity.presets;
@@ -330,7 +331,7 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
     { label: metricCopy.symbols, value: analysis.identity.metrics.symbolCount },
     { label: metricCopy.uppercase, value: analysis.identity.metrics.uppercaseCount },
     { label: metricCopy.repeated, value: analysis.identity.metrics.repeatedCharacterCount },
-    { label: metricCopy.mixed, value: analysis.identity.metrics.hasMixedScripts ? '✓' : '—' },
+    { label: metricCopy.mixed, value: analysis.identity.metrics.hasMixedScripts ? <Check className="w-4 h-4 inline text-[var(--nf-success)]" aria-hidden="true" /> : '—' },
     {
       label: structureCopy.vowelShare,
       value:
@@ -493,23 +494,14 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
           {/* Sticky Header */}
           <header className="name-insight-header sticky top-0 z-10 flex items-start justify-between gap-4 border-b backdrop-blur">
             <div className="min-w-0 flex-1">
-              <div className="name-insight-eyebrow mb-1 flex flex-wrap items-center gap-2 text-xs font-semibold">
-                <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>{analysisLabels.sheetTitle}</span>
-                <span aria-hidden="true">·</span>
-                <span>{intel.reportTitle}</span>
-                <span aria-hidden="true">·</span>
-                <span className="truncate">{analysis.identity.generatorLabel}</span>
-              </div>
-
               <div className="flex flex-wrap items-center gap-2.5">
-                <h2 id="name-analysis-title" className="name-insight-title break-words font-black">
+                <h2 id="name-analysis-title" className="name-insight-title break-words font-bold">
                   {analysis.identity.normalizedName || activeItem.name}
                 </h2>
                 <button
                   type="button"
                   onClick={handleSpeak}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs font-semibold text-sky-700 dark:text-cyan-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                  className="nf-btn-secondary inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[var(--nf-secondary-ink)] cursor-pointer"
                   title={labels.listen}
                   aria-label={labels.listen}
                 >
@@ -520,9 +512,9 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
 
               {/* Unboxed typographic metadata + interactive action bar */}
               <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs text-slate-600 dark:text-slate-300">
+                <p className="text-xs text-[var(--nf-muted)]">
                   {analysis.identity.styleLabel} ·{' '}
-                  <span className="font-semibold">
+                  <span className="font-semibold text-[var(--nf-ink)]">
                     {intel.originClassifications[report.identification.originClassification]}
                   </span>{' '}
                   ·{' '}
@@ -568,7 +560,7 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
                       onClick={openOriginalGenerator}
                       className="nf-btn-secondary inline-flex items-center gap-1 px-2.5 py-1 text-[11px] cursor-pointer"
                     >
-                      <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                      <ArrowUpRight className="h-3 w-3 rtl:-scale-x-100" aria-hidden="true" />
                       <span>{intel.actions.backToGenerator}</span>
                     </button>
                   )}
@@ -579,7 +571,7 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
             <button
               type="button"
               onClick={onClose}
-              className="name-insight-close shrink-0 rounded-xl p-2 cursor-pointer"
+              className="name-insight-close shrink-0 rounded-lg p-2 cursor-pointer"
               aria-label={labels.close}
               data-testid="name-insight-close"
             >
@@ -592,23 +584,23 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
             {/* Quick Executive Snapshot */}
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
               <div className="name-insight-metric rounded-xl p-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wider">{analysisLabels.fields.qualityScore}</p>
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-wider">{analysisLabels.fields.qualityScore}</p>
                 <p className="mt-1 font-bold tabular-nums">
                   {analysis.quality.result.score !== null ? `${analysis.quality.result.score}/100` : '—'}
                 </p>
               </div>
               <div className="name-insight-metric rounded-xl p-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wider">{analysisLabels.fields.qualityCoverage}</p>
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-wider">{analysisLabels.fields.qualityCoverage}</p>
                 <p className="mt-1 font-bold tabular-nums">{analysis.quality.result.coverage}%</p>
               </div>
               <div className="name-insight-metric rounded-xl p-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wider">{labels.length}</p>
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-wider">{labels.length}</p>
                 <p className="mt-1 font-bold tabular-nums">
                   {analysis.identity.metrics.characterCount} {labels.letters}
                 </p>
               </div>
               <div className="name-insight-metric rounded-xl p-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wider">{analysisLabels.fields.targetLanguageLabel}</p>
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-wider">{analysisLabels.fields.targetLanguageLabel}</p>
                 <p className="mt-1 truncate text-base font-bold">
                   {formatTargetLanguageName(analysis.linguistic.effectiveLanguage, language)}
                 </p>
@@ -616,7 +608,7 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
             </div>
 
             {/* SECTION 01 (FIRST <details>): Identification & Structure — must NEVER contain 'phonetics' / 'phonétique' */}
-            <details open className="name-insight-details group rounded-2xl border p-4" data-testid="analysis-section-structure">
+            <details open className="name-insight-details group rounded-xl border p-4" data-testid="analysis-section-structure">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-bold">
                 <span className="flex flex-wrap items-center gap-2">
                   <span>01. {structureCopy.heading}</span>
@@ -624,7 +616,7 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
                     status={analysis.identity.status}
                     label={analysisLabels.statusLabels[analysis.identity.status]}
                   />
-                  <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
+                  <span className="text-xs font-normal text-[var(--ni-subtle)]">
                     {report.identification.categoryLabel} · {report.identification.styleLabel}
                   </span>
                 </span>
@@ -641,35 +633,35 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
                 ))}
               </div>
 
-              <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-300 border-t border-slate-200 dark:border-slate-700/80 pt-2.5">
+              <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--ni-muted)] border-t border-[var(--ni-border)] pt-2.5">
                 <span>
-                  <strong>{intel.labels.generationMethod}:</strong>{' '}
+                  <strong className="text-[var(--ni-ink)]">{intel.labels.generationMethod}:</strong>{' '}
                   {intel.labels.generationMethods[report.identification.generationMethod]}
                 </span>
                 <span>
-                  <strong>{intel.labels.originClassification}:</strong>{' '}
+                  <strong className="text-[var(--ni-ink)]">{intel.labels.originClassification}:</strong>{' '}
                   {intel.originClassifications[report.identification.originClassification]}
                 </span>
                 <span>
-                  <strong>{intel.labels.overallStatus}:</strong>{' '}
+                  <strong className="text-[var(--ni-ink)]">{intel.labels.overallStatus}:</strong>{' '}
                   {intel.verificationStatuses[report.identification.overallVerificationStatus]}
                 </span>
               </div>
 
-              <p className="mt-2 text-xs leading-5 text-slate-600 dark:text-slate-400">
+              <p className="mt-2 text-xs leading-5 text-[var(--ni-subtle)]">
                 {structureCopy.vowelNote}
               </p>
 
               {analysis.identity.orthographicUnits.length > 0 && (
-                <div className="mt-3 border-t border-slate-200 dark:border-slate-700/80 pt-3">
-                  <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <div className="mt-3 border-t border-[var(--ni-border)] pt-3">
+                  <p className="text-xs font-semibold text-[var(--ni-muted)]">
                     {analysisLabels.fields.orthographicUnits} ({analysis.identity.orthographicUnits.length})
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {analysis.identity.orthographicUnits.slice(0, 28).map((unit, idx) => (
                       <span
                         key={`${unit}-${idx}`}
-                        className="rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-0.5 font-mono text-xs font-semibold text-slate-800 dark:text-slate-200"
+                        className="rounded-md border border-[var(--ni-border)] bg-[var(--ni-bg)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--ni-ink)]"
                       >
                         {unit === ' ' ? '␣' : unit}
                       </span>
@@ -679,15 +671,15 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
               )}
 
               {writingSystemNames.length > 0 && (
-                <div className="mt-3 border-t border-slate-200 dark:border-slate-700/80 pt-3" data-testid="name-insight-writing-systems">
-                  <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <div className="mt-3 border-t border-[var(--ni-border)] pt-3" data-testid="name-insight-writing-systems">
+                  <p className="text-xs font-semibold text-[var(--ni-muted)]">
                     {WRITING_SYSTEMS_HEADING[canonicalLang] ?? WRITING_SYSTEMS_HEADING.en}
                   </p>
                   <ul className="mt-2 flex flex-wrap gap-2">
                     {writingSystemNames.map((system) => (
                       <li
                         key={system}
-                        className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1 text-xs font-medium text-slate-800 dark:text-slate-200"
+                        className="rounded-lg border border-[var(--ni-border)] bg-[var(--ni-bg)] px-3 py-1 text-xs font-medium text-[var(--ni-ink)]"
                       >
                         {system}
                       </li>
@@ -698,7 +690,7 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
             </details>
 
             {/* SECTION 02: Deep Linguistic Analysis */}
-            <details className="name-insight-details group rounded-2xl border p-4" data-testid="analysis-section-linguistic">
+            <details className="name-insight-details group rounded-xl border p-4" data-testid="analysis-section-linguistic">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-bold">
                 <span className="flex flex-wrap items-center gap-2">
                   <span>{intel.sectionTitles.s02}</span>
@@ -706,7 +698,7 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
                     status={analysis.linguistic.status}
                     label={analysisLabels.statusLabels[analysis.linguistic.status]}
                   />
-                  <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
+                  <span className="text-xs font-normal text-[var(--ni-subtle)]">
                     {report.linguistic.alphabetClass} · {report.linguistic.writingDirection.toUpperCase()} ·{' '}
                     {intel.pronunciationLevels[report.linguistic.pronunciationDifficulty]}
                   </span>
@@ -716,23 +708,23 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
 
               <div className="mt-3 space-y-3 text-xs">
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                  <div className="rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-white/70 dark:bg-slate-900/60 p-3">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <div className="rounded-xl border border-[var(--ni-border)] bg-[var(--ni-bg)] p-3">
+                    <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--ni-subtle)]">
                       {intel.labels.alphabetClass}
                     </p>
-                    <p className="mt-1 font-semibold text-slate-900 dark:text-slate-100">
+                    <p className="mt-1 font-semibold text-[var(--ni-ink)]">
                       {report.linguistic.alphabetClass}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    <p className="mt-0.5 text-[11px] text-[var(--ni-subtle)]">
                       {intel.labels.writingDirection}: {report.linguistic.writingDirection.toUpperCase()}
                     </p>
                   </div>
 
-                  <div className="rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-white/70 dark:bg-slate-900/60 p-3">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <div className="rounded-xl border border-[var(--ni-border)] bg-[var(--ni-bg)] p-3">
+                    <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--ni-subtle)]">
                       {intel.labels.pronunciationDifficulty}
                     </p>
-                    <p className="mt-1 font-semibold text-slate-900 dark:text-slate-100">
+                    <p className="mt-1 font-semibold text-[var(--ni-ink)]">
                       {intel.pronunciationLevels[report.linguistic.pronunciationDifficulty]}
                     </p>
                     <p className="mt-1">
@@ -742,18 +734,18 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
                     </p>
                   </div>
 
-                  <div className="rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-white/70 dark:bg-slate-900/60 p-3">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <div className="rounded-xl border border-[var(--ni-border)] bg-[var(--ni-bg)] p-3">
+                    <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--ni-subtle)]">
                       {analysisLabels.fields.pronunciationGuide}
                     </p>
                     <div className="mt-1 flex items-center justify-between gap-2">
-                      <span className="truncate font-mono text-sm font-semibold text-sky-700 dark:text-cyan-300">
+                      <span className="truncate font-mono text-sm font-semibold text-[var(--nf-secondary-ink)]">
                         {analysis.linguistic.pronunciationGuide || '—'}
                       </span>
                       <button
                         type="button"
                         onClick={handleSpeak}
-                        className="rounded-lg border border-slate-200 dark:border-slate-700 px-2 py-1 text-xs font-semibold hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                        className="nf-btn-secondary px-2 py-1 text-xs font-semibold cursor-pointer"
                       >
                         {analysisLabels.fields.listenButton}
                       </button>
@@ -763,15 +755,15 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
 
                 {/* Syllabic / Mora / Hangul / Phonetic Observations */}
                 {report.linguistic.syllabicUnits.length > 0 && (
-                  <div className="rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-white/60 dark:bg-slate-900/50 p-3">
-                    <p className="font-semibold text-slate-700 dark:text-slate-300">
+                  <div className="rounded-xl border border-[var(--ni-border)] bg-[var(--ni-bg)] p-3">
+                    <p className="font-semibold text-[var(--ni-ink)]">
                       {intel.labels.syllabicUnits} (~{report.linguistic.syllableCountEstimated})
                     </p>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {report.linguistic.syllabicUnits.map((unit, idx) => (
                         <span
                           key={`${unit}-${idx}`}
-                          className="rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-0.5 font-mono font-semibold"
+                          className="rounded-md border border-[var(--ni-border)] bg-[var(--ni-surface)] px-2 py-0.5 font-mono font-semibold text-[var(--ni-ink)]"
                         >
                           {unit}
                         </span>
@@ -781,15 +773,15 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
                 )}
 
                 {analysis.linguistic.hangulSyllables.length > 0 && (
-                  <div className="rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-white/60 dark:bg-slate-900/50 p-3">
-                    <p className="font-semibold text-slate-700 dark:text-slate-300">
+                  <div className="rounded-xl border border-[var(--ni-border)] bg-[var(--ni-bg)] p-3">
+                    <p className="font-semibold text-[var(--ni-ink)]">
                       {analysisLabels.fields.hangulParts}
                     </p>
                     <div className="mt-2 flex flex-wrap gap-2">
                       {analysis.linguistic.hangulSyllables.map(({ syllable, parts }, idx) => (
                         <span
                           key={`${syllable}-${idx}`}
-                          className="rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 font-mono"
+                          className="rounded-md border border-[var(--ni-border)] bg-[var(--ni-surface)] px-2.5 py-1 font-mono text-[var(--ni-ink)]"
                         >
                           <strong>{syllable}</strong> = {parts.onset}+{parts.nucleus}
                           {parts.coda ? `+${parts.coda}` : ''}
@@ -801,9 +793,9 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
 
                 {/* Arabic-specific inspection */}
                 {(report.linguistic.arabicDetails.isArabicScript || report.linguistic.arabicDetails.notes.length > 0) && (
-                  <div className="rounded-xl border border-sky-200/80 dark:border-sky-500/30 bg-sky-50/70 dark:bg-sky-950/20 p-3 space-y-1">
-                    <p className="font-bold text-slate-900 dark:text-slate-100">{intel.labels.arabicChecks}</p>
-                    <ul className="space-y-1 text-slate-700 dark:text-slate-300">
+                  <div className="name-insight-transparency rounded-xl border p-3 space-y-1">
+                    <p className="font-bold">{intel.labels.arabicChecks}</p>
+                    <ul className="space-y-1">
                       {report.linguistic.arabicDetails.notes.map((n, i) => (
                         <li key={i}>• {n}</li>
                       ))}
@@ -813,39 +805,39 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
 
                 {/* Japanese-specific inspection */}
                 {report.linguistic.japaneseDetails.isJapaneseContext && (
-                  <div className="rounded-xl border border-sky-200/80 dark:border-sky-500/30 bg-sky-50/70 dark:bg-sky-950/20 p-3 space-y-1">
-                    <p className="font-bold text-slate-900 dark:text-slate-100">{intel.labels.japaneseChecks}</p>
-                    <p className="text-slate-700 dark:text-slate-300">
+                  <div className="name-insight-transparency rounded-xl border p-3 space-y-1">
+                    <p className="font-bold">{intel.labels.japaneseChecks}</p>
+                    <p>
                       Hiragana: <strong className="tabular-nums">{report.linguistic.japaneseDetails.hiraganaCount}</strong> ·{' '}
                       Katakana: <strong className="tabular-nums">{report.linguistic.japaneseDetails.katakanaCount}</strong> ·{' '}
                       Kanji: <strong className="tabular-nums">{report.linguistic.japaneseDetails.kanjiCount}</strong> ·{' '}
                       Romaji: <strong className="tabular-nums">{report.linguistic.japaneseDetails.romajiCount}</strong>
                     </p>
-                    <p className="text-slate-700 dark:text-slate-300">
+                    <p>
                       {report.linguistic.japaneseDetails.authenticityDistinction}
                     </p>
                     {report.linguistic.japaneseDetails.notes.map((n, i) => (
-                      <p key={i} className="text-slate-600 dark:text-slate-400">• {n}</p>
+                      <p key={i} className="opacity-90">• {n}</p>
                     ))}
                   </div>
                 )}
 
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  <div className="rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-white/60 dark:bg-slate-900/50 p-3 space-y-1">
-                    <p className="font-semibold text-slate-800 dark:text-slate-100">{intel.labels.phoneticProfile}</p>
+                  <div className="rounded-xl border border-[var(--ni-border)] bg-[var(--ni-bg)] p-3 space-y-1">
+                    <p className="font-semibold text-[var(--ni-ink)]">{intel.labels.phoneticProfile}</p>
                     {report.linguistic.phoneticCharacteristics.map((p, idx) => (
-                      <p key={idx} className="leading-5 text-slate-600 dark:text-slate-300">• {p}</p>
+                      <p key={idx} className="leading-5 text-[var(--ni-muted)]">• {p}</p>
                     ))}
-                    <p className="leading-5 text-slate-600 dark:text-slate-400">{report.linguistic.readabilitySummary}</p>
+                    <p className="leading-5 text-[var(--ni-subtle)]">{report.linguistic.readabilitySummary}</p>
                   </div>
 
-                  <div className="rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-white/60 dark:bg-slate-900/50 p-3 space-y-1">
-                    <p className="font-semibold text-slate-800 dark:text-slate-100">{intel.labels.morphologicalNotes}</p>
+                  <div className="rounded-xl border border-[var(--ni-border)] bg-[var(--ni-bg)] p-3 space-y-1">
+                    <p className="font-semibold text-[var(--ni-ink)]">{intel.labels.morphologicalNotes}</p>
                     {report.linguistic.morphologicalNotes.map((m, idx) => (
-                      <p key={idx} className="leading-5 text-slate-600 dark:text-slate-300">• {m}</p>
+                      <p key={idx} className="leading-5 text-[var(--ni-muted)]">• {m}</p>
                     ))}
                     {report.linguistic.transliterationNote && (
-                      <p className="leading-5 text-slate-600 dark:text-slate-400">
+                      <p className="leading-5 text-[var(--ni-subtle)]">
                         <strong>{intel.labels.transliteration}:</strong> {report.linguistic.transliterationNote}
                       </p>
                     )}
@@ -853,29 +845,29 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
                 </div>
 
                 {analysis.linguistic.compatibility.showNotice && (
-                  <div className="rounded-xl border border-blue-200/80 dark:border-sky-500/30 bg-blue-50/70 dark:bg-sky-950/20 p-3 leading-5 text-slate-700 dark:text-slate-300">
+                  <div className="name-insight-transparency rounded-xl border p-3 leading-5">
                     <strong className="block font-bold">{analysis.linguistic.compatibility.noticeTitle}</strong>
                     <span>{analysis.linguistic.compatibility.noticeMessage}</span>
                   </div>
                 )}
 
                 {report.linguistic.ambiguitiesAndRisks.length > 0 && (
-                  <div className="rounded-xl border border-amber-200 dark:border-amber-500/30 bg-amber-50/70 dark:bg-amber-950/20 p-3 space-y-1">
-                    <p className="font-bold text-amber-800 dark:text-amber-300">{intel.labels.ambiguitiesRisks}</p>
+                  <div className="rounded-xl border border-[var(--nf-warning-border)] bg-[var(--nf-warning-bg)] p-3 space-y-1">
+                    <p className="font-bold text-[var(--nf-warning)]">{intel.labels.ambiguitiesRisks}</p>
                     {report.linguistic.ambiguitiesAndRisks.map((risk, idx) => (
-                      <p key={idx} className="text-slate-700 dark:text-slate-300">• {risk}</p>
+                      <p key={idx} className="text-[var(--ni-ink)]">• {risk}</p>
                     ))}
                   </div>
                 )}
 
-                <p className="leading-5 text-slate-600 dark:text-slate-400">
+                <p className="leading-5 text-[var(--ni-subtle)]">
                   {analysisLabels.fields.nonNativeDisclaimer}
                 </p>
               </div>
             </details>
 
             {/* SECTION 03 (OPEN BY DEFAULT): Quality Evaluation — 10 Transparent Criteria */}
-            <details open className="name-insight-details group rounded-2xl border p-4" data-testid="analysis-section-quality">
+            <details open className="name-insight-details group rounded-xl border p-4" data-testid="analysis-section-quality">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-bold">
                 <span className="flex flex-wrap items-center gap-2">
                   <span>{intel.sectionTitles.s03}</span>
@@ -883,7 +875,7 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
                     status={analysis.quality.status}
                     label={analysisLabels.statusLabels[analysis.quality.status]}
                   />
-                  <span className="text-xs font-normal text-slate-500 dark:text-slate-400 tabular-nums">
+                  <span className="font-mono text-xs font-normal text-[var(--ni-subtle)] tabular-nums">
                     {report.quality.measuredCount}/10 {analysisLabels.fields.measuredLabel}
                   </span>
                 </span>
@@ -892,12 +884,12 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
 
               <div className="mt-3 space-y-4">
                 {/* Interactive human rating contributing directly to Naturalness */}
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-white/70 dark:bg-slate-900/60 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--ni-border)] bg-[var(--ni-bg)] p-3">
                   <div>
-                    <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                    <p className="text-xs font-bold text-[var(--ni-ink)]">
                       {analysisLabels.fields.humanRatingLabel}
                     </p>
-                    <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                    <p className="text-[11px] text-[var(--ni-subtle)]">
                       {analysisLabels.fields.humanRatingHint}
                     </p>
                   </div>
@@ -909,18 +901,18 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
                         onClick={() => handleRate(star)}
                         aria-label={`${labels.rating} ${star}/5`}
                         aria-pressed={rating === star}
-                        className="p-1 cursor-pointer hover:scale-110 transition"
+                        className="p-1 cursor-pointer transition"
                       >
                         <Star
                           className={`h-4 w-4 ${
                             star <= rating
-                              ? 'text-amber-500 dark:text-amber-400 fill-amber-500 dark:fill-amber-400'
-                              : 'text-slate-400 dark:text-slate-600'
+                              ? 'text-amber-500 fill-amber-500'
+                              : 'text-[var(--nf-border-strong)]'
                           }`}
                         />
                       </button>
                     ))}
-                    <span className="ms-1.5 text-xs font-bold tabular-nums text-slate-700 dark:text-slate-300">
+                    <span className="ms-1.5 font-mono text-xs font-bold tabular-nums text-[var(--ni-muted)]">
                       {rating > 0 ? `${rating}/5` : '—'}
                     </span>
                   </div>
@@ -933,13 +925,13 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
                     return (
                       <div
                         key={criterion.key}
-                        className="rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-white/70 dark:bg-slate-900/60 p-3 space-y-1.5"
+                        className="rounded-xl border border-[var(--ni-border)] bg-[var(--ni-bg)] p-3 space-y-1.5"
                       >
                         <div className="flex items-center justify-between gap-2 text-xs">
-                          <span className="font-bold text-slate-900 dark:text-slate-100">
+                          <span className="font-bold text-[var(--ni-ink)]">
                             {intel.criteriaLabels[criterion.key]}
                           </span>
-                          <span className="font-bold tabular-nums text-slate-800 dark:text-slate-100 shrink-0">
+                          <span className="font-mono font-bold tabular-nums text-[var(--ni-ink)] shrink-0">
                             {hasScore ? `${criterion.score}/100` : '—'}
                           </span>
                         </div>
@@ -956,11 +948,11 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
                           <span className="ni-verif-tag" data-verif={criterion.verificationStatus}>
                             {intel.verificationStatuses[criterion.verificationStatus]}
                           </span>
-                          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                          <span className="text-[11px] text-[var(--ni-subtle)]">
                             {intel.criteriaMethods[criterion.method]}
                           </span>
                         </div>
-                        <p className="text-[11px] leading-4 text-slate-600 dark:text-slate-400">
+                        <p className="text-[11px] leading-4 text-[var(--ni-muted)]">
                           {criterion.explanation}
                         </p>
                       </div>
@@ -968,14 +960,14 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
                   })}
                 </div>
 
-                <p className="text-xs leading-5 text-slate-600 dark:text-slate-400">
+                <p className="text-xs leading-5 text-[var(--ni-subtle)]">
                   {report.quality.overallCompositeNote} · {analysisLabels.fields.qualityInterpretation}
                 </p>
               </div>
             </details>
 
             {/* SECTION 04 (OPEN BY DEFAULT): Creative & Semantic Analysis */}
-            <details open className="name-insight-details group rounded-2xl border p-4" data-testid="analysis-section-semantic">
+            <details open className="name-insight-details group rounded-xl border p-4" data-testid="analysis-section-semantic">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-bold">
                 <span className="flex flex-wrap items-center gap-2">
                   <span>04. {labels.whyFits}</span>
@@ -989,47 +981,47 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
 
               <div className="mt-3 space-y-3">
                 {analysis.semantic.etymologyMode === 'attested' ? (
-                  <div className="rounded-xl border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/80 dark:bg-emerald-950/20 p-3.5 space-y-2 text-xs">
+                  <div className="rounded-xl border border-[var(--nf-success-border)] bg-[var(--nf-success-bg)] p-3.5 space-y-2 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 font-bold text-emerald-800 dark:text-emerald-300">
+                      <span className="inline-flex items-center gap-1.5 font-bold text-[var(--nf-success)]">
                         <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                         <span>{labels.attested}</span>
                       </span>
                       {analysis.semantic.origin && (
-                        <span className="rounded-md border border-emerald-200 dark:border-emerald-500/30 bg-white dark:bg-slate-900 px-2.5 py-0.5 font-semibold text-slate-800 dark:text-slate-200">
+                        <span className="rounded-md border border-[var(--nf-success-border)] bg-[var(--ni-bg)] px-2.5 py-0.5 font-semibold text-[var(--ni-ink)]">
                           {analysis.semantic.origin}
                         </span>
                       )}
                     </div>
                     {analysis.semantic.meaning && (
-                      <p className="text-slate-800 dark:text-slate-200 leading-relaxed">
+                      <p className="text-[var(--ni-ink)] leading-relaxed">
                         <strong>{labels.etymology}</strong> « {analysis.semantic.meaning} »
                       </p>
                     )}
                     {analysis.semantic.variants.length > 0 && (
-                      <p className="text-slate-600 dark:text-slate-400">
+                      <p className="text-[var(--ni-muted)]">
                         <strong>{labels.variants}</strong> {analysis.semantic.variants.join(', ')}
                       </p>
                     )}
                   </div>
                 ) : analysis.semantic.creativeReading ? (
                   <div className="space-y-2">
-                    <p className="text-sm leading-6 text-slate-700 dark:text-slate-200">
+                    <p className="text-sm leading-6 text-[var(--ni-ink)]">
                       {analysis.semantic.creativeReading}
                     </p>
-                    <p className="text-xs leading-5 text-slate-600 dark:text-slate-400">
+                    <p className="text-xs leading-5 text-[var(--ni-muted)]">
                       {analysis.semantic.contextDescription}
                     </p>
-                    <p className="text-xs leading-5 italic text-slate-600 dark:text-slate-400">
+                    <p className="text-xs leading-5 italic text-[var(--ni-subtle)]">
                       {analysisLabels.fields.noEtymologyNotice}
                     </p>
                   </div>
                 ) : (
                   <div className="space-y-2">
-                    <p className="text-sm leading-6 text-slate-700 dark:text-slate-200">
+                    <p className="text-sm leading-6 text-[var(--ni-ink)]">
                       {analysis.semantic.contextDescription}
                     </p>
-                    <p className="text-xs leading-5 text-slate-600 dark:text-slate-400">
+                    <p className="text-xs leading-5 text-[var(--ni-subtle)]">
                       {analysisLabels.fields.semanticUnavailable}
                     </p>
                   </div>
@@ -1037,36 +1029,36 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
 
                 {/* Interpretive Sound Identity & Relevant Universes */}
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 text-xs">
-                  <div className="rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-white/60 dark:bg-slate-900/50 p-3 space-y-1">
-                    <p className="font-bold text-slate-900 dark:text-slate-100">{intel.labels.soundIdentityHeading}</p>
-                    <p className="leading-5 text-slate-700 dark:text-slate-300">
+                  <div className="rounded-xl border border-[var(--ni-border)] bg-[var(--ni-bg)] p-3 space-y-1">
+                    <p className="font-bold text-[var(--ni-ink)]">{intel.labels.soundIdentityHeading}</p>
+                    <p className="leading-5 text-[var(--ni-muted)]">
                       {report.creativeSemantic.soundIdentityNote}
                     </p>
-                    <p className="text-[11px] italic text-slate-500 dark:text-slate-400">
+                    <p className="text-[11px] italic text-[var(--ni-subtle)]">
                       {intel.labels.soundIdentityDisclaimer}
                     </p>
                   </div>
 
-                  <div className="rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-white/60 dark:bg-slate-900/50 p-3 space-y-1.5">
-                    <p className="font-bold text-slate-900 dark:text-slate-100">{intel.labels.thematicUniverses}</p>
-                    <p className="text-slate-700 dark:text-slate-300">
+                  <div className="rounded-xl border border-[var(--ni-border)] bg-[var(--ni-bg)] p-3 space-y-1.5">
+                    <p className="font-bold text-[var(--ni-ink)]">{intel.labels.thematicUniverses}</p>
+                    <p className="text-[var(--ni-muted)]">
                       {report.creativeSemantic.thematicUniverses.join(' · ')}
                     </p>
-                    <p className="font-bold text-slate-900 dark:text-slate-100 pt-1">{intel.labels.targetAudience}</p>
-                    <p className="text-slate-600 dark:text-slate-400">
+                    <p className="font-bold text-[var(--ni-ink)] pt-1">{intel.labels.targetAudience}</p>
+                    <p className="text-[var(--ni-muted)]">
                       {report.creativeSemantic.targetAudience.join(' · ')}
                     </p>
                   </div>
                 </div>
 
                 {analysis.semantic.slogan && (
-                  <div className="name-insight-slogan rounded-2xl border bg-violet-50 p-4">
+                  <div className="name-insight-slogan rounded-xl border p-4">
                     <div className="flex items-center justify-between gap-3">
                       <h3 className="font-bold">{SLOGAN_HEADING[canonicalLang] || SLOGAN_HEADING.en}</h3>
                       <button
                         type="button"
                         onClick={() => void copyText('slogan', analysis.semantic.slogan!)}
-                        className="rounded-lg p-2 hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                        className="rounded-lg p-2 hover:bg-[var(--nf-primary-soft)] cursor-pointer"
                         aria-label={labels.copy}
                       >
                         {copied === 'slogan' ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
@@ -1083,7 +1075,7 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
             </details>
 
             {/* SECTION 05: Visual Identity, Typography, Variations & Creative Studio Transfer */}
-            <details className="name-insight-details group rounded-2xl border p-4" data-testid="name-insight-visual-direction">
+            <details className="name-insight-details group rounded-xl border p-4" data-testid="name-insight-visual-direction">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-bold">
                 <span className="flex flex-wrap items-center gap-2">
                   <Palette className="h-4 w-4 text-[var(--ni-eyebrow)] shrink-0" aria-hidden="true" />
@@ -1101,7 +1093,7 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
                   {/* Interactive visual direction preset switcher */}
                   {report.visualIdentity.presets.length > 1 && (
                     <div>
-                      <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                      <p className="mb-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--ni-subtle)]">
                         {intel.labels.visualPresets}
                       </p>
                       <div className="flex flex-wrap gap-1.5">
@@ -1125,7 +1117,7 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
                         })}
                       </div>
                       {activePreset && (
-                        <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-400">
+                        <p className="mt-1.5 text-xs text-[var(--ni-muted)]">
                           {activePreset.intentionNote}
                         </p>
                       )}
@@ -1133,7 +1125,7 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
                   )}
 
                   <div>
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                    <p className="mb-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--ni-subtle)]">
                       {sectionLabels.brandMoodboard}
                     </p>
                     <BrandMoodboard
@@ -1149,7 +1141,7 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
 
                   {/* Color Palette with Role Intentions */}
                   <div>
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                    <p className="mb-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--ni-subtle)]">
                       {sectionLabels.colorPalette}
                     </p>
                     <div className="name-insight-palette grid grid-cols-2 gap-2.5 sm:grid-cols-4">
@@ -1166,20 +1158,20 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
                               </span>
                             </div>
                             <div className="mt-2 flex items-center justify-between gap-1.5 px-0.5">
-                              <span className="font-mono text-xs font-semibold text-slate-700 dark:text-slate-200">
+                              <span className="font-mono text-xs font-semibold text-[var(--ni-ink)]">
                                 {swatch.hex}
                               </span>
                               <button
                                 type="button"
                                 onClick={() => void copyText(swatch.hex, swatch.hex)}
-                                className="inline-flex items-center justify-center rounded-md p-1.5 text-slate-600 hover:bg-black/5 dark:text-slate-300 dark:hover:bg-white/10 cursor-pointer"
+                                className="inline-flex items-center justify-center rounded-md p-1.5 text-[var(--ni-muted)] hover:bg-[var(--nf-primary-soft)] cursor-pointer"
                                 aria-label={`${sectionLabels.copyHex} ${swatch.hex}`}
                                 title={sectionLabels.copyHex}
                               >
-                                {isCopied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+                                {isCopied ? <Check className="h-3.5 w-3.5 text-[var(--nf-success)]" /> : <Copy className="h-3.5 w-3.5" />}
                               </button>
                             </div>
-                            <p className="mt-1 px-0.5 text-[10px] leading-4 text-slate-500 dark:text-slate-400">
+                            <p className="mt-1 px-0.5 text-[10px] leading-4 text-[var(--ni-subtle)]">
                               {report.visualIdentity.colorIntentions[swatch.role]}
                             </p>
                           </div>
@@ -1189,22 +1181,22 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
                   </div>
 
                   {/* Script-Compatible Typography & Personality */}
-                  <div className="grid gap-3 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-white/60 dark:bg-slate-900/50 p-3.5 sm:grid-cols-2 text-xs">
+                  <div className="grid gap-3 rounded-xl border border-[var(--ni-border)] bg-[var(--ni-bg)] p-3.5 sm:grid-cols-2 text-xs">
                     <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--ni-subtle)]">
                         {intel.labels.typographyGuide}
                       </p>
-                      <ul className="mt-1.5 space-y-1 text-slate-800 dark:text-slate-100">
+                      <ul className="mt-1.5 space-y-1 text-[var(--ni-ink)]">
                         {report.visualIdentity.recommendedTypography.map((fontName, idx) => (
                           <li key={idx}>• {fontName}</li>
                         ))}
                       </ul>
                     </div>
                     <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--ni-subtle)]">
                         {sectionLabels.brandPersonality}
                       </p>
-                      <p className="mt-1.5 text-sm font-semibold text-slate-800 dark:text-slate-100">
+                      <p className="mt-1.5 text-sm font-semibold text-[var(--ni-ink)]">
                         {analysis.visual.insight.visualDirection.personality
                           .map((trait) => sectionLabels.personalityLabels[trait])
                           .join(' · ')}
@@ -1214,7 +1206,7 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
 
                   {/* Categorized Name Variations */}
                   <div className="space-y-2.5">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                    <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--ni-subtle)]">
                       {intel.labels.categorizedVariations}
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
@@ -1230,9 +1222,9 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
                         list.length > 0 ? (
                           <div
                             key={groupKey}
-                            className="rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-white/60 dark:bg-slate-900/50 p-2.5"
+                            className="rounded-xl border border-[var(--ni-border)] bg-[var(--ni-bg)] p-2.5"
                           >
-                            <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                            <p className="text-[11px] font-semibold text-[var(--ni-subtle)] mb-1">
                               {intel.labels.variationGroups[groupKey]}
                             </p>
                             <div className="flex flex-wrap gap-1.5">
@@ -1241,10 +1233,14 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
                                   key={v}
                                   type="button"
                                   onClick={() => void copyText(`var-${v}`, v)}
-                                  className="rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-0.5 font-mono text-xs font-semibold text-slate-800 dark:text-slate-200 hover:border-[var(--nf-primary)] cursor-pointer"
+                                  className={`rounded-md border px-2 py-0.5 font-mono text-xs font-semibold hover:border-[var(--nf-primary)] cursor-pointer ${
+                                    copied === `var-${v}`
+                                      ? 'border-[var(--nf-success)] bg-[var(--nf-success-bg)] text-[var(--nf-success)]'
+                                      : 'border-[var(--ni-border)] bg-[var(--ni-surface)] text-[var(--ni-ink)]'
+                                  }`}
                                   title={labels.copy}
                                 >
-                                  {copied === `var-${v}` ? `✓ ${v}` : v}
+                                  {v}
                                 </button>
                               ))}
                             </div>
@@ -1256,10 +1252,10 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
 
                   {/* Preserved Suggested Variations List */}
                   <div data-testid="name-insight-variations">
-                    <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                    <p className="mb-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--ni-subtle)]">
                       {sectionLabels.suggestedVariations}
                     </p>
-                    <p className="mb-2.5 text-xs leading-5 text-slate-600 dark:text-slate-400">
+                    <p className="mb-2.5 text-xs leading-5 text-[var(--ni-muted)]">
                       {sectionLabels.suggestedVariationsNote}
                     </p>
                     <ul className="name-insight-variants space-y-2">
@@ -1267,14 +1263,14 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
                         <li key={variation.name} className="flex items-center justify-between gap-3 px-3 py-2.5">
                           <div className="min-w-0 flex-1">
                             <span className="block break-words text-sm font-semibold">{variation.name}</span>
-                            <span className="mt-0.5 block text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                            <span className="mt-0.5 block font-mono text-[10px] font-medium uppercase tracking-wider text-[var(--ni-subtle)]">
                               {sectionLabels.variationDirectionLabels[variation.direction]}
                             </span>
                           </div>
                           <button
                             type="button"
                             onClick={() => void copyText(variation.name, variation.name)}
-                            className="shrink-0 rounded-lg p-2 text-blue-700 dark:text-sky-300 hover:bg-blue-50 dark:hover:bg-slate-800 cursor-pointer"
+                            className="shrink-0 rounded-lg p-2 text-[var(--nf-secondary-ink)] hover:bg-[var(--nf-primary-soft)] cursor-pointer"
                             aria-label={`${sectionLabels.copyVariation}: ${variation.name}`}
                           >
                             {copied === variation.name ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
@@ -1286,14 +1282,14 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
 
                   {/* Visual Extensions */}
                   {report.visualIdentity.extensions.length > 0 && (
-                    <div className="rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-white/60 dark:bg-slate-900/50 p-3 text-xs">
-                      <p className="font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                    <div className="rounded-xl border border-[var(--ni-border)] bg-[var(--ni-bg)] p-3 text-xs">
+                      <p className="font-semibold text-[var(--ni-ink)] mb-1.5">
                         {intel.labels.visualExtensions}
                       </p>
-                      <div className="flex flex-wrap gap-x-4 gap-y-1 text-slate-700 dark:text-slate-300">
+                      <div className="flex flex-wrap gap-x-4 gap-y-1 text-[var(--ni-muted)]">
                         {report.visualIdentity.extensions.map((ext) => (
                           <span key={ext.channel}>
-                            <strong>{intel.labels.extensionChannels[ext.channel]}:</strong>{' '}
+                            <strong className="text-[var(--ni-ink)]">{intel.labels.extensionChannels[ext.channel]}:</strong>{' '}
                             <code className="font-mono">{ext.example}</code>
                           </span>
                         ))}
@@ -1301,7 +1297,7 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
                     </div>
                   )}
 
-                  <p className="text-[11px] leading-4 text-slate-500 dark:text-slate-400">
+                  <p className="text-[11px] leading-4 text-[var(--ni-subtle)]">
                     {sectionLabels.creativeSuggestionNote}
                   </p>
 
@@ -1317,7 +1313,7 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
                 </div>
               ) : (
                 <div className="mt-3 space-y-3 text-xs">
-                  <p className="leading-5 text-slate-600 dark:text-slate-400">
+                  <p className="leading-5 text-[var(--ni-muted)]">
                     {analysisLabels.fields.visualUnavailable}
                   </p>
                   <button
@@ -1333,7 +1329,7 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
             </details>
 
             {/* SECTION 06: Recommendations, Decision & Verification Checklist */}
-            <details className="name-insight-details group rounded-2xl border p-4" data-testid="name-insight-review-guidance">
+            <details className="name-insight-details group rounded-xl border p-4" data-testid="name-insight-review-guidance">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-bold">
                 <span className="flex flex-wrap items-center gap-2">
                   <Lightbulb className="h-4 w-4 text-[var(--ni-eyebrow)] shrink-0" aria-hidden="true" />
@@ -1345,26 +1341,26 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
               <div className="mt-3 space-y-3 text-xs">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {report.recommendations.strengths.length > 0 && (
-                    <div className="rounded-xl border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/70 dark:bg-emerald-950/20 p-3 space-y-1.5">
-                      <p className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+                    <div className="rounded-xl border border-[var(--nf-success-border)] bg-[var(--nf-success-bg)] p-3 space-y-1.5">
+                      <p className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-[var(--nf-success)]">
                         <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{intel.labels.strengths}</span>
                       </p>
-                      <ul className="space-y-1 text-slate-700 dark:text-slate-300">
+                      <ul className="space-y-1 text-[var(--ni-ink)]">
                         {report.recommendations.strengths.map((s, idx) => (
-                          <li key={idx}>✓ {s}</li>
+                          <li key={idx}>{s}</li>
                         ))}
                       </ul>
                     </div>
                   )}
 
                   {report.recommendations.weaknesses.length > 0 && (
-                    <div className="rounded-xl border border-amber-200 dark:border-amber-500/30 bg-amber-50/70 dark:bg-amber-950/20 p-3 space-y-1.5">
-                      <p className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+                    <div className="rounded-xl border border-[var(--nf-warning-border)] bg-[var(--nf-warning-bg)] p-3 space-y-1.5">
+                      <p className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-[var(--nf-warning)]">
                         <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{intel.labels.weaknesses}</span>
                       </p>
-                      <ul className="space-y-1 text-slate-700 dark:text-slate-300">
+                      <ul className="space-y-1 text-[var(--ni-ink)]">
                         {report.recommendations.weaknesses.map((w, idx) => (
                           <li key={idx}>• {w}</li>
                         ))}
@@ -1374,66 +1370,69 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
                 </div>
 
                 {/* Actionable Improvement Paths & Variation Rationales */}
-                <div className="rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-white/60 dark:bg-slate-900/50 p-3 space-y-2">
-                  <p className="font-bold text-slate-900 dark:text-slate-100">{intel.labels.improvements}</p>
-                  <ul className="space-y-1 text-slate-700 dark:text-slate-300">
+                <div className="rounded-xl border border-[var(--ni-border)] bg-[var(--ni-bg)] p-3 space-y-2">
+                  <p className="font-bold text-[var(--ni-ink)]">{intel.labels.improvements}</p>
+                  <ul className="space-y-1 text-[var(--ni-muted)]">
                     {report.recommendations.improvementSuggestions.map((s, idx) => (
-                      <li key={idx}>→ {s}</li>
+                      <li key={idx} className="flex items-start gap-1.5">
+                        <ArrowRight className="h-3.5 w-3.5 mt-0.5 shrink-0 rtl:rotate-180" aria-hidden="true" />
+                        <span>{s}</span>
+                      </li>
                     ))}
                   </ul>
                   {report.recommendations.recommendedVariations.length > 0 && (
-                    <div className="pt-2 border-t border-slate-200/70 dark:border-slate-700/70 space-y-1">
-                      <p className="font-bold text-slate-900 dark:text-slate-100">
+                    <div className="pt-2 border-t border-[var(--ni-border)] space-y-1">
+                      <p className="font-bold text-[var(--ni-ink)]">
                         {intel.labels.recommendedVariations}
                       </p>
                       {report.recommendations.recommendedVariations.map((rv) => (
-                        <p key={rv.variant} className="text-slate-700 dark:text-slate-300">
-                          <code className="font-mono font-bold">{rv.variant}</code> — {rv.rationale}
+                        <p key={rv.variant} className="text-[var(--ni-muted)]">
+                          <code className="font-mono font-bold text-[var(--ni-ink)]">{rv.variant}</code> — {rv.rationale}
                         </p>
                       ))}
                     </div>
                   )}
                   {report.recommendations.potentialConfusions.length > 0 && (
-                    <div className="pt-2 border-t border-slate-200/70 dark:border-slate-700/70 space-y-1">
-                      <p className="font-bold text-amber-800 dark:text-amber-300">
+                    <div className="pt-2 border-t border-[var(--ni-border)] space-y-1">
+                      <p className="font-bold text-[var(--nf-warning)]">
                         {intel.labels.potentialConfusions}
                       </p>
                       {report.recommendations.potentialConfusions.map((pc, idx) => (
-                        <p key={idx} className="text-slate-700 dark:text-slate-300">• {pc}</p>
+                        <p key={idx} className="text-[var(--ni-muted)]">• {pc}</p>
                       ))}
                     </div>
                   )}
                   {report.recommendations.usageRecommendations.length > 0 && (
-                    <div className="pt-2 border-t border-slate-200/70 dark:border-slate-700/70 space-y-1">
-                      <p className="font-bold text-slate-900 dark:text-slate-100">
+                    <div className="pt-2 border-t border-[var(--ni-border)] space-y-1">
+                      <p className="font-bold text-[var(--ni-ink)]">
                         {intel.labels.usageRecommendations}
                       </p>
                       {report.recommendations.usageRecommendations.map((ur, idx) => (
-                        <p key={idx} className="text-slate-700 dark:text-slate-300">• {ur}</p>
+                        <p key={idx} className="text-[var(--ni-muted)]">• {ur}</p>
                       ))}
                     </div>
                   )}
                 </div>
 
                 {/* Verification Checklist */}
-                <div className="rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-white/60 dark:bg-slate-900/50 p-3 space-y-2">
-                  <p className="font-bold text-slate-900 dark:text-slate-100">
+                <div className="rounded-xl border border-[var(--ni-border)] bg-[var(--ni-bg)] p-3 space-y-2">
+                  <p className="font-bold text-[var(--ni-ink)]">
                     {intel.labels.verificationChecklist}
                   </p>
                   <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                     {report.recommendations.checklist.map((item) => (
                       <li
                         key={item.id}
-                        className="flex items-start justify-between gap-2 rounded-lg border border-slate-200/70 dark:border-slate-800 bg-white dark:bg-slate-900/70 px-2.5 py-1.5"
+                        className="flex items-start justify-between gap-2 rounded-lg border border-[var(--ni-border)] bg-[var(--ni-surface)] px-2.5 py-1.5"
                       >
-                        <span className="text-slate-700 dark:text-slate-300">
+                        <span className="text-[var(--ni-muted)]">
                           {intel.labels.checklistItems[item.labelKey]}
                         </span>
                         <span
                           className={`shrink-0 font-bold ${
                             item.completed
-                              ? 'text-emerald-700 dark:text-emerald-300'
-                              : 'text-amber-700 dark:text-amber-300'
+                              ? 'text-[var(--nf-success)]'
+                              : 'text-[var(--nf-warning)]'
                           }`}
                         >
                           {item.completed ? intel.labels.completedBadge : intel.labels.pendingBadge}
@@ -1443,17 +1442,17 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
                   </ul>
                 </div>
 
-                <div className="rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-white/60 dark:bg-slate-900/50 p-3 space-y-1.5">
-                  <p className="font-bold text-slate-900 dark:text-slate-100">{labels.chooseTip}</p>
-                  <p className="leading-5 text-slate-700 dark:text-slate-300">
+                <div className="rounded-xl border border-[var(--ni-border)] bg-[var(--ni-bg)] p-3 space-y-1.5">
+                  <p className="font-bold text-[var(--ni-ink)]">{labels.chooseTip}</p>
+                  <p className="leading-5 text-[var(--ni-muted)]">
                     {REVIEW_GUIDANCE[canonicalLang] ?? REVIEW_GUIDANCE.en}
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-white/60 dark:bg-slate-900/50 p-3 flex items-start gap-2 text-slate-600 dark:text-slate-400">
-                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-sky-600 dark:text-cyan-400" aria-hidden="true" />
+                <div className="rounded-xl border border-[var(--ni-border)] bg-[var(--ni-bg)] p-3 flex items-start gap-2 text-[var(--ni-muted)]">
+                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--nf-secondary-ink)]" aria-hidden="true" />
                   <div>
-                    <strong className="block font-bold text-slate-800 dark:text-slate-200">
+                    <strong className="block font-bold text-[var(--ni-ink)]">
                       {analysisLabels.fields.legalHeading}
                     </strong>
                     <span>{LEGAL_NOTICE[canonicalLang] || LEGAL_NOTICE.en}</span>
@@ -1470,7 +1469,7 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
                 type="button"
                 onClick={handleSave}
                 aria-pressed={isSaved}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition cursor-pointer ${
                   isSaved
                     ? 'bg-[var(--nf-primary-soft)] text-[var(--nf-accent-ink)] border-[var(--nf-primary)]'
                     : 'nf-btn-secondary'
@@ -1484,7 +1483,7 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
                 type="button"
                 onClick={handleLike}
                 aria-pressed={isLiked}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition cursor-pointer ${
                   isLiked
                     ? 'bg-[var(--nf-danger-bg)] text-[var(--nf-danger)] border-[var(--nf-danger-border)]'
                     : 'nf-btn-secondary'
@@ -1522,7 +1521,7 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
                 onClick={() => void handleCopyFullSummary()}
                 className="nf-btn-secondary inline-flex items-center gap-1.5 px-3 py-2 text-xs cursor-pointer"
               >
-                {copied === '__summary__' ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+                {copied === '__summary__' ? <Check className="h-3.5 w-3.5 text-[var(--nf-success)]" /> : <Copy className="h-3.5 w-3.5" />}
                 <span>{copied === '__summary__' ? analysisLabels.fields.summaryCopied : analysisLabels.fields.copyFullSummary}</span>
               </button>
 

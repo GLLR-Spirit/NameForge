@@ -5,18 +5,18 @@
   min-height: 100svh;
   background-color: var(--nf-page-bg);
   color: var(--nf-ink);
+  font-family: var(--nf-font-sans);
 }
 
 .nf-site-header {
   background-color: var(--nf-surface-glass);
   border-color: var(--nf-border);
-  box-shadow: var(--nf-shadow-soft);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(120%);
+  backdrop-filter: blur(12px) saturate(120%);
 }
 
 .nf-site-header > div {
-  min-height: 4.5rem;
+  min-height: 4.25rem;
 }
 
 .nf-site-main {
@@ -74,7 +74,7 @@
 }
 
 .nf-generator-detail.nf-page-layout {
-  gap: clamp(2rem, 4.5vw, 3.5rem);
+  gap: clamp(2rem, 4.2vw, 3.25rem);
 }
 
 .nf-library.nf-page-layout {
@@ -86,7 +86,6 @@
   margin-inline: auto;
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: 0.65rem;
   margin-block-end: clamp(1.25rem, 2.5vw, 2rem);
 }
@@ -94,22 +93,23 @@
 .nf-page-header h1,
 .nf-page > h1,
 .nf-page h1.nf-page-title {
-  margin-inline: auto;
   max-width: 100%;
+  font-family: var(--nf-font-display);
   font-size: var(--nf-heading-display);
-  line-height: 1.08;
-  font-weight: 850;
-  letter-spacing: -0.035em;
+  line-height: 1.12;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 
 .nf-page h2:not(.nf-animated-heading),
 .nf-section-title {
   color: var(--nf-ink);
+  font-family: var(--nf-font-display);
   font-size: var(--nf-heading-section);
   line-height: 1.22;
-  font-weight: 800;
-  letter-spacing: -0.025em;
+  font-weight: 700;
+  letter-spacing: -0.015em;
   text-wrap: balance;
 }
 
@@ -129,23 +129,12 @@
   overflow-wrap: anywhere;
 }
 
-.nf-page-header > p {
-  max-width: 52rem;
-  margin-inline: auto;
-}
-
 .nf-home > section {
-  scroll-margin-top: 6rem;
+  scroll-margin-top: 5.5rem;
 }
 
 .nf-home > section:first-child {
-  padding-top: clamp(2.25rem, 6vw, 4.75rem);
-}
-
-.nf-home-hero {
-  max-width: 64rem;
-  margin-inline: auto;
-  text-align: center;
+  padding-top: clamp(2rem, 4.5vw, 3.75rem);
 }
 
 /* Semantic Interactive Primitives */
@@ -154,11 +143,10 @@
   color: var(--nf-primary-ink);
   border: 1px solid var(--nf-primary);
   border-radius: var(--nf-radius-control);
-  font-weight: 700;
+  font-weight: 600;
   transition: background-color var(--nf-motion-fast) var(--nf-ease),
     border-color var(--nf-motion-fast) var(--nf-ease),
-    transform var(--nf-motion-fast) var(--nf-ease),
-    box-shadow var(--nf-motion-fast) var(--nf-ease);
+    transform var(--nf-motion-fast) var(--nf-ease);
 }
 
 .nf-btn-primary:hover:not(:disabled) {
@@ -203,11 +191,9 @@
   border: 1px solid var(--nf-random-border);
   border-radius: var(--nf-radius-control);
   font-weight: 700;
-  box-shadow: 0 2px 10px rgba(245, 158, 11, 0.22);
   transition: background-color var(--nf-motion-fast) var(--nf-ease),
     border-color var(--nf-motion-fast) var(--nf-ease),
-    transform var(--nf-motion-fast) var(--nf-ease),
-    box-shadow var(--nf-motion-fast) var(--nf-ease);
+    transform var(--nf-motion-fast) var(--nf-ease);
 }
 
 .nf-btn-random svg {
@@ -217,7 +203,6 @@
 
 .nf-btn-random:hover:not(:disabled) {
   background-color: var(--nf-random-bg-hover);
-  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.32);
 }
 
 .nf-btn-random:active:not(:disabled) {
@@ -240,12 +225,10 @@
   color: var(--nf-collections-ink);
   border: 1px solid var(--nf-collections-border);
   border-radius: var(--nf-radius-control);
-  font-weight: 700;
-  box-shadow: 0 2px 10px rgba(190, 18, 60, 0.24);
+  font-weight: 600;
   transition: background-color var(--nf-motion-fast) var(--nf-ease),
     border-color var(--nf-motion-fast) var(--nf-ease),
-    transform var(--nf-motion-fast) var(--nf-ease),
-    box-shadow var(--nf-motion-fast) var(--nf-ease);
+    transform var(--nf-motion-fast) var(--nf-ease);
 }
 
 .nf-btn-collections svg {
@@ -255,8 +238,6 @@
 
 .nf-btn-collections:hover:not(:disabled) {
   background-color: var(--nf-collections-bg-hover);
-  box-shadow: 0 4px 14px rgba(190, 18, 60, 0.34);
-  transform: translateY(-1px);
 }
 
 .nf-btn-collections:active:not(:disabled) {
@@ -307,6 +288,59 @@
   box-shadow: 0 0 0 3px var(--nf-primary-soft);
 }
 
+/* Western Coffeehouse Editorial Primitives */
+.nf-menu-frame {
+  position: relative;
+  background-color: var(--nf-surface);
+  border: 1px solid var(--nf-border-strong);
+  border-radius: var(--nf-radius-card);
+  box-shadow: inset 0 0 0 4px var(--nf-surface), inset 0 0 0 5px var(--nf-border), var(--nf-shadow-soft);
+}
+
+.nf-stamp-kicker {
+  font-family: var(--nf-font-slab);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.nf-ledger-rule {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.nf-ledger-rule::before,
+.nf-ledger-rule::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background-color: var(--nf-border-strong);
+}
+
+.nf-band-espresso {
+  background-color: #241711;
+  color: #f5efe5;
+  border-color: rgba(233, 221, 201, 0.18);
+}
+
+.nf-band-espresso .nf-muted-on-espresso {
+  color: #cbb99d;
+}
+
+.nf-band-espresso .nf-subtle-on-espresso {
+  color: #ad977b;
+}
+
+.nf-band-espresso .nf-accent-on-espresso {
+  color: #dfa978;
+}
+
+.nf-band-cream {
+  background-color: var(--nf-surface-muted);
+  border-block: 1px solid var(--nf-border);
+}
+
 /* Grids & Card Alignment */
 .nf-generator-grid {
   display: grid;
@@ -336,12 +370,7 @@
 }
 
 .nf-generator-card-title {
-  min-height: 3.25rem;
   overflow-wrap: anywhere;
-}
-
-.nf-generator-card-description {
-  min-height: 4rem;
 }
 
 .nf-catalog-empty {
@@ -365,18 +394,18 @@
 
 .nf-nav-link[aria-current="page"] {
   color: var(--nf-ink);
-  border-bottom-color: var(--nf-primary);
+  border-bottom-color: var(--nf-accent);
 }
 
 .nf-generators-dropdown {
-  width: min(32.5rem, calc(100vw - 2rem));
+  width: min(35rem, calc(100vw - 2rem));
   max-height: min(80vh, 42rem);
   overscroll-behavior: contain;
   scrollbar-width: thin;
 }
 
 .nf-mobile-navigation {
-  max-height: calc(100dvh - 4.5rem);
+  max-height: calc(100dvh - 4.25rem);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -396,8 +425,8 @@
 .nf-studio-tools,
 .nf-studio-settings {
   position: sticky;
-  top: 5.5rem;
-  max-height: calc(100vh - 6.5rem);
+  top: 5.25rem;
+  max-height: calc(100vh - 6.25rem);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -456,10 +485,6 @@
 @media (max-width: 767px) {
   .nf-generator-grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .nf-generator-card-title,
-  .nf-generator-card-description {
-    min-height: 0;
   }
   .nf-studio-workspace {
     display: flex;

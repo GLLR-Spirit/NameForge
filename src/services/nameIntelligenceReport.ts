@@ -34,23 +34,23 @@ import { getUnifiedAnalysisLabels, formatTargetLanguageName } from '../i18n/unif
 import { getNameIntelligenceLabels } from '../i18n/nameIntelligenceLabels';
 import { getEnhancementsLabels } from '../i18n/enhancementsLabels';
 import { getLocalizedGeneratorShortTitle } from '../i18n/generatorTitles';
-import { resolveCanonicalLocale } from '../i18n/localeRegistry';
+import { getReportMessages, interpolateReportMsg, type ScriptClassKey } from '../i18n/reportMessages';
 import { GENERATORS_METADATA } from '../data/generators';
 
-const ISO_SCRIPT_CODES: Record<string, { iso: string; classEn: string; classFr: string }> = {
-  latin: { iso: 'Latn', classEn: 'Alphabet (Latin)', classFr: 'Alphabet (latin)' },
-  arabic: { iso: 'Arab', classEn: 'Abjad (Arabic script)', classFr: 'Abjad (écriture arabe)' },
-  hebrew: { iso: 'Hebr', classEn: 'Abjad (Hebrew script)', classFr: 'Abjad (écriture hébraïque)' },
-  cyrillic: { iso: 'Cyrl', classEn: 'Alphabet (Cyrillic)', classFr: 'Alphabet (cyrillique)' },
-  greek: { iso: 'Grek', classEn: 'Alphabet (Greek)', classFr: 'Alphabet (grec)' },
-  devanagari: { iso: 'Deva', classEn: 'Abugida (Devanagari)', classFr: 'Alphasyllabaire (dévanâgarî)' },
-  bengali: { iso: 'Beng', classEn: 'Abugida (Bengali)', classFr: 'Alphasyllabaire (bengali)' },
-  thai: { iso: 'Thai', classEn: 'Abugida (Thai script)', classFr: 'Alphasyllabaire (thaï)' },
-  hangul: { iso: 'Hang', classEn: 'Featural syllabic (Hangul)', classFr: 'Syllabaire featural (hangeul)' },
-  hiragana: { iso: 'Hira', classEn: 'Moraic syllabary (Hiragana)', classFr: 'Syllabaire moraïque (hiragana)' },
-  katakana: { iso: 'Kana', classEn: 'Moraic syllabary (Katakana)', classFr: 'Syllabaire moraïque (katakana)' },
-  han: { iso: 'Hani', classEn: 'Logographic / Morphosyllabic (Han/Kanji)', classFr: 'Logographique (Han / Kanji)' },
-  other: { iso: 'Zyyy', classEn: 'Mixed or common symbols', classFr: 'Symboles communs ou mixtes' },
+const ISO_SCRIPT_CODES: Record<ScriptClassKey, string> = {
+  latin: 'Latn',
+  arabic: 'Arab',
+  hebrew: 'Hebr',
+  cyrillic: 'Cyrl',
+  greek: 'Grek',
+  devanagari: 'Deva',
+  bengali: 'Beng',
+  thai: 'Thai',
+  hangul: 'Hang',
+  hiragana: 'Hira',
+  katakana: 'Kana',
+  han: 'Hani',
+  other: 'Zyyy',
 };
 
 function detectCharScript(ch: string): string {
@@ -87,12 +87,8 @@ function estimateLatinSyllables(text: string): string[] {
   return units;
 }
 
-function isFrenchLocale(locale: string): boolean {
-  return resolveCanonicalLocale(locale) === 'fr';
-}
-
 function analyzeArabicSpecifics(name: string, targetLang: string, interfaceLang: string): ArabicLinguisticDetails {
-  const fr = isFrenchLocale(interfaceLang);
+  const msg = getReportMessages(interfaceLang);
   const hasArabic = /\p{Script=Arabic}/u.test(name);
   const hasLatin = /\p{Script=Latin}/u.test(name);
   const harakatMatches = name.match(/[\u064B-\u065F\u0670]/gu) ?? [];
@@ -111,30 +107,14 @@ function analyzeArabicSpecifics(name: string, targetLang: string, interfaceLang:
 
   const notes: string[] = [];
   if (hasArabic && !hasHarakat) {
-    notes.push(
-      fr
-        ? 'Écriture arabe sans harakat (voyelles brèves) : la prononciation exacte dépend de l’usage lexical et ne peut pas être déduite avec certitude de la seule graphie.'
-        : 'Arabic text without harakat (short vowel marks): exact vocalization depends on lexical familiarity rather than spelling alone.'
-    );
+    notes.push(msg.arabic.noHarakat);
   } else if (hasArabic && hasHarakat) {
-    notes.push(
-      fr
-        ? `Voyelles diacritiques arabes détectées (${harakatMatches.length}) facilitant la lecture phonétique.`
-        : `Arabic vowel diacritics detected (${harakatMatches.length}), aiding phonetic reading clarity.`
-    );
+    notes.push(interpolateReportMsg(msg.arabic.withHarakat, { count: harakatMatches.length }));
   }
   if (hasArabic && hasLatin) {
-    notes.push(
-      fr
-        ? 'Présence simultanée de caractères arabes et latins : vérifiez que cette insertion bidirectionnelle est volontaire.'
-        : 'Both Arabic and Latin characters appear in the same name; confirm bidirectional mixed-script styling is intentional.'
-    );
+    notes.push(msg.arabic.mixedScript);
   } else if (!hasArabic && targetLang === 'ar') {
-    notes.push(
-      fr
-        ? 'Nom translittéré ou latinisé pour un contexte arabe : une vérification par un locuteur arabophone est conseillée.'
-        : 'Latinized or transliterated form used with an Arabic target context; native Arabic speaker confirmation is recommended.'
-    );
+    notes.push(msg.arabic.transliterated);
   }
 
   return {
@@ -153,7 +133,7 @@ function analyzeJapaneseSpecifics(
   targetLang: string,
   interfaceLang: string
 ): JapaneseLinguisticDetails {
-  const fr = isFrenchLocale(interfaceLang);
+  const msg = getReportMessages(interfaceLang);
   const chars = Array.from(name.normalize('NFC'));
   const hiraganaCount = chars.filter((c) => /\p{Script=Hiragana}/u.test(c)).length;
   const katakanaCount = chars.filter((c) => /\p{Script=Katakana}/u.test(c)).length;
@@ -186,38 +166,20 @@ function analyzeJapaneseSpecifics(
 
   const isAnimeGenre = ['anime', 'anime_hero', 'anime_villain', 'mecha', 'shinobi'].includes(generatorId);
   const authenticityDistinction = isAttested
-    ? fr
-      ? 'Forme japonaise attestée issue du répertoire de référence (distincte d’un néologisme d’anime).'
-      : 'Attested Japanese form from the reference directory (distinct from fictional anime coinage).'
+    ? msg.japanese.attested
     : isAnimeGenre || scriptMixMode === 'katakana-only'
-      ? fr
-        ? 'Création stylistique d’inspiration anime/fiction : peut adopter des sonorités katakana ou romaji sans prétendre à l’état civil japonais.'
-        : 'Creative anime or fiction styling: may use katakana or romaji resonance rather than traditional civic naming.'
-      : fr
-        ? 'Nom d’inspiration japonaise généré localement ; la lecture des kanji et la pertinence culturelle exigent une relecture humaine.'
-        : 'Locally composed Japanese-inspired pattern; kanji reading and cultural nuance require human validation.';
+      ? msg.japanese.animeCreative
+      : msg.japanese.inspired;
 
   const notes: string[] = [];
   if (kanjiCount > 0) {
-    notes.push(
-      fr
-        ? `Contient ${kanjiCount} kanji : la lecture exacte (on’yomi / kun’yomi) dépend du contexte et ne peut pas être garantie sans furigana.`
-        : `Contains ${kanjiCount} kanji character(s): exact reading (on'yomi / kun'yomi) depends on naming context without furigana.`
-    );
+    notes.push(interpolateReportMsg(msg.japanese.kanjiNote, { count: kanjiCount }));
   }
   if (katakanaCount > 0) {
-    notes.push(
-      fr
-        ? `${katakanaCount} caractère(s) katakana (registre courant pour les noms stylisés, d’emprunt ou de fiction).`
-        : `${katakanaCount} katakana character(s), idiomatic for stylized, foreign-origin, or fictional naming.`
-    );
+    notes.push(interpolateReportMsg(msg.japanese.katakanaNote, { count: katakanaCount }));
   }
   if (hiraganaCount > 0) {
-    notes.push(
-      fr
-        ? `${hiraganaCount} caractère(s) hiragana offrant une lecture syllabique régulière en mores.`
-        : `${hiraganaCount} hiragana character(s) providing regular moraic reading.`
-    );
+    notes.push(interpolateReportMsg(msg.japanese.hiraganaNote, { count: hiraganaCount }));
   }
 
   return {
@@ -233,92 +195,60 @@ function analyzeJapaneseSpecifics(
 }
 
 function getRelevantThematicUniverses(generatorId: GeneratorId, interfaceLang: string): string[] {
-  const fr = isFrenchLocale(interfaceLang);
+  const msg = getReportMessages(interfaceLang);
   const meta = GENERATORS_METADATA[generatorId];
   const fam = meta?.category ?? 'creative';
   if (['brand', 'startup', 'saas', 'ecommerce', 'agency', 'fintech', 'studio'].includes(generatorId) || fam === 'business') {
-    return fr
-      ? ['Identité de marque & produit', 'Positionnement commercial et digital', 'Architecture de gamme ou studio']
-      : ['Brand & product identity', 'Digital & commercial positioning', 'Studio or product line naming'];
+    return [...msg.thematicUniverses.business];
   }
   if (['scifi', 'cyberpunk', 'space', 'planet', 'starship', 'ai_system', 'tech', 'quantum'].includes(generatorId) || fam === 'innovation') {
-    return fr
-      ? ['Science-fiction & univers technologiques', 'Systèmes innovants et projets numériques', 'Littérature spéculative et jeux futuristes']
-      : ['Science fiction & speculative tech', 'Software systems & innovation projects', 'Futuristic games and worldbuilding'];
+    return [...msg.thematicUniverses.innovation];
   }
   if (['anime', 'anime_hero', 'anime_villain', 'manga', 'shinobi', 'samurai', 'idol'].includes(generatorId)) {
-    return fr
-      ? ['Fiction anime & manga', 'Arcs narratifs d’action ou de fantasy stylisée', 'Personnages, pseudonymes et créations visuelles']
-      : ['Anime & manga storytelling', 'Action or stylized character arcs', 'Pseudonyms and visual creative projects'];
+    return [...msg.thematicUniverses.anime];
   }
   if (['baby_name', 'first_name', 'surname', 'character'].includes(generatorId)) {
-    return fr
-      ? ['Nommage personnel ou littéraire', 'Fiches de personnages réalistes', 'Récits contemporains ou historiques']
-      : ['Personal or literary naming', 'Realistic character profiles', 'Contemporary or historical narratives'];
+    return [...msg.thematicUniverses.personal];
   }
   if (fam === 'fantasy' || ['fantasy', 'elf', 'dragon', 'kingdom', 'tavern', 'rpg_quest'].includes(generatorId)) {
-    return fr
-      ? ['Littérature et jeux de rôle fantasy', 'Construction d’univers et factions', 'Campagnes narratives et JDR']
-      : ['Fantasy fiction & tabletop RPGs', 'Worldbuilding, realms, and factions', 'Narrative campaigns and game lore'];
+    return [...msg.thematicUniverses.fantasy];
   }
-  return fr
-    ? ['Création éditoriale et artistique', 'Projets numériques, jeux et récits', 'Identités conceptuelles']
-    : ['Editorial & creative projects', 'Games, storytelling, and digital identities', 'Concept naming'];
+  return [...msg.thematicUniverses.creative];
 }
 
 function getRelevantAudiences(generatorId: GeneratorId, interfaceLang: string): string[] {
-  const fr = isFrenchLocale(interfaceLang);
+  const msg = getReportMessages(interfaceLang);
   const fam = GENERATORS_METADATA[generatorId]?.category ?? 'creative';
   if (fam === 'business') {
-    return fr
-      ? ['Fondateurs, startups et studios créatifs', 'Équipes produit & marketing', 'Porteurs de projets numériques']
-      : ['Founders, startups, and creative studios', 'Product and brand teams', 'Digital product builders'];
+    return [...msg.audiences.business];
   }
   if (fam === 'innovation') {
-    return fr
-      ? ['Développeurs, chercheurs et créateurs sci-fi', 'Équipes tech et studios de jeu vidéo']
-      : ['Builders, engineers, and sci-fi writers', 'Tech teams and game studios'];
+    return [...msg.audiences.innovation];
   }
   if (fam === 'fantasy') {
-    return fr
-      ? ['Auteurs, maîtres du jeu et joueurs JDR', 'Concepteurs d’univers et créateurs indépendants']
-      : ['Authors, game masters, and RPG players', 'Worldbuilders and indie game creators'];
+    return [...msg.audiences.fantasy];
   }
-  return fr
-    ? ['Créateurs de contenu, auteurs et designers', 'Communautés créatives et projets indépendants']
-    : ['Content creators, writers, and designers', 'Creative communities and independent projects'];
+  return [...msg.audiences.creative];
 }
 
 function getRecommendedFontsForScripts(scripts: string[], interfaceLang: string): string[] {
-  const fr = isFrenchLocale(interfaceLang);
+  const msg = getReportMessages(interfaceLang);
   if (scripts.includes('arabic')) {
-    return fr
-      ? ['Noto Naskh Arabic / Amiri (éditorial classique)', 'IBM Plex Sans Arabic / Cairo (moderne géométrique)', 'Noto Kufi Arabic (titres structurés)']
-      : ['Noto Naskh Arabic / Amiri (classical editorial)', 'IBM Plex Sans Arabic / Cairo (modern geometric)', 'Noto Kufi Arabic (structured display)'];
+    return [...msg.fonts.arabic];
   }
   if (scripts.includes('hiragana') || scripts.includes('katakana') || scripts.includes('han')) {
-    return fr
-      ? ['Noto Sans JP / Hiragino Kaku (clarté numérique)', 'Shippori Mincho / Noto Serif JP (éditorial)', 'M PLUS Rounded (moderne accessible)']
-      : ['Noto Sans CJK / Hiragino Kaku (digital clarity)', 'Shippori Mincho / Noto Serif CJK (editorial serif)', 'M PLUS Rounded (friendly modern)'];
+    return [...msg.fonts.cjk];
   }
   if (scripts.includes('hangul')) {
-    return fr
-      ? ['Pretendard / Noto Sans KR (interface moderne)', 'Nanum Myeongjo / Noto Serif KR (littéraire)']
-      : ['Pretendard / Noto Sans KR (modern UI sans)', 'Nanum Myeongjo / Noto Serif KR (editorial serif)'];
+    return [...msg.fonts.hangul];
   }
   if (scripts.includes('cyrillic') || scripts.includes('greek')) {
-    return fr
-      ? ['Plus Jakarta Sans / Manrope (support étendu propre)', 'Cormorant Garamond / PT Serif (littéraire & historique)']
-      : ['Plus Jakarta Sans / Manrope (clean extended glyph coverage)', 'Cormorant Garamond / PT Serif (literary serif)'];
+    return [...msg.fonts.cyrillicGreek];
   }
   if (scripts.includes('devanagari') || scripts.includes('bengali') || scripts.includes('thai')) {
-    return fr
-      ? ['Noto Sans / Kohinoor (lisibilité des ligatures)', 'Tiro / Noto Serif (édition soignée)']
-      : ['Noto Sans / Kohinoor (clean conjunct rendering)', 'Tiro / Noto Serif (refined editorial)'];
+    return [...msg.fonts.indicThai];
   }
-  return fr
-    ? ['Plus Jakarta Sans / Outfit (sans-serif géométrique moderne)', 'Cormorant Garamond / Fraunces (sérif éditorial de caractère)', 'JetBrains Mono / IBM Plex Mono (signature technique)']
-    : ['Plus Jakarta Sans / Outfit (clean geometric sans)', 'Cormorant Garamond / Fraunces (editorial character serif)', 'JetBrains Mono / IBM Plex Mono (structured technical)'];
+  return [...msg.fonts.latin];
 }
 
 function buildCategorizedVariations(
@@ -430,7 +360,7 @@ function buildVisualExtensions(name: string, generatorId: GeneratorId): VisualEx
 }
 
 function buildVisualPresets(insight: NameInsightResult, interfaceLang: string): VisualDirectionPreset[] {
-  const fr = isFrenchLocale(interfaceLang);
+  const msg = getReportMessages(interfaceLang);
   const vd = insight.visualDirection;
   const primaryColors = vd.colors;
 
@@ -457,9 +387,7 @@ function buildVisualPresets(insight: NameInsightResult, interfaceLang: string): 
       motif: vd.motif,
       colors: primaryColors,
       studioMapping: vd.studioMapping,
-      intentionNote: fr
-        ? 'Direction recommandée alignée sur l’archétype de la catégorie.'
-        : 'Recommended baseline palette and typography matched to this category.',
+      intentionNote: msg.presets.primary,
     },
     {
       id: 'minimal-editorial',
@@ -473,9 +401,7 @@ function buildVisualPresets(insight: NameInsightResult, interfaceLang: string): 
         effectId: '',
         fontId: 'georgia',
       },
-      intentionNote: fr
-        ? 'Présentation sobre à fort contraste éditorial sur fond clair.'
-        : 'High-legibility editorial presentation on a clean light canvas.',
+      intentionNote: msg.presets.minimal,
     },
     {
       id: 'modern-mono',
@@ -489,9 +415,7 @@ function buildVisualPresets(insight: NameInsightResult, interfaceLang: string): 
         effectId: 'cyber-neon',
         fontId: 'mono',
       },
-      intentionNote: fr
-        ? 'Système technique sombre orienté interfaces, code et médias numériques.'
-        : 'Technical high-contrast layout suited for software and digital interfaces.',
+      intentionNote: msg.presets.mono,
     },
   ];
 }
@@ -542,7 +466,7 @@ export function buildNameIntelligenceReport(params: BuildIntelligenceReportParam
     attestedMeaning,
   } = params;
 
-  const fr = isFrenchLocale(interfaceLanguage);
+  const msg = getReportMessages(interfaceLanguage);
   const normalized = name.normalize('NFC').trim();
   const chars = Array.from(normalized);
   const letterChars = chars.filter((c) => /\p{L}/u.test(c));
@@ -573,7 +497,7 @@ export function buildNameIntelligenceReport(params: BuildIntelligenceReportParam
   }
   const writingSystems: ScriptBreakdownEntry[] = Array.from(scriptCounts.entries()).map(([script, count]) => ({
     script,
-    isoCode: ISO_SCRIPT_CODES[script]?.iso ?? 'Zyyy',
+    isoCode: ISO_SCRIPT_CODES[script as ScriptClassKey] ?? 'Zyyy',
     count,
     share: totalLetters > 0 ? Math.round((count / totalLetters) * 100) : 0,
   }));
@@ -582,9 +506,8 @@ export function buildNameIntelligenceReport(params: BuildIntelligenceReportParam
   const hasLtr = writingSystems.some((s) => s.script !== 'arabic' && s.script !== 'hebrew');
   const writingDirection: 'ltr' | 'rtl' | 'mixed' = hasRtl && hasLtr ? 'mixed' : hasRtl ? 'rtl' : 'ltr';
 
-  const primaryScriptKey = writingSystems[0]?.script ?? 'other';
-  const scriptClassInfo = ISO_SCRIPT_CODES[primaryScriptKey] ?? ISO_SCRIPT_CODES.other;
-  const alphabetClass = fr ? scriptClassInfo.classFr : scriptClassInfo.classEn;
+  const primaryScriptKey = (writingSystems[0]?.script ?? 'other') as ScriptClassKey;
+  const alphabetClass = msg.scriptClasses[primaryScriptKey] ?? msg.scriptClasses.other;
 
   const diacriticCount = (normalized.normalize('NFD').match(/\p{M}/gu) ?? []).length;
   const separatorCount = (normalized.match(/[\s\-_'’.]/gu) ?? []).length;
@@ -631,20 +554,12 @@ export function buildNameIntelligenceReport(params: BuildIntelligenceReportParam
     pronunciationDifficulty = 'unknown';
     pronunciationScore = null;
     pronunciationStatus = 'insufficient-data';
-    phoneticCharacteristics.push(
-      fr
-        ? 'Graphie consonantique non vocalisée : impossible d’estimer mécaniquement la prononciation exacte.'
-        : 'Unvocalized Arabic script: mechanical pronunciation estimation is withheld without vowel marks.'
-    );
+    phoneticCharacteristics.push(msg.pronunciation.arabicUnvocalized);
   } else if (japaneseDetails.kanjiCount > 0) {
     pronunciationDifficulty = 'unknown';
     pronunciationScore = null;
     pronunciationStatus = 'requires-human-review';
-    phoneticCharacteristics.push(
-      fr
-        ? 'Présence de kanji : la lecture dépend de l’usage choisi et requiert une confirmation humaine.'
-        : 'Contains kanji: spoken reading depends on intended kanji reading rather than letter rules.'
-    );
+    phoneticCharacteristics.push(msg.pronunciation.kanji);
   } else if (metrics.writingSystems.every((s) => s === 'latin')) {
     const asciiLetters = normalized.normalize('NFD').replace(/\p{M}/gu, '').replace(/[^a-z]/gi, '');
     const consonantClusterMatch = asciiLetters.match(/[^aeiouy]{3,}/gi) ?? [];
@@ -655,15 +570,14 @@ export function buildNameIntelligenceReport(params: BuildIntelligenceReportParam
     pronunciationDifficulty = rawScore >= 78 ? 'easy' : rawScore >= 58 ? 'moderate' : 'challenging';
     if (consonantClusterMatch.length > 0) {
       phoneticCharacteristics.push(
-        fr
-          ? `Groupe(s) consonantique(s) dense(s) (${consonantClusterMatch.join(', ')}) pouvant demander une articulation plus appuyée.`
-          : `Dense consonant cluster(s) (${consonantClusterMatch.join(', ')}) may slow rapid spoken articulation.`
+        interpolateReportMsg(msg.pronunciation.latinCluster, { clusters: consonantClusterMatch.join(', ') })
       );
     } else if (metrics.latinVowelShare !== null) {
       phoneticCharacteristics.push(
-        fr
-          ? `Équilibre vocalique latin de ${metrics.latinVowelShare}% sur ${syllableCountEstimated ?? 1} unité(s) rythmique(s) estimée(s).`
-          : `${metrics.latinVowelShare}% Latin vowel ratio across ~${syllableCountEstimated ?? 1} estimated rhythmic unit(s).`
+        interpolateReportMsg(msg.pronunciation.latinVowel, {
+          ratio: metrics.latinVowelShare,
+          syllables: syllableCountEstimated ?? 1,
+        })
       );
     }
   } else if (moraUnits.length > 0 || hangulSyllables.length > 0) {
@@ -671,20 +585,12 @@ export function buildNameIntelligenceReport(params: BuildIntelligenceReportParam
     pronunciationScore = unitCount <= 6 ? 88 : 74;
     pronunciationStatus = 'estimated';
     pronunciationDifficulty = unitCount <= 6 ? 'easy' : 'moderate';
-    phoneticCharacteristics.push(
-      fr
-        ? `Structure phonétique régulière en ${unitCount} unité(s) syllabique(s)/moraïque(s).`
-        : `Regular phonetic cadence across ${unitCount} syllabic/moraic unit(s).`
-    );
+    phoneticCharacteristics.push(interpolateReportMsg(msg.pronunciation.regularMora, { count: unitCount }));
   } else {
     pronunciationDifficulty = 'unknown';
     pronunciationScore = null;
     pronunciationStatus = 'requires-human-review';
-    phoneticCharacteristics.push(
-      fr
-        ? 'Évaluation phonétique automatique non calibrée pour ce système d’écriture ; test oral recommandé.'
-        : 'Automated phonetic heuristics are not calibrated for this script; spoken human review is advised.'
-    );
+    phoneticCharacteristics.push(msg.pronunciation.uncalibrated);
   }
 
   // Local safety + trademark screen (transparent & non-claiming)
@@ -693,17 +599,11 @@ export function buildNameIntelligenceReport(params: BuildIntelligenceReportParam
 
   const ambiguitiesAndRisks: string[] = [];
   if (metrics.hasMixedScripts) {
-    ambiguitiesAndRisks.push(
-      fr
-        ? 'Systèmes d’écriture mélangés : risque d’incohérence typographique ou d’homoglyphes visuels.'
-        : 'Mixed writing systems detected: verify visual consistency and avoid unintended homoglyph confusion.'
-    );
+    ambiguitiesAndRisks.push(msg.risks.mixedScripts);
   }
   if (trademarkScreen.matched) {
     ambiguitiesAndRisks.push(
-      fr
-        ? `Proximité lexicale détectée avec une marque connue (« ${trademarkScreen.matchedTerm} ») lors du contrôle local préliminaire.`
-        : `Lexical proximity detected against known mark "${trademarkScreen.matchedTerm}" in local preliminary screening.`
+      interpolateReportMsg(msg.risks.trademarkMatch, { term: trademarkScreen.matchedTerm ?? '' })
     );
   }
   if (semanticScreen.status === 'blocked' || semanticScreen.status === 'needs-review') {
@@ -713,45 +613,25 @@ export function buildNameIntelligenceReport(params: BuildIntelligenceReportParam
 
   const morphologicalNotes: string[] = [];
   if (separatorCount > 0) {
-    morphologicalNotes.push(
-      fr
-        ? `Structure composée avec ${separatorCount} séparateur(s) (espace, tiret ou apostrophe).`
-        : `Compound structure containing ${separatorCount} word/token separator(s).`
-    );
+    morphologicalNotes.push(interpolateReportMsg(msg.morphology.compound, { count: separatorCount }));
   }
   if (diacriticCount > 0 && !arabicDetails.isArabicScript) {
-    morphologicalNotes.push(
-      fr
-        ? `Contient ${diacriticCount} signe(s) diacritique(s) : vérifier la conservation dans les URL, formulaires et exports ASCII.`
-        : `Includes ${diacriticCount} diacritical mark(s): verify fallback behavior in URLs, forms, and plain ASCII systems.`
-    );
+    morphologicalNotes.push(interpolateReportMsg(msg.morphology.diacritics, { count: diacriticCount }));
   }
   if (morphologicalNotes.length === 0) {
-    morphologicalNotes.push(
-      fr
-        ? 'Graphie d’un seul tenant sans séparateur ni diacritique complexe.'
-        : 'Single compact orthography without separators or multi-mark diacritics.'
-    );
+    morphologicalNotes.push(msg.morphology.singleCompact);
   }
 
   const transliterationNote = metrics.writingSystems.some((s) => s !== 'latin')
-    ? fr
-      ? 'Nom hors alphabet latin : prévoir une transcription romanisée cohérente pour les contextes internationaux.'
-      : 'Non-Latin script: consider defining a consistent Latin romanization for cross-border domains or handles.'
+    ? msg.transliteration.nonLatin
     : effectiveLanguage !== 'en' && effectiveLanguage !== 'fr' && effectiveLanguage !== 'es' && effectiveLanguage !== 'de' && compatibility.strategy === 'phonetic-transliteration'
-      ? fr
-        ? 'Adapté par translittération vers l’alphabet de travail ; vérifier l’orthographe naturelle dans la langue cible.'
-        : 'Adapted via transliteration; verify preferred spelling conventions in the target language.'
+      ? msg.transliteration.latinTranslit
       : null;
 
   const readabilitySummary =
     qualityResult.dimensions.readability.score !== null && qualityResult.dimensions.readability.score >= 85
-      ? fr
-        ? `Longueur compacte (${totalLetters} lettres) offrant une lecture visuelle rapide.`
-        : `Compact length (${totalLetters} letters) supporting quick visual scanning.`
-      : fr
-        ? `Format de ${totalLetters} lettres : vérifiez l’encombrement sur mobile, cartes et en-têtes.`
-        : `${totalLetters}-letter span: confirm visual wrapping across narrow mobile cards and headers.`;
+      ? interpolateReportMsg(msg.readability.compact, { count: totalLetters })
+      : interpolateReportMsg(msg.readability.extended, { count: totalLetters });
 
   const conventionCompatibility = getUnifiedAnalysisLabels(interfaceLanguage).strategies[compatibility.strategy];
 
@@ -821,14 +701,7 @@ export function buildNameIntelligenceReport(params: BuildIntelligenceReportParam
             ? 'automatically-verified'
             : 'automatically-evaluated',
       measurable: scriptDim.score !== null,
-      explanation:
-        scriptDim.score === 100
-          ? fr
-            ? 'Tous les caractères détectés correspondent à l’écriture attendue.'
-            : 'All observed letters align with the expected writing system.'
-          : fr
-            ? 'Écart d’écriture ou translittération détectée par rapport à la langue cible.'
-            : 'Script deviation or transliteration detected relative to the target language.',
+      explanation: scriptDim.score === 100 ? msg.criteria.scriptExact : msg.criteria.scriptDeviation,
       warnings: scriptDim.score !== null && scriptDim.score < 100 ? [conventionCompatibility] : [],
     },
     {
@@ -838,14 +711,7 @@ export function buildNameIntelligenceReport(params: BuildIntelligenceReportParam
       method: 'automatic-rule',
       verificationStatus: hygieneDim.score === 100 ? 'automatically-verified' : 'automatically-evaluated',
       measurable: true,
-      explanation:
-        hygieneDim.score === 100
-          ? fr
-            ? 'Aucun caractère de contrôle, marqueur technique ou défaut Unicode détecté.'
-            : 'No control characters, broken UTF-16 sequences, or template leaks detected.'
-          : fr
-            ? 'Des anomalies techniques ou répétitions excessives ont pénalisé l’hygiène du texte.'
-            : 'Technical text anomalies or excessive character runs reduced hygiene.',
+      explanation: hygieneDim.score === 100 ? msg.criteria.hygieneOk : msg.criteria.hygieneIssue,
       warnings: [],
     },
     {
@@ -855,14 +721,7 @@ export function buildNameIntelligenceReport(params: BuildIntelligenceReportParam
       method: pronunciationScore !== null ? 'structural-estimate' : 'unmeasured',
       verificationStatus: pronunciationStatus,
       measurable: pronunciationScore !== null,
-      explanation:
-        pronunciationScore !== null
-          ? fr
-            ? 'Estimation structurelle basée sur l’alternance voyelles/consonnes ou mores (à confirmer à l’oral).'
-            : 'Structural estimate derived from vowel/consonant cadence or moraic rhythm (verify spoken aloud).'
-          : fr
-            ? 'Impossible à estimer de façon fiable sans voyelles explicites ou lecture native.'
-            : 'Cannot be estimated reliably without explicit vowel marks or native lexical context.',
+      explanation: pronunciationScore !== null ? msg.criteria.pronunciationEst : msg.criteria.pronunciationNone,
       warnings: phoneticCharacteristics,
     },
     {
@@ -873,7 +732,7 @@ export function buildNameIntelligenceReport(params: BuildIntelligenceReportParam
       verificationStatus: 'automatically-evaluated',
       measurable: true,
       explanation: readabilitySummary,
-      warnings: totalLetters > 24 ? [fr ? 'Nom long à tester dans des espaces réduits.' : 'Extended character length; verify UI truncation.'] : [],
+      warnings: totalLetters > 24 ? [msg.readability.longWarning] : [],
     },
     {
       key: 'memorability',
@@ -882,10 +741,7 @@ export function buildNameIntelligenceReport(params: BuildIntelligenceReportParam
       method: memorabilityScore !== null ? 'structural-estimate' : 'unmeasured',
       verificationStatus: memorabilityScore !== null ? 'estimated' : 'insufficient-data',
       measurable: memorabilityScore !== null,
-      explanation:
-        fr
-          ? 'Estimation basée uniquement sur la compacité, l’absence de chiffres/symboles parasites et la structure visuelle.'
-          : 'Heuristic estimate based purely on compactness, low symbol noise, and structural clarity — not recall testing.',
+      explanation: msg.criteria.memorability,
       warnings: [],
     },
     {
@@ -896,14 +752,7 @@ export function buildNameIntelligenceReport(params: BuildIntelligenceReportParam
       verificationStatus:
         distDim.score !== null ? 'automatically-evaluated' : 'insufficient-data',
       measurable: distDim.score !== null,
-      explanation:
-        distDim.score !== null
-          ? fr
-            ? 'Comparé aux autres propositions du lot courant (aucune vérification web/registre externe).'
-            : 'Compared strictly against peer names in the current batch (not an external uniqueness search).'
-          : fr
-            ? 'Aucun lot comparatif fourni pour mesurer l’unicité relative.'
-            : 'Requires peer candidates in a batch to calculate relative distinctiveness.',
+      explanation: distDim.score !== null ? msg.criteria.distMeasured : msg.criteria.distUnmeasured,
       warnings: [],
     },
     {
@@ -916,12 +765,8 @@ export function buildNameIntelligenceReport(params: BuildIntelligenceReportParam
       measurable: categoryFitScore !== null,
       explanation:
         categoryFitScore !== null
-          ? fr
-            ? 'Score issu de votre évaluation manuelle d’adéquation.'
-            : 'Derived directly from your manual category fit rating.'
-          : fr
-            ? 'La pertinence éditoriale pour « ' + generatorLabel + ' » dépend de votre briefing et reste en attente d’évaluation humaine.'
-            : `Alignment with "${generatorLabel}" depends on your project brief and remains pending human judgment.`,
+          ? msg.criteria.categoryManual
+          : interpolateReportMsg(msg.criteria.categoryPending, { category: generatorLabel }),
       warnings: [],
     },
     {
@@ -938,16 +783,10 @@ export function buildNameIntelligenceReport(params: BuildIntelligenceReportParam
       measurable: naturalnessScore !== null,
       explanation:
         humanNaturalness && humanNaturalness > 0
-          ? fr
-            ? `Alimenté par votre note manuelle (${humanNaturalness}/5).`
-            : `Reflects your manual evaluation rating (${humanNaturalness}/5).`
+          ? interpolateReportMsg(msg.criteria.naturalManual, { rating: humanNaturalness })
           : isAttested
-            ? fr
-              ? 'Prénom attesté issu d’une base documentée ; vérifier toutefois le registre d’usage souhaité.'
-              : 'Attested personal name from reference corpus; still verify regional usage tone.'
-            : fr
-              ? 'Aucun validateur hors-ligne ne peut certifier la naturalité idiomatique : avis d’un locuteur natif requis.'
-              : 'Offline software cannot certify native idiomaticity; review with a fluent speaker is pending.',
+            ? msg.criteria.naturalAttested
+            : msg.criteria.naturalPending,
       warnings: [],
     },
     {
@@ -959,12 +798,8 @@ export function buildNameIntelligenceReport(params: BuildIntelligenceReportParam
         trademarkScreen.matched || metrics.hasMixedScripts ? 'requires-human-review' : 'native-review-pending',
       measurable: culturalScore !== null,
       explanation: trademarkScreen.matched
-        ? fr
-          ? `Similitude détectée avec une marque connue (« ${trademarkScreen.matchedTerm} »). Vérification culturelle et juridique indispensable.`
-          : `Resembles known mark "${trademarkScreen.matchedTerm}" in local screen. Cultural and legal clearance required.`
-        : fr
-          ? 'Aucun conflit détecté dans la liste locale limitée ; la sensibilité culturelle réelle exige une revue humaine native.'
-          : 'No conflict found in the limited local risk list; real cultural resonance and slang checks remain pending native review.',
+        ? interpolateReportMsg(msg.criteria.culturalMatch, { term: trademarkScreen.matchedTerm ?? '' })
+        : msg.criteria.culturalClear,
       warnings: ambiguitiesAndRisks,
     },
     {
@@ -974,10 +809,7 @@ export function buildNameIntelligenceReport(params: BuildIntelligenceReportParam
       method: brandPotentialScore !== null ? 'structural-estimate' : 'unmeasured',
       verificationStatus: brandPotentialScore !== null ? 'estimated' : 'not-verified',
       measurable: brandPotentialScore !== null,
-      explanation:
-        fr
-          ? 'Potentiel structurel de marque (portabilité texte, longueur, absence d’ambiguïté de marque évidente). Ne remplace aucune recherche INPI/EUIPO/USPTO ni disponibilité de domaine.'
-          : 'Structural brand portability estimate (length, typography cleanliness, basic local mark check). Does NOT verify domain or official trademark availability.',
+      explanation: msg.criteria.brandPotential,
       warnings: trademarkScreen.matched ? [trademarkScreen.disclaimer] : [],
     },
   ];
@@ -999,57 +831,37 @@ export function buildNameIntelligenceReport(params: BuildIntelligenceReportParam
   const personalityTraits: BrandPersonalityTrait[] = vd?.personality ?? ['structured', 'professional'];
   const soundIdentityNote =
     pronunciationDifficulty === 'easy'
-      ? fr
-        ? `Lecture créative : cadence concise et fluide qui peut évoquer clarté et accessibilité dans un univers « ${generatorLabel} ».`
-        : `Creative impression: crisp, approachable cadence suited for clear recall within "${generatorLabel}".`
-      : fr
-        ? `Lecture créative : sonorité plus singulière et marquée ; l’impression exacte dépend de la prononciation choisie dans votre contexte.`
-        : `Creative impression: distinctive cadence whose exact tone depends on spoken delivery in your target context.`;
+      ? interpolateReportMsg(msg.soundIdentity.easy, { category: generatorLabel })
+      : msg.soundIdentity.distinct;
 
   const categoryWeaknesses: string[] = [];
   if (totalLetters > 18) {
-    categoryWeaknesses.push(
-      fr
-        ? 'Format relativement long pour des logos carrés, pseudos courts ou badges compacts.'
-        : 'Relatively long for compact badges, app icons, or short handle limits.'
-    );
+    categoryWeaknesses.push(msg.weaknesses.longFormat);
   }
   if (metrics.hasMixedScripts) {
-    categoryWeaknesses.push(
-      fr
-        ? 'Mélange de systèmes d’écriture pouvant compliquer la saisie clavier sur certains appareils.'
-        : 'Mixed scripts may create keyboard input friction across different locales.'
-    );
+    categoryWeaknesses.push(msg.weaknesses.mixedScripts);
   }
   if (trademarkScreen.matched) {
     categoryWeaknesses.push(
-      fr
-        ? `Risque de confusion commerciale avec « ${trademarkScreen.matchedTerm} ».`
-        : `Potential confusion with known trademark "${trademarkScreen.matchedTerm}".`
+      interpolateReportMsg(msg.weaknesses.trademarkMatch, { term: trademarkScreen.matchedTerm ?? '' })
     );
   }
 
   const categoryPositives: string[] = [
-    fr
-      ? `Aligné sur la stylistique « ${styleLabel} » de la catégorie ${generatorLabel}.`
-      : `Stylistically aligned with "${styleLabel}" under ${generatorLabel}.`,
+    interpolateReportMsg(msg.positives.styleAligned, { style: styleLabel, category: generatorLabel }),
   ];
   if (qualityResult.dimensions.textHygiene.score === 100) {
-    categoryPositives.push(
-      fr
-        ? 'Chaîne Unicode propre et prête pour le copier-coller multi-plateformes.'
-        : 'Clean Unicode encoding suitable for cross-platform copy and export.'
-    );
+    categoryPositives.push(msg.positives.cleanUnicode);
   }
   if (isAttested && attestedOrigin) {
     categoryPositives.push(attestedOrigin);
   }
 
   const colorIntentions: Record<VisualBrandColorRole, string> = {
-    primary: fr ? 'Ancrage principal des titres, logotypes et éléments clés' : 'Primary anchor for wordmarks, headlines, and core framing',
-    secondary: fr ? 'Soutien graphique pour sous-titres et contrastes doux' : 'Supporting tone for secondary sections and visual depth',
-    surface: fr ? 'Arrière-plan garantissant le contraste du nom affiché' : 'Canvas surface ensuring accessible foreground legibility',
-    accent: fr ? 'Touches d’intention pour repères actifs et détails visuels' : 'Focused highlight tone for interactive cues and emblems',
+    primary: msg.colorIntentions.primary,
+    secondary: msg.colorIntentions.secondary,
+    surface: msg.colorIntentions.surface,
+    accent: msg.colorIntentions.accent,
   };
 
   const baseVariations = insight ? insight.variations.map((v) => v.name) : [];
@@ -1064,78 +876,48 @@ export function buildNameIntelligenceReport(params: BuildIntelligenceReportParam
   // Decision Support Recommendations (Section 06)
   const strengths: string[] = [...categoryPositives];
   if (pronunciationDifficulty === 'easy') {
-    strengths.push(
-      fr
-        ? 'Structure phonétique estimée accessible à première lecture.'
-        : 'Estimated spoken cadence appears straightforward at first glance.'
-    );
+    strengths.push(msg.positives.easyPronunciation);
   }
   if (distDim.score === 100) {
-    strengths.push(
-      fr
-        ? 'Distinctif par rapport aux autres noms générés dans ce lot.'
-        : 'Unique within the current generated candidate batch.'
-    );
+    strengths.push(msg.positives.uniqueInBatch);
   }
 
   const weaknesses: string[] = [...categoryWeaknesses];
   if (arabicDetails.isArabicScript && !arabicDetails.hasHarakat) {
-    weaknesses.push(
-      fr
-        ? 'Sans harakat, plusieurs lectures vocaliques peuvent exister.'
-        : 'Unvocalized Arabic spelling allows multiple possible short-vowel readings.'
-    );
+    weaknesses.push(msg.weaknesses.arabicNoHarakat);
   }
   if (japaneseDetails.kanjiCount > 0) {
-    weaknesses.push(
-      fr
-        ? 'La lecture des kanji n’est pas univoque sans furigana.'
-        : 'Kanji pronunciation is not self-evident without furigana annotation.'
-    );
+    weaknesses.push(msg.weaknesses.kanjiReading);
   }
 
   const improvementSuggestions: string[] = [];
   if (totalLetters > 16 && categorizedVariations.short[0]) {
     improvementSuggestions.push(
-      fr
-        ? `Tester une version raccourcie comme « ${categorizedVariations.short[0]} » pour les emplacements étroits.`
-        : `Consider a compact variant such as "${categorizedVariations.short[0]}" for narrow UI spaces.`
+      interpolateReportMsg(msg.improvements.tryShort, { variant: categorizedVariations.short[0] })
     );
   }
   if (metrics.hasMixedScripts) {
-    improvementSuggestions.push(
-      fr
-        ? 'Unifier le nom dans un seul système d’écriture si vous visez une lisibilité universelle.'
-        : 'Consolidate characters into a single writing system if universal legibility is required.'
-    );
+    improvementSuggestions.push(msg.improvements.unifyScript);
   }
   if (arabicDetails.isArabicScript && !arabicDetails.hasHarakat) {
-    improvementSuggestions.push(
-      fr
-        ? 'Ajouter une vocalisation indicative ou une translittération latine pour le public non arabophone.'
-        : 'Pair the name with vocalized guidance or Latin romanization for non-Arabic speakers.'
-    );
+    improvementSuggestions.push(msg.improvements.addArabicGuide);
   }
   if (improvementSuggestions.length === 0) {
-    improvementSuggestions.push(
-      fr
-        ? 'Tester le nom à voix haute dans une phrase réelle et sur fond clair/sombre avant validation finale.'
-        : 'Test spoken rhythm in a natural sentence and verify legibility on both light and dark backgrounds.'
-    );
+    improvementSuggestions.push(msg.improvements.testAloud);
   }
 
   const recommendedVariations = [
     categorizedVariations.short[0] && {
       variant: categorizedVariations.short[0],
-      rationale: fr ? 'Option compacte pour logos carrés ou badges mobiles' : 'Compact option for mobile headers and square marks',
+      rationale: msg.variationRationales.short,
     },
     categorizedVariations.username[0] && {
       variant: categorizedVariations.username[0],
-      rationale: fr ? 'Format normalisé prêt pour profil social' : 'Normalized format suited for social handles',
+      rationale: msg.variationRationales.username,
     },
     categorizedVariations.alternativeSpelling[0] && {
       variant: categorizedVariations.alternativeSpelling[0],
-      rationale: fr ? 'Variante graphique alternative pour tester la disponibilité' : 'Alternate spelling option for availability testing',
+      rationale: msg.variationRationales.altSpelling,
     },
   ].filter(Boolean) as Array<{ variant: string; rationale: string }>;
 
@@ -1233,9 +1015,11 @@ export function buildNameIntelligenceReport(params: BuildIntelligenceReportParam
       measuredCount,
       estimatedCount,
       pendingReviewCount,
-      overallCompositeNote: fr
-        ? `${measuredCount} critère(s) mesuré(s) localement, ${estimatedCount} estimé(s), ${pendingReviewCount} en attente de validation humaine ou externe.`
-        : `${measuredCount} locally measured criteria, ${estimatedCount} structural estimates, ${pendingReviewCount} awaiting human or external review.`,
+      overallCompositeNote: interpolateReportMsg(msg.overallCompositeNote, {
+        measured: measuredCount,
+        estimated: estimatedCount,
+        pending: pendingReviewCount,
+      }),
     },
     creativeSemantic: {
       mode: isAttested && (attestedOrigin || attestedMeaning) ? 'attested' : insight?.creativeReading ? 'creative-only' : 'unavailable',
@@ -1273,14 +1057,15 @@ export function buildNameIntelligenceReport(params: BuildIntelligenceReportParam
 
 export function formatReportAsText(report: NameIntelligenceReport, language: string): string {
   const labels = getNameIntelligenceLabels(language);
+  const msg = getReportMessages(language);
   const lines: string[] = [
     `========================================`,
     `${labels.reportTitle}: ${report.identification.name}`,
     `========================================`,
     `${labels.sectionTitles.s01}`,
     `- ${labels.labels.analyzedName}: ${report.identification.name}`,
-    `- Category / Style: ${report.identification.categoryLabel} · ${report.identification.styleLabel}`,
-    `- Target language: ${report.identification.targetLanguage} (${report.identification.targetLanguageCode})`,
+    `- ${msg.exportText.categoryStyle}: ${report.identification.categoryLabel} · ${report.identification.styleLabel}`,
+    `- ${msg.exportText.targetLanguage}: ${report.identification.targetLanguage} (${report.identification.targetLanguageCode})`,
     `- ${labels.labels.originClassification}: ${labels.originClassifications[report.identification.originClassification]}`,
     `- ${labels.labels.overallStatus}: ${labels.verificationStatuses[report.identification.overallVerificationStatus]}`,
     ``,
@@ -1288,8 +1073,8 @@ export function formatReportAsText(report: NameIntelligenceReport, language: str
     `- ${labels.labels.alphabetClass}: ${report.linguistic.alphabetClass}`,
     `- ${labels.labels.writingDirection}: ${report.linguistic.writingDirection.toUpperCase()}`,
     `- ${labels.labels.pronunciationDifficulty}: ${labels.pronunciationLevels[report.linguistic.pronunciationDifficulty]} (${labels.verificationStatuses[report.linguistic.pronunciationStatus]})`,
-    `- Scripts: ${report.linguistic.writingSystems.map((s) => `${s.script} [${s.isoCode}] ${s.share}%`).join(', ') || '—'}`,
-    ...report.linguistic.ambiguitiesAndRisks.map((r) => `- Note: ${r}`),
+    `- ${msg.exportText.scripts}: ${report.linguistic.writingSystems.map((s) => `${s.script} [${s.isoCode}] ${s.share}%`).join(', ') || '—'}`,
+    ...report.linguistic.ambiguitiesAndRisks.map((r) => `- ${msg.exportText.note}: ${r}`),
     ``,
     `${labels.sectionTitles.s03}`,
     ...report.quality.criteria.map(
@@ -1298,10 +1083,10 @@ export function formatReportAsText(report: NameIntelligenceReport, language: str
     ),
     ``,
     `${labels.sectionTitles.s04}`,
-    ...(report.creativeSemantic.attestedOrigin ? [`- Origin: ${report.creativeSemantic.attestedOrigin}`] : []),
-    ...(report.creativeSemantic.attestedMeaning ? [`- Meaning: ${report.creativeSemantic.attestedMeaning}`] : []),
-    ...(report.creativeSemantic.creativeReading ? [`- Reading: ${report.creativeSemantic.creativeReading}`] : []),
-    ...(report.creativeSemantic.slogan ? [`- Slogan: ${report.creativeSemantic.slogan}`] : []),
+    ...(report.creativeSemantic.attestedOrigin ? [`- ${msg.exportText.origin}: ${report.creativeSemantic.attestedOrigin}`] : []),
+    ...(report.creativeSemantic.attestedMeaning ? [`- ${msg.exportText.meaning}: ${report.creativeSemantic.attestedMeaning}`] : []),
+    ...(report.creativeSemantic.creativeReading ? [`- ${msg.exportText.reading}: ${report.creativeSemantic.creativeReading}`] : []),
+    ...(report.creativeSemantic.slogan ? [`- ${msg.exportText.slogan}: ${report.creativeSemantic.slogan}`] : []),
     ``,
     `${labels.sectionTitles.s06}`,
     ...report.recommendations.strengths.map((s) => `+ ${s}`),
@@ -1351,7 +1136,7 @@ export function compareNamesIntelligently(
   interfaceLanguage: string
 ): NameComparisonReport {
   const allNames = candidates.map((c) => c.name);
-  const fr = isFrenchLocale(interfaceLanguage);
+  const msg = getReportMessages(interfaceLanguage);
   const enh = getEnhancementsLabels(interfaceLanguage);
 
   const entries: NameComparisonEntry[] = candidates.map((c) => {
@@ -1424,7 +1209,7 @@ export function compareNamesIntelligently(
   const highestRatedNames = maxRating > 0 ? entries.filter((e) => e.rating === maxRating).map((e) => e.name) : [];
 
   const distinctCategories = Array.from(
-    new Set(entries.map((e) => getLocalizedGeneratorShortTitle(e.generatorId, interfaceLanguage, e.generatorId)))
+    new Set(entries.map((e) => getLocalizedGeneratorShortTitle(e.generatorId, interfaceLanguage as any, e.generatorId)))
   );
   const distinctLanguages = Array.from(
     new Set(entries.map((e) => e.targetLanguageLabel || e.report.identification.targetLanguage))
@@ -1449,16 +1234,13 @@ export function compareNamesIntelligently(
 
   const summaryObservations: string[] = [];
   summaryObservations.push(
-    fr
-      ? `Longueur comprise entre ${minLen} et ${Math.max(...entries.map((e) => e.letterCount))} lettres.`
-      : `Letter lengths span from ${minLen} to ${Math.max(...entries.map((e) => e.letterCount))} characters.`
+    interpolateReportMsg(msg.comparisonObs.lengthSpan, {
+      min: minLen,
+      max: Math.max(...entries.map((e) => e.letterCount)),
+    })
   );
   if (entries.some((e) => e.report.quality.criteria.some((c) => c.warnings.length > 0))) {
-    summaryObservations.push(
-      fr
-        ? 'Au moins une option présente un avertissement linguistique ou de similitude à vérifier avant choix final.'
-        : 'At least one option carries a script, pronunciation, or mark-proximity note worth reviewing.'
-    );
+    summaryObservations.push(msg.comparisonObs.hasWarnings);
   }
 
   return {
@@ -1489,7 +1271,7 @@ export function formatComparisonAsText(report: NameComparisonReport, interfaceLa
         : entry.source === 'saved'
           ? enh.compare.sourceSaved
           : enh.compare.sourceGenerated;
-    const catLabel = getLocalizedGeneratorShortTitle(entry.generatorId, interfaceLanguage, entry.generatorId);
+    const catLabel = getLocalizedGeneratorShortTitle(entry.generatorId, interfaceLanguage as any, entry.generatorId);
     lines.push(
       `• ${entry.name}`,
       `  ${sourceLabel} | ${enh.compare.categoryMetaLabel}: ${catLabel} | ${enh.compare.languageMetaLabel}: ${entry.targetLanguageLabel || entry.report.identification.targetLanguage}`,

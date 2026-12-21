@@ -1,87 +1,114 @@
-/* NameForge Semantic Design Tokens (Dark & Light Themes)
-   Single source of truth for surface, ink, border, interactive, and status colors. */
+/* NameForge Semantic Design Tokens — Premium Western Coffeehouse (Light & Dark Themes)
+   Single source of truth for typography, surface, ink, border, interactive, category, and status colors. */
 
 :root,
 html.dark {
   color-scheme: dark;
 
-  /* Surfaces */
-  --nf-page-bg: #070b14;
-  --nf-surface: #0f172a;
-  --nf-surface-raised: #162036;
-  --nf-surface-muted: #0b1120;
-  --nf-surface-glass: rgba(11, 17, 32, 0.88);
+  /* Typography Stacks */
+  --nf-font-display: "Fraunces", Georgia, Cambria, "Times New Roman", serif;
+  --nf-font-slab: "Zilla Slab", Georgia, "Times New Roman", serif;
+  --nf-font-sans: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --nf-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Raw Brand Swatches (referenced across espresso bands & heritage accents) */
+  --nf-espresso: #241711;
+  --nf-roast: #382319;
+  --nf-leather: #60402c;
+  --nf-caramel: #a46e42;
+  --nf-copper: #ad7952;
+  --nf-sand: #cbb99d;
+  --nf-sage: #68715b;
+  --nf-charcoal: #211f1c;
+  --nf-cream: #e9ddc9;
+  --nf-ivory: #f5efe5;
+
+  /* Surfaces — Evening Roasted Espresso Study */
+  --nf-page-bg: #19110d;
+  --nf-surface: #241711;
+  --nf-surface-raised: #301f17;
+  --nf-surface-muted: #1e140f;
+  --nf-surface-glass: rgba(25, 17, 13, 0.94);
 
   /* Borders */
-  --nf-border: rgba(148, 163, 184, 0.18);
-  --nf-border-strong: rgba(148, 163, 184, 0.34);
+  --nf-border: rgba(233, 221, 201, 0.14);
+  --nf-border-strong: rgba(233, 221, 201, 0.28);
 
-  /* Typography */
-  --nf-ink: #f8fafc;
-  --nf-muted: #cbd5e1;
-  --nf-subtle: #94a3b8;
+  /* Typography — Warm Ivory & Sand */
+  --nf-ink: #f5efe5;
+  --nf-muted: #cbb99d;
+  --nf-subtle: #a69278;
 
-  /* Brand & Interactive */
-  --nf-primary: #6366f1;
-  --nf-primary-hover: #4f46e5;
-  --nf-primary-ink: #ffffff;
-  --nf-primary-soft: rgba(99, 102, 241, 0.18);
+  /* Brand & Interactive — Aged Caramel & Warm Sage */
+  --nf-primary: #c99364;
+  --nf-primary-hover: #d8a577;
+  --nf-primary-ink: #1b100b;
+  --nf-primary-soft: rgba(201, 147, 100, 0.16);
 
-  --nf-accent: #8b5cf6;
-  --nf-accent-strong: #7c3aed;
-  --nf-accent-ink: #ddd6fe;
-  --nf-accent-soft: rgba(139, 92, 246, 0.16);
+  --nf-accent: #ad7952;
+  --nf-accent-strong: #c99364;
+  --nf-accent-ink: #e0b284;
+  --nf-accent-soft: rgba(173, 121, 82, 0.18);
 
-  --nf-secondary: #38bdf8;
-  --nf-secondary-ink: #7dd3fc;
+  --nf-secondary: #68715b;
+  --nf-secondary-ink: #9fad8d;
 
-  /* Random / Surprise Action (Warm Golden Amber — WCAG AAA dark ink) */
-  --nf-random-bg: #fbbf24;
-  --nf-random-bg-hover: #f59e0b;
-  --nf-random-bg-active: #d97706;
-  --nf-random-ink: #0f172a;
-  --nf-random-border: #fcd34d;
-  --nf-random-ring: rgba(251, 191, 36, 0.4);
+  /* Category Signatures — Harmonized Coffeehouse Palette */
+  --nf-fam-fantasy: #c98658;
+  --nf-fam-business: #8e9e79;
+  --nf-fam-creative: #d6a46c;
+  --nf-fam-innovation: #b8a68e;
 
-  /* My Collections & Saved Action (Refined Medium Rose/Crimson — WCAG AA+ white ink) */
-  --nf-collections-bg: #be123c;
-  --nf-collections-bg-hover: #e11d48;
-  --nf-collections-bg-active: #9f1239;
-  --nf-collections-ink: #ffffff;
-  --nf-collections-border: #fb7185;
-  --nf-collections-ring: rgba(244, 63, 94, 0.42);
+  /* Random / Surprise Action (Burnished Brass — WCAG AAA dark ink) */
+  --nf-random-bg: #d9a959;
+  --nf-random-bg-hover: #e5b86d;
+  --nf-random-bg-active: #c49444;
+  --nf-random-ink: #1b100b;
+  --nf-random-border: #e5b86d;
+  --nf-random-ring: rgba(217, 169, 89, 0.36);
+
+  /* My Collections & Saved Action (Aged Saddle Oxblood — WCAG AA+ ivory ink) */
+  --nf-collections-bg: #8a342c;
+  --nf-collections-bg-hover: #9f3e35;
+  --nf-collections-bg-active: #732922;
+  --nf-collections-ink: #f5efe5;
+  --nf-collections-border: #b4564b;
+  --nf-collections-ring: rgba(180, 86, 75, 0.38);
 
   /* Status */
-  --nf-success: #34d399;
-  --nf-success-bg: rgba(16, 185, 129, 0.14);
-  --nf-success-border: rgba(52, 211, 153, 0.35);
+  --nf-success: #8eb380;
+  --nf-success-bg: rgba(104, 138, 92, 0.16);
+  --nf-success-border: rgba(142, 179, 128, 0.34);
 
-  --nf-warning: #fbbf24;
-  --nf-warning-bg: rgba(245, 158, 11, 0.14);
-  --nf-warning-border: rgba(251, 191, 36, 0.35);
+  --nf-warning: #e0aa5c;
+  --nf-warning-bg: rgba(196, 138, 56, 0.15);
+  --nf-warning-border: rgba(224, 170, 92, 0.34);
 
-  --nf-danger: #fb7185;
-  --nf-danger-bg: rgba(244, 63, 94, 0.14);
-  --nf-danger-border: rgba(251, 113, 133, 0.35);
+  --nf-danger: #e28379;
+  --nf-danger-bg: rgba(176, 68, 58, 0.16);
+  --nf-danger-border: rgba(226, 131, 121, 0.34);
 
-  /* Shadows, Layout & Motion */
-  --nf-content-width: 1440px;
+  /* Shadows, Layout & Architectural Heritage Radii */
+  --nf-content-width: 1400px;
   --nf-reading-width: 960px;
-  --nf-section-gap: clamp(2.75rem, 5.5vw, 5rem);
-  --nf-page-gutter: clamp(1rem, 3vw, 2rem);
-  --nf-card-gap: clamp(0.85rem, 1.6vw, 1.25rem);
+  --nf-section-gap: clamp(3rem, 6vw, 5.25rem);
+  --nf-page-gutter: clamp(1rem, 3vw, 2.25rem);
+  --nf-card-gap: clamp(0.875rem, 1.5vw, 1.25rem);
   --nf-control-height: 2.75rem;
-  --nf-heading-display: clamp(2rem, 4vw, 3.5rem);
-  --nf-heading-section: clamp(1.25rem, 2.2vw, 1.75rem);
-  --nf-radius-sm: 0.5rem;
-  --nf-radius-control: 0.75rem;
-  --nf-radius-card: 1rem;
-  --nf-radius-panel: 1.25rem;
-  --nf-shadow: 0 20px 50px rgba(2, 6, 23, 0.45);
-  --nf-shadow-soft: 0 8px 24px rgba(2, 6, 23, 0.28);
+  --nf-heading-display: clamp(2.15rem, 4.4vw, 3.75rem);
+  --nf-heading-section: clamp(1.4rem, 2.5vw, 2.1rem);
+  --nf-radius-sm: 0.1875rem;
+  --nf-radius-md: 0.25rem;
+  --nf-radius-lg: 0.375rem;
+  --nf-radius-control: 0.25rem;
+  --nf-radius-card: 0.375rem;
+  --nf-radius-panel: 0.375rem;
+  --nf-shadow: 0 18px 44px rgba(10, 6, 4, 0.48);
+  --nf-shadow-soft: 0 2px 10px rgba(10, 6, 4, 0.24);
 
   --nf-motion-fast: 140ms;
   --nf-motion-normal: 200ms;
+  --nf-motion-slow: 320ms;
   --nf-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
   font-synthesis: none;
@@ -93,77 +120,85 @@ html.dark {
 html.light {
   color-scheme: light;
 
-  /* Surfaces */
-  --nf-page-bg: #f8fafc;
-  --nf-surface: #ffffff;
-  --nf-surface-raised: #ffffff;
-  --nf-surface-muted: #f1f5f9;
-  --nf-surface-glass: rgba(255, 255, 255, 0.92);
+  /* Surfaces — Warm Ivory Paper & Coffee Cream */
+  --nf-page-bg: #f5efe5;
+  --nf-surface: #fbf8f3;
+  --nf-surface-raised: #fffdf9;
+  --nf-surface-muted: #e9ddc9;
+  --nf-surface-glass: rgba(245, 239, 229, 0.94);
 
-  /* Borders */
-  --nf-border: #cbd5e1;
-  --nf-border-strong: #94a3b8;
+  /* Borders — Parchment & Saddle Sand */
+  --nf-border: #d5c5ad;
+  --nf-border-strong: #b49c7c;
 
-  /* Typography — >= 6.5:1 muted, >= 14:1 primary ink */
-  --nf-ink: #0f172a;
-  --nf-muted: #475569;
-  --nf-subtle: #64748b;
+  /* Typography — Deep Espresso Ink (>= 15:1) & Roasted Muted (>= 8:1) */
+  --nf-ink: #241711;
+  --nf-muted: #523e31;
+  --nf-subtle: #665041;
 
-  /* Brand & Interactive — Medium Blue WCAG AA+ Primary CTA (#2563eb + #ffffff = 5.17:1) */
-  --nf-primary: #2563eb;
-  --nf-primary-hover: #1d4ed8;
-  --nf-primary-ink: #ffffff;
-  --nf-primary-soft: rgba(37, 99, 235, 0.1);
+  /* Brand & Interactive — Deep Espresso Primary (#241711 + #f5efe5 = 15.1:1 contrast) */
+  --nf-primary: #241711;
+  --nf-primary-hover: #382319;
+  --nf-primary-ink: #f5efe5;
+  --nf-primary-soft: rgba(96, 64, 44, 0.1);
 
-  --nf-accent: #2563eb;
-  --nf-accent-strong: #1d4ed8;
-  --nf-accent-ink: #1e40af;
-  --nf-accent-soft: rgba(37, 99, 235, 0.1);
+  --nf-accent: #a46e42;
+  --nf-accent-strong: #60402c;
+  --nf-accent-ink: #7f4921;
+  --nf-accent-soft: rgba(164, 110, 66, 0.13);
 
-  --nf-secondary: #0284c7;
-  --nf-secondary-ink: #0369a1;
+  --nf-secondary: #68715b;
+  --nf-secondary-ink: #4b5340;
 
-  /* Random / Surprise Action (Warm Golden Amber — WCAG AAA dark ink) */
-  --nf-random-bg: #f59e0b;
-  --nf-random-bg-hover: #d97706;
-  --nf-random-bg-active: #b45309;
-  --nf-random-ink: #0f172a;
-  --nf-random-border: #b45309;
-  --nf-random-ring: rgba(245, 158, 11, 0.35);
+  /* Category Signatures — Harmonized Coffeehouse Palette */
+  --nf-fam-fantasy: #6e3c28;
+  --nf-fam-business: #4b5340;
+  --nf-fam-creative: #915226;
+  --nf-fam-innovation: #3d322b;
 
-  /* My Collections & Saved Action (Refined Medium Rose/Crimson — WCAG AA+ white ink) */
-  --nf-collections-bg: #be123c;
-  --nf-collections-bg-hover: #9f1239;
-  --nf-collections-bg-active: #881337;
-  --nf-collections-ink: #ffffff;
-  --nf-collections-border: #9f1239;
-  --nf-collections-ring: rgba(225, 29, 72, 0.35);
+  /* Random / Surprise Action (Caramel Brass — WCAG AA+ dark espresso ink) */
+  --nf-random-bg: #d9a959;
+  --nf-random-bg-hover: #c99746;
+  --nf-random-bg-active: #b08136;
+  --nf-random-ink: #241711;
+  --nf-random-border: #a46e42;
+  --nf-random-ring: rgba(164, 110, 66, 0.36);
+
+  /* My Collections & Saved Action (Oxblood Leather — WCAG AA+ ivory ink) */
+  --nf-collections-bg: #7a2c26;
+  --nf-collections-bg-hover: #63221d;
+  --nf-collections-bg-active: #4f1a16;
+  --nf-collections-ink: #f5efe5;
+  --nf-collections-border: #63221d;
+  --nf-collections-ring: rgba(122, 44, 38, 0.32);
 
   /* Status */
-  --nf-success: #047857;
-  --nf-success-bg: #ecfdf5;
-  --nf-success-border: #a7f3d0;
+  --nf-success: #3a5634;
+  --nf-success-bg: #e7ede4;
+  --nf-success-border: #b6c8b0;
 
-  --nf-warning: #b45309;
-  --nf-warning-bg: #fffbeb;
-  --nf-warning-border: #fde68a;
+  --nf-warning: #7d4a13;
+  --nf-warning-bg: #f4eadb;
+  --nf-warning-border: #d8bb8e;
 
-  --nf-danger: #be123c;
-  --nf-danger-bg: #fff1f2;
-  --nf-danger-border: #fecdd3;
+  --nf-danger: #852822;
+  --nf-danger-bg: #f5e5e3;
+  --nf-danger-border: #dbb2ac;
 
-  --nf-shadow: 0 18px 42px rgba(15, 23, 42, 0.08);
-  --nf-shadow-soft: 0 4px 16px rgba(15, 23, 42, 0.05);
+  --nf-shadow: 0 14px 32px rgba(36, 23, 17, 0.09);
+  --nf-shadow-soft: 0 2px 8px rgba(36, 23, 17, 0.05);
 }
 
 html.reduce-motion {
   --nf-motion-fast: 0.001ms;
   --nf-motion-normal: 0.001ms;
+  --nf-motion-slow: 0.001ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
     --nf-motion-fast: 0.001ms;
     --nf-motion-normal: 0.001ms;
+    --nf-motion-slow: 0.001ms;
   }
 }

@@ -5,6 +5,7 @@ import {
   VisualBrandColorRole,
   VisualDirectionProfile,
 } from '../types/nameInsight';
+import { canonicalLanguage, resolveCanonicalLocale } from './localeRegistry';
 
 export interface NameInsightSectionLabels {
   visualDirection: string;
@@ -719,6 +720,8 @@ const LABELS: Record<string, NameInsightSectionLabels> = {
 };
 
 export function getNameInsightSectionLabels(language: string): NameInsightSectionLabels {
+  const canonical = resolveCanonicalLocale(language);
+  const dataKey = canonicalLanguage(canonical);
   const base = language.toLowerCase().split('-')[0];
-  return LABELS[language] ?? LABELS[base] ?? LABELS.en;
+  return LABELS[dataKey] ?? LABELS[canonical] ?? LABELS[language] ?? LABELS[base] ?? LABELS.en;
 }

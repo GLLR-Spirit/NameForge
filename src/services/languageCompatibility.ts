@@ -4,6 +4,7 @@ import { PHRASE_BANK_GENERATORS } from '../data/phraseBanks';
 import { LOCALIZED_BABY_NAMES } from '../data/attestedBabyNames';
 import { getLanguageScriptProfile } from './linguisticRules';
 import { resolveGenerationLanguage } from './settings';
+import { canonicalLanguage, resolveCanonicalLocale } from '../i18n/localeRegistry';
 
 export type CompatibilityStrategy =
   | 'native-language'
@@ -577,7 +578,7 @@ const NOTICE_STRINGS: Record<string, LocalizedCompatibilityStrings> = {
 };
 
 function getNoticeCopy(interfaceLanguage: string): LocalizedCompatibilityStrings {
-  const normalized = interfaceLanguage === 'no' ? 'nb' : interfaceLanguage;
+  const normalized = canonicalLanguage(resolveCanonicalLocale(interfaceLanguage));
   return NOTICE_STRINGS[normalized] || NOTICE_STRINGS.en;
 }
 
@@ -1050,7 +1051,7 @@ export function getGeneratorCompatibilityAssessment(
   const categoryName = familyDict[family] || familyDict.other;
   const generatorName = getLocalizedGeneratorShortTitle(
     generatorId,
-    interfaceLanguage,
+    resolveCanonicalLocale(interfaceLanguage),
     meta?.shortTitle || generatorId
   );
 
@@ -1115,7 +1116,7 @@ export function getGeneratorCompatibilityAssessment(
       level = 'alternative-style';
     }
   } else if (domain === 'phraseBank') {
-    suitableLanguages = ['28 UI languages (EN, FR, ES, DE, IT, PT, AR, JA, KO, ZH, RU, HI…)'];
+    suitableLanguages = ['34 UI languages (EN, FR, ES, DE, IT, PT, AR, JA, KO, ZH, RU, HI…)'];
     otherSupportedLanguages = ['Nordic & Runic', 'Latin & Mythic', 'Cyber & Tech'];
     recommendedLanguage = null;
     if (PHRASE_BANK_NATIVE_LANGUAGES.has(effectiveLanguage)) {
@@ -1152,13 +1153,13 @@ export function getGeneratorCompatibilityAssessment(
       level = 'limited-resources';
     }
   } else if (domain === 'nordic') {
-    suitableLanguages = ['Nordic & Runic', 'Svenska', 'Dansk', 'Norsk bokmål', 'Deutsch', 'English'];
-    otherSupportedLanguages = ['Français', 'Nederlands', 'Suomi', 'Latin & Mythic'];
+    suitableLanguages = ['Nordic & Runic', 'Deutsch', 'English', 'Nederlands'];
+    otherSupportedLanguages = ['Français', 'Latin & Mythic'];
     recommendedLanguage = null;
-    quickSuggestedLanguages = ['nordic', 'sv', 'da', 'nb', 'en', 'de'];
+    quickSuggestedLanguages = ['nordic', 'en', 'de', 'nl'];
     if (effectiveLanguage === 'nordic') {
       level = 'highly-compatible';
-    } else if (['sv', 'da', 'nb', 'de', 'en', 'nl'].includes(effectiveLanguage)) {
+    } else if (['de', 'en', 'nl'].includes(effectiveLanguage)) {
       level = 'compatible';
     } else if (effectiveLanguage === 'ar') {
       level = 'alternative-style';

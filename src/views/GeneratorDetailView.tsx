@@ -21,6 +21,7 @@ import { GeneratorControl } from '../components/GeneratorControl';
 import { NameCard } from '../components/NameCard';
 import { NoteModal } from '../components/NoteModal';
 import { CompareModal } from '../components/CompareModal';
+import { GeneratorGlyph } from '../components/GeneratorGlyph';
 import { GENERATORS_METADATA, ALL_GENERATORS_LIST } from '../data/generators';
 import { generateNames } from '../services/generatorEngine';
 import { findSavedEntry, getTopRatedNamesByCategory, subscribeToStorage } from '../services/storage';
@@ -34,7 +35,8 @@ import {
   LengthOption,
   SavedNameEntry,
 } from '../types';
-import { GEN_LANGUAGES, getAppSettings, resolveGenerationLanguage, subscribeToSettings } from '../services/settings';
+import type { ContextualParams, GenerationMethod } from '../engine';
+import { getAppSettings, getLocalizedGenLanguages, resolveGenerationLanguage, subscribeToSettings } from '../services/settings';
 import {
   getCategoryLanguageCompatibility,
   getCompatibilitySuggestedLabel,
@@ -48,6 +50,7 @@ import { getTextDirection } from '../utils/locale';
 import { getSeedCopy } from '../i18n/moduleLabels';
 import { getNameIntelligenceLabels } from '../i18n/nameIntelligenceLabels';
 import { getEnhancementsLabels } from '../i18n/enhancementsLabels';
+import { canonicalLanguage as toDataKey, resolveCanonicalLocale } from '../i18n/localeRegistry';
 
 const CompleteNameAnalysisModal = lazy(() =>
   import('../components/CompleteNameAnalysisModal').then((module) => ({
@@ -72,10 +75,12 @@ export const GeneratorDetailView: React.FC<GeneratorDetailViewProps> = ({
   const sourceMeta = GENERATORS_METADATA[generatorId] || GENERATORS_METADATA.fantasy;
   const settings = getAppSettings();
   const [language, setLanguage] = useState(settings.language);
-  const localizedTitle = getLocalizedGeneratorTitle(generatorId, language, sourceMeta.title);
-  const localizedShortTitle = getLocalizedGeneratorShortTitle(generatorId, language, sourceMeta.shortTitle);
-  const meta = getLocalizedEditorialMeta(sourceMeta, language, localizedShortTitle);
-  const localizedDescription = getLocalizedGeneratorDescription(sourceMeta, language);
+  const canonicalLanguage = resolveCanonicalLocale(language);
+  const dataLang = toDataKey(canonicalLanguage);
+  const localizedTitle = getLocalizedGeneratorTitle(generatorId, canonicalLanguage, sourceMeta.title);
+  const localizedShortTitle = getLocalizedGeneratorShortTitle(generatorId, canonicalLanguage, sourceMeta.shortTitle);
+  const meta = getLocalizedEditorialMeta(sourceMeta, canonicalLanguage, localizedShortTitle);
+  const localizedDescription = getLocalizedGeneratorDescription(sourceMeta, canonicalLanguage);
 
   useEffect(() => subscribeToSettings((next) => setLanguage(next.language)), []);
 
@@ -109,9 +114,9 @@ export const GeneratorDetailView: React.FC<GeneratorDetailViewProps> = ({
     bn: { back: 'সব জেনারেটরে ফিরে যান', proposals: 'টি নাম তৈরি হয়েছে', inspired: 'অনুপ্রেরণা:', copyAllTitle: 'বিবরণসহ পুরো তালিকা কপি করুন', copiedBatch: 'ব্যাচ কপি হয়েছে!', copyBatch: 'ব্যাচ কপি করুন', exportTextTitle: 'এই ব্যাচ টেক্সট হিসেবে ডাউনলোড করুন', exportCsvTitle: 'এই ব্যাচ CSV স্প্রেডশিট হিসেবে ডাউনলোড করুন', tip: 'পরামর্শ: চাপুন', tipEnd: ' — মুহূর্তেই নতুন ব্যাচ গড়তে।', leaderboard: 'স্বাধীন লিডারবোর্ড', bestNames: 'আপনার সর্বোচ্চ রেটিংপ্রাপ্ত নাম', leaderboardDesc: 'এই বিভাগে আপনার ১–৫ তারা রেটিং অনুযায়ী কঠোরভাবে সাজানো।', ratedCount: 'টি রেটিংপ্রাপ্ত প্রস্তাব', stars: 'তারা', copied: 'কপি হয়েছে', copy: 'কপি', noRatings: 'এখনও কোনো রেটিং নেই:', noRatingsDesc: 'এই জেনারেটরের ব্যক্তিগত লিডারবোর্ড গড়তে ওপরের নামগুলোকে রেটিং দিন।', advantages: 'প্রধান সুবিধা', limits: 'বিবেচ্য বিষয়', explore: 'অন্যান্য বিভাগ ঘুরে দেখুন' },
     nb: { back: 'Tilbake til alle generatorer', proposals: 'navn generert', inspired: 'Inspirert av:', copyAllTitle: 'Kopier hele listen med beskrivelser', copiedBatch: 'Serien er kopiert!', copyBatch: 'Kopier serie', exportTextTitle: 'Last ned denne serien som tekst', exportCsvTitle: 'Last ned denne serien som CSV-regneark', tip: 'Tips: Trykk', tipEnd: 'for å smi en ny serie umiddelbart.', leaderboard: 'Uavhengig toppliste', bestNames: 'Dine høyest rangerte navn', leaderboardDesc: 'Rangert utelukkende etter dine 1–5-stjernevurderinger i denne kategorien.', ratedCount: 'vurderte forslag', stars: 'stjerner', copied: 'Kopiert', copy: 'Kopier', noRatings: 'Ingen vurderinger ennå for', noRatingsDesc: 'Vurder navnene ovenfor for å bygge din personlige toppliste for denne generatoren.', advantages: 'Viktige fordeler', limits: 'Ting å vurdere', explore: 'Utforsk andre kategorier' },
   };
-  const text = ui[language] || ui.en;
-  const seedCopy = getSeedCopy(language);
-  const intelLabels = getNameIntelligenceLabels(language);
+  const text = ui[dataLang] || ui.en;
+  const seedCopy = getSeedCopy(canonicalLanguage);
+  const intelLabels = getNameIntelligenceLabels(canonicalLanguage);
 
   const exportLabels: Record<string, string[]> = {
     en: ['Date', 'Generator', 'Style', 'Archetype', 'Tone', 'Description', 'Ideal for', 'Name', 'Pronunciation', 'Name batch'],
@@ -143,7 +148,7 @@ export const GeneratorDetailView: React.FC<GeneratorDetailViewProps> = ({
     bn: ['তারিখ', 'জেনারেটর', 'স্টাইল', 'আর্কিটাইপ', 'সুর', 'বিবরণ', 'উপযুক্ত', 'নাম', 'উচ্চারণ', 'নামের ব্যাচ'],
     nb: ['Dato', 'Generator', 'Stil', 'Arketype', 'Tone', 'Beskrivelse', 'Ideelt for', 'Navn', 'Uttale', 'Navneserie'],
   };
-  const exportText = exportLabels[language] || exportLabels.en;
+  const exportText = exportLabels[dataLang] || exportLabels.en;
 
   const exportFormatLabels: Record<string, { txt: string; csv: string }> = {
     en: { txt: 'Export .TXT', csv: 'Export .CSV' },
@@ -175,7 +180,7 @@ export const GeneratorDetailView: React.FC<GeneratorDetailViewProps> = ({
     bn: { txt: '.TXT হিসেবে রপ্তানি', csv: '.CSV হিসেবে রপ্তানি' },
     nb: { txt: 'Eksporter som .TXT', csv: 'Eksporter som .CSV' },
   };
-  const exportFormat = exportFormatLabels[language] || exportFormatLabels.en;
+  const exportFormat = exportFormatLabels[dataLang] || exportFormatLabels.en;
 
   const [selectedStyle, setSelectedStyle] = useState('default');
   const [selectedLength, setSelectedLength] = useState<LengthOption>('medium');
@@ -197,7 +202,23 @@ export const GeneratorDetailView: React.FC<GeneratorDetailViewProps> = ({
   const [quantity, setQuantity] = useState(9);
   const [keyword, setKeyword] = useState('');
   const [seed, setSeed] = useState('');
+  const [subcategoryId, setSubcategoryId] = useState<string | undefined>(undefined);
+  const [n4ArchetypeId, setN4ArchetypeId] = useState<string | undefined>(undefined);
+  const [contextualParams, setContextualParams] = useState<ContextualParams>({});
+  const [generationMethod, setGenerationMethod] = useState<GenerationMethod | 'auto'>('auto');
   const [results, setResults] = useState<GeneratedName[]>([]);
+
+  useEffect(() => {
+    setSubcategoryId(undefined);
+    setN4ArchetypeId(undefined);
+    setContextualParams({});
+    setGenerationMethod('auto');
+  }, [generatorId]);
+
+  const handleSubcategoryChange = (nextSub: string | undefined) => {
+    setSubcategoryId(nextSub);
+    setN4ArchetypeId(undefined);
+  };
   const [isGenerating, setIsGenerating] = useState(false);
   const generationTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [batchCopied, setBatchCopied] = useState(false);
@@ -297,9 +318,14 @@ export const GeneratorDetailView: React.FC<GeneratorDetailViewProps> = ({
         format: selectedFormat,
         gender: selectedGender,
         genLanguage: effectiveGenLanguage,
+        interfaceLanguage: language,
         quantity,
         keyword,
         seed: seed.trim() || undefined,
+        subcategoryId,
+        n4ArchetypeId,
+        contextualParams,
+        generationMethod,
       });
       setResults(generated);
       setIsGenerating(false);
@@ -325,9 +351,14 @@ export const GeneratorDetailView: React.FC<GeneratorDetailViewProps> = ({
     selectedFormat,
     selectedGender,
     selectedGenLanguage,
+    language,
     quantity,
     keyword,
     seed,
+    subcategoryId,
+    n4ArchetypeId,
+    contextualParams,
+    generationMethod,
   ]);
 
   useEffect(() => {
@@ -362,38 +393,38 @@ export const GeneratorDetailView: React.FC<GeneratorDetailViewProps> = ({
         return {
           Icon: CheckCircle2,
           classes:
-            'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800',
+            'bg-[var(--nf-success-bg)] text-[var(--nf-success)] border-[var(--nf-success-border)]',
         };
       case 'compatible':
         return {
           Icon: Check,
           classes:
-            'bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800',
+            'bg-[var(--nf-primary-soft)] text-[var(--nf-ink)] border-[var(--nf-border-strong)]',
         };
       case 'alternative-style':
         return {
           Icon: Sparkles,
           classes:
-            'bg-indigo-50 text-indigo-800 border-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800',
+            'bg-[var(--nf-primary-soft)] text-[var(--nf-accent-ink)] border-[var(--nf-border-strong)]',
         };
       case 'limited-resources':
         return {
           Icon: Info,
           classes:
-            'bg-amber-50 text-amber-900 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800',
+            'bg-[var(--nf-warning-bg)] text-[var(--nf-warning)] border-[var(--nf-warning-border)]',
         };
       case 'requires-review':
         return {
           Icon: AlertTriangle,
           classes:
-            'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800',
+            'bg-[var(--nf-danger-bg)] text-[var(--nf-danger)] border-[var(--nf-danger-border)]',
         };
       case 'not-evaluated':
       default:
         return {
           Icon: HelpCircle,
           classes:
-            'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+            'bg-[var(--nf-surface-muted)] text-[var(--nf-muted)] border-[var(--nf-border)]',
         };
     }
   };
@@ -458,184 +489,190 @@ export const GeneratorDetailView: React.FC<GeneratorDetailViewProps> = ({
         </Suspense>
       )}
 
-      {/* Back link + Hero */}
-      <div className="nf-container pt-8">
+      {/* Specification Header — single authoritative Title & Description */}
+      <div className="nf-container pt-7">
         <button
           type="button"
           onClick={() => onNavigate('generators')}
-          className="nf-btn-ghost inline-flex items-center gap-1.5 px-3 py-1.5 text-xs mb-6 cursor-pointer"
+          className="nf-btn-ghost inline-flex items-center gap-1.5 px-3 py-1.5 text-xs mb-5 cursor-pointer"
         >
-          <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+          <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-180" aria-hidden="true" />
           <span>{text.back}</span>
         </button>
 
-        <div className="nf-page-header text-center max-w-4xl mx-auto">
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--nf-accent-ink)]">
-            {meta.badge}
-          </p>
+        <header className="nf-page-header flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-[var(--nf-border)] pb-7">
+          <div className="space-y-3 max-w-4xl">
+            <h1 dir="auto" className="nf-animated-heading text-3xl sm:text-5xl font-bold tracking-tight leading-tight">
+              {localizedTitle}
+            </h1>
 
-          <h1 className="nf-animated-heading text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-tight">
-            {localizedTitle}
-          </h1>
+            <p dir="auto" className="text-sm sm:text-base text-[var(--nf-muted)] max-w-3xl leading-relaxed">
+              {localizedDescription}
+            </p>
 
-          <p className="text-sm sm:text-base text-[var(--nf-muted)] max-w-3xl mx-auto leading-relaxed">
-            {localizedDescription}
-          </p>
+            {meta.legalDisclaimer && (
+              <div
+                dir="auto"
+                className="mt-2 p-3 rounded-[var(--nf-radius-md)] inline-flex items-center gap-2 max-w-2xl text-xs border"
+                style={{
+                  backgroundColor: 'var(--nf-warning-bg)',
+                  borderColor: 'var(--nf-warning-border)',
+                  color: 'var(--nf-warning)',
+                }}
+              >
+                <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{meta.legalDisclaimer}</span>
+              </div>
+            )}
+          </div>
 
-          {meta.legalDisclaimer && (
-            <div
-              className="mt-3 p-3.5 rounded-xl flex items-center justify-center gap-2 max-w-xl mx-auto text-xs border"
-              style={{
-                backgroundColor: 'var(--nf-warning-bg)',
-                borderColor: 'var(--nf-warning-border)',
-                color: 'var(--nf-warning)',
-              }}
-            >
-              <ShieldAlert className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
-              <span>{meta.legalDisclaimer}</span>
-            </div>
-          )}
-        </div>
+          <div className="font-mono text-xs text-[var(--nf-subtle)] shrink-0">
+            /{generatorId}
+          </div>
+        </header>
       </div>
 
-      {/* Interactive Generator Card */}
+      {/* Unified Atelier Workbench (Hairline-Divided Zones, No Nested Box Soup) */}
       <section id="generator" className="nf-container">
-        <div className="nf-generator-panel nf-surface p-6 sm:p-8 space-y-6">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div>
-              <h2 className="nf-animated-heading text-xl sm:text-2xl font-black flex items-center gap-2">
-                <span aria-hidden="true">{meta.icon}</span>
-                <span>{localizedTitle}</span>
-              </h2>
-              <p className="text-xs sm:text-sm text-[var(--nf-muted)] mt-1">
-                {localizedDescription}
-              </p>
+        <div className="nf-generator-panel nf-surface rounded-[var(--nf-radius-card)] overflow-hidden">
+          {/* Controls Zone */}
+          <div className="p-5 sm:p-7">
+            <GeneratorControl
+              generatorId={generatorId}
+              style={selectedStyle}
+              onStyleChange={setSelectedStyle}
+              length={selectedLength}
+              onLengthChange={setSelectedLength}
+              format={selectedFormat}
+              onFormatChange={setSelectedFormat}
+              gender={selectedGender}
+              onGenderChange={setSelectedGender}
+              genLanguage={selectedGenLanguage}
+              onGenLanguageChange={setSelectedGenLanguage}
+              quantity={quantity}
+              onQuantityChange={setQuantity}
+              keyword={keyword}
+              onKeywordChange={setKeyword}
+              subcategoryId={subcategoryId}
+              onSubcategoryChange={handleSubcategoryChange}
+              n4ArchetypeId={n4ArchetypeId}
+              onN4ArchetypeChange={setN4ArchetypeId}
+              contextualParams={contextualParams}
+              onContextualParamsChange={setContextualParams}
+              generationMethod={generationMethod}
+              onGenerationMethodChange={setGenerationMethod}
+              onGenerate={handleGenerate}
+              isGenerating={isGenerating}
+            />
+          </div>
+
+          {/* Seed & Batch Actions Hairline Strip */}
+          <div className="border-t border-[var(--nf-border)] bg-[var(--nf-surface-muted)] px-5 sm:px-7 py-4 space-y-4">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
+              <div className="lg:col-span-6">
+                <label htmlFor="nameforge-seed" className="mb-1.5 block font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--nf-muted)]">
+                  {seedCopy.label}
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    id="nameforge-seed"
+                    type="text"
+                    value={seed}
+                    onChange={(event) => setSeed(event.target.value)}
+                    placeholder={seedCopy.placeholder}
+                    maxLength={120}
+                    className="nf-input min-w-0 flex-1 h-10 min-h-0 px-3 text-xs sm:text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setSeed(typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : Math.random().toString(36).slice(2, 12))}
+                    className="nf-btn-secondary px-3 py-1.5 text-xs shrink-0 cursor-pointer"
+                  >
+                    {seedCopy.newSeed}
+                  </button>
+                </div>
+                <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--nf-subtle)]">
+                  {seedCopy.help}
+                </p>
+              </div>
+
+              <div className="lg:col-span-6 flex flex-col sm:flex-row lg:flex-col xl:flex-row items-start sm:items-center lg:items-end xl:items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--nf-muted)] font-semibold">
+                  <span className="font-mono">{results.length} {text.proposals}</span>
+                  {keyword && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="text-[var(--nf-accent-ink)]">
+                        {text.inspired} “{keyword}”
+                      </span>
+                    </>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={handleCopyBatch}
+                    className="nf-btn-secondary py-1.5 px-3 text-xs flex items-center gap-1.5 cursor-pointer"
+                    title={text.copyAllTitle}
+                  >
+                    {batchCopied ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-[var(--nf-success)]" aria-hidden="true" />
+                        <span className="text-[var(--nf-success)]">{text.copiedBatch}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5 text-[var(--nf-subtle)]" aria-hidden="true" />
+                        <span>{text.copyBatch}</span>
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleExportBatchTXT}
+                    className="nf-btn-secondary py-1.5 px-2.5 text-xs flex items-center gap-1 cursor-pointer"
+                    title={text.exportTextTitle}
+                  >
+                    <Download className="w-3.5 h-3.5 text-[var(--nf-secondary-ink)]" aria-hidden="true" />
+                    <span>{exportFormat.txt}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleExportBatchCSV}
+                    className="nf-btn-secondary py-1.5 px-2.5 text-xs flex items-center gap-1 cursor-pointer"
+                    title={text.exportCsvTitle}
+                  >
+                    <Download className="w-3.5 h-3.5 text-[var(--nf-accent-ink)]" aria-hidden="true" />
+                    <span>{exportFormat.csv}</span>
+                  </button>
+
+                  {results.length > 0 && (
+                    <button
+                      type="button"
+                      data-testid="batch-compare-button"
+                      onClick={() => setShowCompareModal(true)}
+                      className="nf-btn-secondary py-1.5 px-3 text-xs flex items-center gap-1.5 cursor-pointer"
+                      title={intelLabels.comparison.batchCompareTitle}
+                    >
+                      <Scale className="w-3.5 h-3.5 text-[var(--nf-primary)]" aria-hidden="true" />
+                      <span>{intelLabels.comparison.openBatchCompare}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
           </div>
 
-          <GeneratorControl
-            generatorId={generatorId}
-            style={selectedStyle}
-            onStyleChange={setSelectedStyle}
-            length={selectedLength}
-            onLengthChange={setSelectedLength}
-            format={selectedFormat}
-            onFormatChange={setSelectedFormat}
-            gender={selectedGender}
-            onGenderChange={setSelectedGender}
-            genLanguage={selectedGenLanguage}
-            onGenLanguageChange={setSelectedGenLanguage}
-            quantity={quantity}
-            onQuantityChange={setQuantity}
-            keyword={keyword}
-            onKeywordChange={setKeyword}
-            onGenerate={handleGenerate}
-            isGenerating={isGenerating}
-          />
-
-          <div className="nf-panel p-4">
-            <label htmlFor="nameforge-seed" className="mb-2 block text-xs font-bold text-[var(--nf-ink)]">
-              {seedCopy.label}
-            </label>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <input
-                id="nameforge-seed"
-                type="text"
-                value={seed}
-                onChange={(event) => setSeed(event.target.value)}
-                placeholder={seedCopy.placeholder}
-                maxLength={120}
-                className="nf-input min-w-0 flex-1 px-3 text-sm"
-              />
-              <button
-                type="button"
-                onClick={() => setSeed(typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : Math.random().toString(36).slice(2, 12))}
-                className="nf-btn-secondary px-3.5 py-2 text-xs cursor-pointer"
-              >
-                {seedCopy.newSeed}
-              </button>
-            </div>
-            <p className="mt-2 text-xs leading-relaxed text-[var(--nf-subtle)]">
-              {seedCopy.help}
-            </p>
-          </div>
-
-          {/* Batch Actions Bar */}
-          <div className="nf-panel flex flex-col sm:flex-row items-center justify-between gap-3 p-3.5">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--nf-muted)] font-semibold">
-              <span>{results.length} {text.proposals}</span>
-              {keyword && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="text-[var(--nf-accent-ink)]">
-                    {text.inspired} “{keyword}”
-                  </span>
-                </>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2 flex-wrap">
-              <button
-                type="button"
-                onClick={handleCopyBatch}
-                className="nf-btn-secondary py-1.5 px-3 text-xs flex items-center gap-1.5 cursor-pointer"
-                title={text.copyAllTitle}
-              >
-                {batchCopied ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 text-[var(--nf-success)]" aria-hidden="true" />
-                    <span className="text-[var(--nf-success)]">{text.copiedBatch}</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5 text-[var(--nf-subtle)]" aria-hidden="true" />
-                    <span>{text.copyBatch}</span>
-                  </>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={handleExportBatchTXT}
-                className="nf-btn-secondary py-1.5 px-3 text-xs flex items-center gap-1 cursor-pointer"
-                title={text.exportTextTitle}
-              >
-                <Download className="w-3.5 h-3.5 text-[var(--nf-secondary-ink)]" aria-hidden="true" />
-                <span>{exportFormat.txt}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleExportBatchCSV}
-                className="nf-btn-secondary py-1.5 px-3 text-xs flex items-center gap-1 cursor-pointer"
-                title={text.exportCsvTitle}
-              >
-                <Download className="w-3.5 h-3.5 text-[var(--nf-accent-ink)]" aria-hidden="true" />
-                <span>{exportFormat.csv}</span>
-              </button>
-
-              {results.length > 0 && (
-                <button
-                  type="button"
-                  data-testid="batch-compare-button"
-                  onClick={() => setShowCompareModal(true)}
-                  className="nf-btn-secondary py-1.5 px-3 text-xs flex items-center gap-1.5 cursor-pointer"
-                  title={intelLabels.comparison.batchCompareTitle}
-                >
-                  <Scale className="w-3.5 h-3.5 text-[var(--nf-primary)]" aria-hidden="true" />
-                  <span>{intelLabels.comparison.openBatchCompare}</span>
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Language & Generator Compatibility Panel + Educational Disclosure */}
-          <div className="space-y-2.5">
+          {/* Language Compatibility Strip + Educational Disclosure */}
+          <div className="border-t border-[var(--nf-border)] px-5 sm:px-7 py-4 space-y-3">
             <aside
               data-testid="generator-compatibility-notice"
               role="note"
               aria-live="polite"
-              className="rounded-xl border p-4 text-xs sm:text-sm space-y-2.5"
+              className="rounded-[var(--nf-radius-md)] border p-3.5 text-xs sm:text-sm space-y-2"
               style={
                 compatibility.showNotice && compatibility.tone === 'warning'
                   ? {
@@ -651,14 +688,14 @@ export const GeneratorDetailView: React.FC<GeneratorDetailViewProps> = ({
               }
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 font-bold">
+                <div className="flex items-center gap-2 font-bold text-xs">
                   <Globe className="h-4 w-4 text-[var(--nf-accent-ink)] shrink-0" aria-hidden="true" />
                   <span>{enh.compatibility.heading}</span>
                 </div>
                 <span
-                  className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-0.5 text-xs font-bold ${badgeStyle.classes}`}
+                  className={`inline-flex items-center gap-1 rounded-[var(--nf-radius-sm)] border px-2 py-0.5 text-[11px] font-semibold ${badgeStyle.classes}`}
                 >
-                  <badgeStyle.Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <badgeStyle.Icon className="w-3 h-3 shrink-0" aria-hidden="true" />
                   <span>{assessment.badgeLabel}</span>
                 </span>
               </div>
@@ -681,7 +718,7 @@ export const GeneratorDetailView: React.FC<GeneratorDetailViewProps> = ({
                       : `${enh.compatibility.suitableLanguagesLabel}:`}
                   </span>
                   {quickLangsToShow.map((langCode) => {
-                    const langOption = GEN_LANGUAGES.find((item) => item.code === langCode);
+                    const langOption = getLocalizedGenLanguages(language).find((item) => item.code === langCode);
                     const isCurrent = selectedGenLanguage === langCode;
                     return (
                       <button
@@ -689,7 +726,7 @@ export const GeneratorDetailView: React.FC<GeneratorDetailViewProps> = ({
                         type="button"
                         onClick={() => setSelectedGenLanguage(langCode)}
                         aria-pressed={isCurrent}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                        className={`px-2.5 py-1 rounded-[var(--nf-radius-sm)] text-xs font-semibold border transition cursor-pointer ${
                           isCurrent
                             ? 'bg-[var(--nf-primary)] text-[var(--nf-primary-ink)] border-[var(--nf-primary)]'
                             : 'bg-[var(--nf-surface)] text-[var(--nf-ink)] border-[var(--nf-border)] hover:border-[var(--nf-primary)]'
@@ -705,9 +742,9 @@ export const GeneratorDetailView: React.FC<GeneratorDetailViewProps> = ({
 
             <details
               data-testid="why-language-matters-panel"
-              className="nf-panel p-4 group text-start"
+              className="group text-start"
             >
-              <summary className="list-none flex items-center justify-between gap-3 cursor-pointer text-xs sm:text-sm font-bold text-[var(--nf-ink)]">
+              <summary className="list-none flex items-center justify-between gap-3 cursor-pointer py-1.5 text-xs font-semibold text-[var(--nf-muted)] hover:text-[var(--nf-ink)] transition">
                 <span className="inline-flex items-center gap-2">
                   <Info className="w-4 h-4 text-[var(--nf-accent-ink)] shrink-0" aria-hidden="true" />
                   <span>{enh.compatibility.whyTitle}</span>
@@ -725,7 +762,7 @@ export const GeneratorDetailView: React.FC<GeneratorDetailViewProps> = ({
                   {enh.compatibility.whyPoints.map((pt, idx) => (
                     <div
                       key={idx}
-                      className="rounded-xl border border-[var(--nf-border)] bg-[var(--nf-surface)] p-3 space-y-1"
+                      className="rounded-[var(--nf-radius-md)] border border-[var(--nf-border)] bg-[var(--nf-surface-muted)] p-3 space-y-1"
                     >
                       <p className="font-bold text-[var(--nf-ink)]">{pt.title}</p>
                       <p>{pt.body}</p>
@@ -734,7 +771,7 @@ export const GeneratorDetailView: React.FC<GeneratorDetailViewProps> = ({
                 </div>
 
                 {/* Generator Compatibility Profile Metadata */}
-                <div className="rounded-xl border border-[var(--nf-border)] bg-[var(--nf-surface)] p-3.5 space-y-2">
+                <div className="rounded-[var(--nf-radius-md)] border border-[var(--nf-border)] bg-[var(--nf-surface-muted)] p-3.5 space-y-2">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <div>
                       <span className="font-bold text-[var(--nf-ink)]">{enh.compatibility.generatorLabel}: </span>
@@ -788,50 +825,53 @@ export const GeneratorDetailView: React.FC<GeneratorDetailViewProps> = ({
               </div>
             </details>
           </div>
+        </div>
+      </section>
 
-          {/* Results Grid */}
-          <div className="nf-results-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
-            {results.map((item) => (
-              <NameCard
-                key={item.name}
-                item={item}
-                batchNames={results.map((r) => r.name)}
-                generationLanguage={selectedGenLanguage}
-                onOpenNote={(name, genId, st) =>
-                  setNoteModalData({ name, generatorId: genId, style: st })
-                }
-                onDataChange={refreshCategoryTopRated}
-              />
-            ))}
-          </div>
+      {/* Results Specimen Grid (Unboxed Directly On Canvas For Crisp Breathing Room) */}
+      <section className="nf-container space-y-5">
+        <div className="nf-results-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
+          {results.map((item) => (
+            <NameCard
+              key={item.name}
+              item={item}
+              batchNames={results.map((r) => r.name)}
+              generationLanguage={selectedGenLanguage}
+              onOpenNote={(name, genId, st) =>
+                setNoteModalData({ name, generatorId: genId, style: st })
+              }
+              onOpenAnalysis={setInspectedBatchItem}
+              onDataChange={refreshCategoryTopRated}
+            />
+          ))}
+        </div>
 
-          <div className="text-center pt-2 text-xs text-[var(--nf-subtle)]">
-            {text.tip}{' '}
-            <kbd className="px-1.5 py-0.5 rounded bg-[var(--nf-surface-muted)] text-[var(--nf-ink)] font-mono text-[11px] border border-[var(--nf-border)]">
-              G
-            </kbd>{' '}
-            {text.tipEnd}
-          </div>
+        <div className="text-center pt-1 text-xs text-[var(--nf-subtle)]">
+          {text.tip}{' '}
+          <kbd className="px-1.5 py-0.5 rounded-[var(--nf-radius-sm)] bg-[var(--nf-surface)] text-[var(--nf-ink)] font-mono text-[11px] border border-[var(--nf-border)]">
+            G
+          </kbd>{' '}
+          {text.tipEnd}
         </div>
       </section>
 
       {/* Category-Specific Top Rated Leaderboard */}
       <section className="nf-container">
-        <div className="nf-surface p-6 sm:p-8 space-y-6">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-[var(--nf-border)] pb-4">
+        <div className="border-t border-[var(--nf-border)] pt-10 space-y-6">
+          <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4">
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-[var(--nf-warning)] mb-1 flex items-center gap-1.5">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--nf-warning)] mb-1 flex items-center gap-1.5">
                 <Award className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{text.leaderboard} · {localizedShortTitle}</span>
               </p>
-              <h2 className="nf-animated-heading text-xl sm:text-2xl font-black tracking-tight">
+              <h2 className="nf-animated-heading text-xl sm:text-3xl font-bold tracking-tight">
                 {text.bestNames} ({localizedShortTitle})
               </h2>
-              <p className="text-xs text-[var(--nf-muted)] mt-1">
+              <p className="text-xs sm:text-sm text-[var(--nf-muted)] mt-1">
                 {text.leaderboardDesc}
               </p>
             </div>
-            <div className="text-xs text-[var(--nf-muted)] font-semibold">
+            <div className="font-mono text-xs text-[var(--nf-muted)] font-semibold">
               {categoryTopRated.length} {text.ratedCount}
             </div>
           </div>
@@ -841,11 +881,11 @@ export const GeneratorDetailView: React.FC<GeneratorDetailViewProps> = ({
               {categoryTopRated.map((item) => (
                 <div
                   key={item.id}
-                  className="nf-panel p-4 flex flex-col justify-between transition hover:border-[var(--nf-border-strong)]"
+                  className="nf-surface p-4 rounded-[var(--nf-radius-md)] flex flex-col justify-between transition hover:border-[var(--nf-border-strong)]"
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-2 text-xs">
-                      <span className="font-bold text-[var(--nf-warning)] flex items-center gap-1">
+                      <span className="font-mono font-bold text-[var(--nf-warning)] flex items-center gap-1">
                         <Star className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
                         <span>{item.rating || 5}/5 {text.stars}</span>
                       </span>
@@ -853,7 +893,12 @@ export const GeneratorDetailView: React.FC<GeneratorDetailViewProps> = ({
                         {getLocalizedStyleLabel(item.style, language, generatorId)}
                       </span>
                     </div>
-                    <h3 className="text-base font-extrabold text-[var(--nf-ink)] tracking-tight">{item.name}</h3>
+                    <h3
+                      className="text-lg font-bold text-[var(--nf-ink)] tracking-tight"
+                      style={{ fontFamily: 'var(--nf-font-display)' }}
+                    >
+                      {item.name}
+                    </h3>
                     {item.note && (
                       <p className="text-xs text-[var(--nf-muted)] mt-1 line-clamp-2 italic">
                         “{item.note}”
@@ -862,7 +907,7 @@ export const GeneratorDetailView: React.FC<GeneratorDetailViewProps> = ({
                   </div>
 
                   <div className="pt-3 mt-3 border-t border-[var(--nf-border)] flex items-center justify-between">
-                    <span className="text-[11px] text-[var(--nf-subtle)]">
+                    <span className="font-mono text-[11px] text-[var(--nf-subtle)]">
                       {new Date(item.createdAt).toLocaleDateString(language)}
                     </span>
                     <button
@@ -887,51 +932,63 @@ export const GeneratorDetailView: React.FC<GeneratorDetailViewProps> = ({
               ))}
             </div>
           ) : (
-            <div className="py-8 px-4 text-center max-w-md mx-auto space-y-2">
-              <div className="w-10 h-10 rounded-xl bg-[var(--nf-warning-bg)] border border-[var(--nf-warning-border)] text-[var(--nf-warning)] mx-auto flex items-center justify-center">
-                <Star className="w-5 h-5" aria-hidden="true" />
+            <div className="nf-surface p-5 rounded-[var(--nf-radius-md)] flex flex-col sm:flex-row items-start sm:items-center gap-4">
+              <Star className="w-5 h-5 text-[var(--nf-warning)] shrink-0" aria-hidden="true" />
+              <div>
+                <h3 className="text-sm font-bold text-[var(--nf-ink)]">{text.noRatings} {localizedShortTitle}</h3>
+                <p className="text-xs text-[var(--nf-muted)] leading-relaxed mt-0.5">
+                  {text.noRatingsDesc}
+                </p>
               </div>
-              <h3 className="text-sm font-bold text-[var(--nf-ink)]">{text.noRatings} {localizedShortTitle}</h3>
-              <p className="text-xs text-[var(--nf-muted)] leading-relaxed">
-                {text.noRatingsDesc}
-              </p>
             </div>
           )}
         </div>
       </section>
 
-      {/* Guidance Section */}
-      <section className="nf-reading-container">
-        <div className="nf-surface p-6 sm:p-8 space-y-6">
-          <h2 className="nf-animated-heading text-xl sm:text-2xl font-black">
-            {meta.guideTitle}
-          </h2>
-          <div className="space-y-4">
+      {/* Editorial Guidance + Category Traits */}
+      <section className="nf-container">
+        <div className="border-t border-[var(--nf-border)] pt-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div className="lg:col-span-5 space-y-2">
+            <h2 className="nf-animated-heading text-2xl sm:text-3xl font-bold tracking-tight">
+              {meta.guideTitle}
+            </h2>
+          </div>
+          <div className="lg:col-span-7 divide-y divide-[var(--nf-border)] border-y border-[var(--nf-border)]">
             {meta.guide.map((step, idx) => (
-              <div key={idx} className="space-y-1">
-                <h3 className="text-sm font-bold text-[var(--nf-accent-ink)]">{step.h}</h3>
-                <p className="text-xs sm:text-sm text-[var(--nf-muted)] leading-relaxed">{step.p}</p>
+              <div key={idx} className="py-4 flex items-start gap-4">
+                <span className="font-mono text-xs font-bold text-[var(--nf-accent-ink)] pt-0.5 shrink-0">
+                  {String(idx + 1).padStart(2, '0')}
+                </span>
+                <div className="space-y-1">
+                  <h3 className="text-sm font-bold text-[var(--nf-ink)]">{step.h}</h3>
+                  <p className="text-xs sm:text-sm text-[var(--nf-muted)] leading-relaxed">{step.p}</p>
+                </div>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Category Cards Section */}
+      {/* Category Feature Cards */}
       <section className="nf-container">
-        <h2 className="nf-animated-heading text-xl sm:text-2xl font-black text-center mb-8">
+        <h2 className="nf-animated-heading text-xl sm:text-3xl font-bold mb-6">
           {meta.cardsTitle}
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {meta.cards.map((card, idx) => (
             <div
               key={idx}
-              className="nf-surface p-6 transition-all flex flex-col justify-between"
+              className="nf-surface p-6 rounded-[var(--nf-radius-md)] flex flex-col justify-between"
             >
               <div>
-                <span className="text-3xl mb-3 block" aria-hidden="true">{card.icon}</span>
+                <span
+                  className="w-9 h-9 mb-3 rounded-[var(--nf-radius-control)] border border-[var(--nf-border)] bg-[var(--nf-surface-muted)] flex items-center justify-center text-[var(--nf-accent-ink)]"
+                  aria-hidden="true"
+                >
+                  <GeneratorGlyph id={generatorId} category={meta.category} className="w-4 h-4" />
+                </span>
                 <h3 className="text-base font-bold text-[var(--nf-ink)] mb-2">{card.h}</h3>
-                <p className="text-xs text-[var(--nf-muted)] leading-relaxed">{card.p}</p>
+                <p className="text-xs sm:text-sm text-[var(--nf-muted)] leading-relaxed">{card.p}</p>
               </div>
             </div>
           ))}
@@ -940,26 +997,26 @@ export const GeneratorDetailView: React.FC<GeneratorDetailViewProps> = ({
 
       {/* Advantages vs Limits */}
       {(meta.advantages || meta.limits) && (
-        <section className="nf-reading-container">
+        <section className="nf-container">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             {meta.advantages && (
               <div
-                className="p-5 rounded-2xl border"
+                className="p-5 sm:p-6 rounded-[var(--nf-radius-md)] border"
                 style={{
                   backgroundColor: 'var(--nf-success-bg)',
                   borderColor: 'var(--nf-success-border)',
                 }}
               >
                 <h3
-                  className="text-xs font-bold uppercase tracking-wider mb-2.5 flex items-center gap-1.5"
+                  className="font-mono text-xs font-bold uppercase tracking-wider mb-3 flex items-center gap-1.5"
                   style={{ color: 'var(--nf-success)' }}
                 >
                   <Check className="w-4 h-4" aria-hidden="true" />
                   <span>{text.advantages}</span>
                 </h3>
-                <ul className="space-y-1.5 text-xs text-[var(--nf-ink)]">
+                <ul className="space-y-2 text-xs sm:text-sm text-[var(--nf-ink)]">
                   {meta.advantages.map((adv, idx) => (
-                    <li key={idx} className="flex items-start gap-1.5">
+                    <li key={idx} className="flex items-start gap-2">
                       <span style={{ color: 'var(--nf-success)' }} aria-hidden="true">•</span>
                       <span>{adv}</span>
                     </li>
@@ -970,22 +1027,22 @@ export const GeneratorDetailView: React.FC<GeneratorDetailViewProps> = ({
 
             {meta.limits && (
               <div
-                className="p-5 rounded-2xl border"
+                className="p-5 sm:p-6 rounded-[var(--nf-radius-md)] border"
                 style={{
                   backgroundColor: 'var(--nf-warning-bg)',
                   borderColor: 'var(--nf-warning-border)',
                 }}
               >
                 <h3
-                  className="text-xs font-bold uppercase tracking-wider mb-2.5 flex items-center gap-1.5"
+                  className="font-mono text-xs font-bold uppercase tracking-wider mb-3 flex items-center gap-1.5"
                   style={{ color: 'var(--nf-warning)' }}
                 >
                   <ShieldAlert className="w-4 h-4" aria-hidden="true" />
                   <span>{text.limits}</span>
                 </h3>
-                <ul className="space-y-1.5 text-xs text-[var(--nf-ink)]">
+                <ul className="space-y-2 text-xs sm:text-sm text-[var(--nf-ink)]">
                   {meta.limits.map((lim, idx) => (
-                    <li key={idx} className="flex items-start gap-1.5">
+                    <li key={idx} className="flex items-start gap-2">
                       <span style={{ color: 'var(--nf-warning)' }} aria-hidden="true">•</span>
                       <span>{lim}</span>
                     </li>
@@ -1000,17 +1057,17 @@ export const GeneratorDetailView: React.FC<GeneratorDetailViewProps> = ({
       {/* FAQ specific to category */}
       {meta.faq && meta.faq.length > 0 && (
         <section className="nf-reading-container">
-          <h2 className="nf-animated-heading text-xl sm:text-2xl font-black text-center mb-6">
+          <h2 className="nf-animated-heading text-xl sm:text-3xl font-bold mb-6">
             {meta.faqTitle}
           </h2>
-          <div className="space-y-3">
+          <div className="divide-y divide-[var(--nf-border)] border-y border-[var(--nf-border)]">
             {meta.faq.map((item, idx) => (
-              <details key={idx} className="nf-surface p-5 group">
-                <summary className="list-none flex items-center justify-between gap-3 cursor-pointer text-sm font-bold text-[var(--nf-ink)]">
+              <details key={idx} className="py-4 group">
+                <summary className="list-none flex items-center justify-between gap-3 cursor-pointer text-sm sm:text-base font-bold text-[var(--nf-ink)]">
                   <span>{item.q}</span>
                   <ChevronDown className="w-4 h-4 text-[var(--nf-subtle)] transition-transform group-open:rotate-180 shrink-0" aria-hidden="true" />
                 </summary>
-                <p className="mt-3 pt-3 border-t border-[var(--nf-border)] text-xs text-[var(--nf-muted)] leading-relaxed">
+                <p className="mt-3 text-xs sm:text-sm text-[var(--nf-muted)] leading-relaxed">
                   {item.a}
                 </p>
               </details>
@@ -1020,11 +1077,11 @@ export const GeneratorDetailView: React.FC<GeneratorDetailViewProps> = ({
       )}
 
       {/* Other generators switcher */}
-      <section className="nf-container pt-6 border-t border-[var(--nf-border)]">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--nf-subtle)] mb-4 text-center">
+      <section className="nf-container pt-8 border-t border-[var(--nf-border)]">
+        <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--nf-subtle)] mb-4">
           {text.explore}
         </h3>
-        <div className="flex flex-wrap items-center justify-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {ALL_GENERATORS_LIST.filter((g) => g.id !== generatorId).slice(0, 10).map((g) => (
             <button
               key={g.id}
@@ -1032,7 +1089,7 @@ export const GeneratorDetailView: React.FC<GeneratorDetailViewProps> = ({
               onClick={() => onNavigate('generator-detail', g.id)}
               className="nf-btn-secondary py-1.5 px-3 text-xs flex items-center gap-1.5 cursor-pointer"
             >
-              <span aria-hidden="true">{g.icon}</span>
+              <GeneratorGlyph id={g.id} category={g.category} className="w-3.5 h-3.5 shrink-0 text-[var(--nf-accent-ink)]" />
               <span>{getLocalizedGeneratorShortTitle(g.id, language, g.shortTitle)}</span>
             </button>
           ))}

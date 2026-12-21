@@ -5,6 +5,7 @@ import { createCollection, updateCollection } from '../services/storage';
 import { NamedCollection } from '../types';
 import { getAppSettings } from '../services/settings';
 import { getCollectionModalLabels } from '../i18n/collectionModal';
+import { getTextDirection } from '../utils/locale';
 
 interface CollectionModalProps {
   collection?: NamedCollection | null;
@@ -13,13 +14,13 @@ interface CollectionModalProps {
 }
 
 const COLOR_OPTIONS = [
-  '#8b5cf6', // Purple
-  '#06b6d4', // Cyan
-  '#ec4899', // Pink
-  '#eab308', // Amber
-  '#10b981', // Emerald
-  '#3b82f6', // Blue
-  '#f97316', // Orange
+  '#1e3a5f', // Mineral Indigo
+  '#b44d25', // Burnished Copper
+  '#155956', // Deep Viridian
+  '#6d3b6e', // Archival Plum
+  '#9a6715', // Foundry Brass
+  '#2f5e4e', // Sage Laurel
+  '#3f4d63', // Slate Ink
 ];
 
 export const CollectionModal: React.FC<CollectionModalProps> = ({
@@ -31,9 +32,10 @@ export const CollectionModal: React.FC<CollectionModalProps> = ({
   const modalRef = useModalFocus<HTMLDivElement>();
   const [name, setName] = useState(collection?.name || '');
   const [description, setDescription] = useState(collection?.description || '');
-  const [color, setColor] = useState(collection?.color || '#8b5cf6');
+  const [color, setColor] = useState(collection?.color || '#1e3a5f');
   const [success, setSuccess] = useState(false);
-  const t = getCollectionModalLabels(getAppSettings().language);
+  const language = getAppSettings().language;
+  const t = getCollectionModalLabels(language);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,40 +55,46 @@ export const CollectionModal: React.FC<CollectionModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 dark:bg-black/75 backdrop-blur-sm animate-fade-in">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm animate-fade-in">
       <div
         ref={modalRef}
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="collection-modal-title"
-        className="w-full max-w-md bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-2xl p-6 shadow-2xl relative text-start text-slate-900 dark:text-slate-100"
+        dir={getTextDirection(language)}
+        lang={language}
+        className="w-full max-w-md bg-[var(--nf-surface)] border border-[var(--nf-border-strong)] rounded-2xl p-6 shadow-2xl relative text-start text-[var(--nf-ink)]"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           onClick={onClose}
-          className="absolute top-4 end-4 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white p-1 rounded-lg transition cursor-pointer"
+          className="absolute top-4 end-4 text-[var(--nf-muted)] hover:text-[var(--nf-ink)] p-1.5 rounded-lg hover:bg-[var(--nf-surface-muted)] transition cursor-pointer"
           aria-label={t.close}
         >
           <X className="w-5 h-5" />
         </button>
 
         <div className="flex items-center gap-2.5 mb-2">
-          <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-violet-500/20 text-blue-700 dark:text-violet-300 flex items-center justify-center">
-            <FolderPlus className="w-4 h-4" />
+          <div className="w-8 h-8 rounded-lg border border-[var(--nf-border)] bg-[var(--nf-surface-muted)] text-[var(--nf-accent-ink)] flex items-center justify-center">
+            <FolderPlus className="w-4 h-4" aria-hidden="true" />
           </div>
-          <h3 id="collection-modal-title" className="text-base font-bold text-slate-950 dark:text-white">
+          <h3
+            id="collection-modal-title"
+            className="text-lg font-bold text-[var(--nf-ink)]"
+            style={{ fontFamily: 'var(--nf-font-display)' }}
+          >
             {collection ? t.titleEdit : t.titleNew}
           </h3>
         </div>
 
-        <p className="text-xs text-slate-600 dark:text-slate-400 mb-5">
+        <p className="text-xs text-[var(--nf-muted)] mb-5 leading-relaxed">
           {t.intro}
         </p>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-violet-300 mb-1.5">
+            <label className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--nf-subtle)] mb-1.5">
               {t.nameLabel}
             </label>
             <input
@@ -101,7 +109,7 @@ export const CollectionModal: React.FC<CollectionModalProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-violet-300 mb-1.5">
+            <label className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--nf-subtle)] mb-1.5">
               {t.descriptionLabel}
             </label>
             <textarea
@@ -114,7 +122,7 @@ export const CollectionModal: React.FC<CollectionModalProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-violet-300 mb-1.5">
+            <label className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--nf-subtle)] mb-2">
               {t.colorLabel}
             </label>
             <div className="flex items-center gap-2.5">
@@ -126,8 +134,10 @@ export const CollectionModal: React.FC<CollectionModalProps> = ({
                   style={{ backgroundColor: c }}
                   aria-label={`${t.colorLabel}: ${c}`}
                   aria-pressed={color === c}
-                  className={`w-7 h-7 rounded-full transition transform cursor-pointer ${
-                    color === c ? 'scale-125 ring-2 ring-slate-900 dark:ring-white shadow-lg' : 'opacity-75 hover:opacity-100'
+                  className={`w-7 h-7 rounded-lg transition transform cursor-pointer ${
+                    color === c
+                      ? 'scale-110 ring-2 ring-[var(--nf-ink)] ring-offset-2 ring-offset-[var(--nf-surface)]'
+                      : 'opacity-75 hover:opacity-100'
                   }`}
                 />
               ))}
@@ -148,7 +158,7 @@ export const CollectionModal: React.FC<CollectionModalProps> = ({
             >
               {success ? (
                 <>
-                  <Check className="w-3.5 h-3.5" />
+                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>{t.saved}</span>
                 </>
               ) : (

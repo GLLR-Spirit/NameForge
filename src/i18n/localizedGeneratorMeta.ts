@@ -1,5 +1,5 @@
 import type { GeneratorMeta, LanguageCode } from '../types';
-import { canonicalLanguage } from './addedLanguages';
+import { canonicalLanguage } from './localeRegistry';
 
 type EditorialCopy = {
   badge: string; title: string; subtitle: string; guideTitle: string;
@@ -73,12 +73,14 @@ const LEGAL_DISCLAIMER: Record<string, string> = {
 };
 
 export function hasLocalizedEditorialMeta(generatorId: string, language: LanguageCode): boolean {
-  return Boolean(COPY[canonicalLanguage(language)]);
+  const code = canonicalLanguage(language);
+  return Boolean(COPY[code]);
 }
 
 export function getLocalizedEditorialMeta(meta: GeneratorMeta, language: LanguageCode, subject: string): GeneratorMeta {
   const code = canonicalLanguage(language);
   const copy = COPY[code] || COPY.en;
+  const disclaimer = LEGAL_DISCLAIMER[code] || LEGAL_DISCLAIMER.en;
   return {
     ...meta,
     badge: copy.badge,
@@ -87,12 +89,12 @@ export function getLocalizedEditorialMeta(meta: GeneratorMeta, language: Languag
     guideTitle: copy.guideTitle,
     guide: copy.steps,
     cardsTitle: copy.cardsTitle,
-    cards: copy.cards.map((card, index) => ({ icon: meta.cards[index]?.icon || ['💡','✨','🚀'][index], ...card })),
+    cards: copy.cards.map((card) => ({ icon: '', ...card })),
     faqTitle: copy.faqTitle,
     faq: [{ q: copy.faqQ, a: copy.faqA }],
     advantages: copy.advantages,
     limits: copy.limits,
     footer: copy.footer,
-    ...(meta.legalDisclaimer ? { legalDisclaimer: LEGAL_DISCLAIMER[code] || LEGAL_DISCLAIMER.en } : {}),
+    ...(meta.legalDisclaimer ? { legalDisclaimer: disclaimer } : {}),
   };
 }
