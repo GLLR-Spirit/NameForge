@@ -40,19 +40,20 @@ test('a catalog category produces deterministic, non-empty multilingual names', 
   assert.equal(new Set(first.items.map((item) => item.name.toLocaleLowerCase())).size, first.items.length);
 });
 
-test('catalog generation accepts a non-Latin language profile', async () => {
+test('catalog generation returns names in all 16 supported language profiles', async () => {
   const categories = await loadAllCatalogCategories();
   const category = categories.find((item) => item.id === 'fan-high-fantasy-heroes');
   assert.ok(category);
 
-  const batch = generateCatalogCategoryNames(category, {
-    language: 'ja',
-    quantity: 3,
-    seed: 'catalog-japanese-regression',
-  });
-
-  assert.ok(batch.items.length > 0);
-  assert.ok(batch.items.every((item) => item.name.trim().length > 0));
+  for (const language of CATALOG_GENERATION_LANGUAGES) {
+    const batch = generateCatalogCategoryNames(category, {
+      language,
+      quantity: 2,
+      seed: `catalog-language-regression-${language}`,
+    });
+    assert.ok(batch.items.length > 0, `no names generated for language ${language}`);
+    assert.ok(batch.items.every((item) => item.name.trim().length > 0), `empty name for ${language}`);
+  }
 });
 
 test('catalog metadata resolves only valid contextual options for each category', async () => {
