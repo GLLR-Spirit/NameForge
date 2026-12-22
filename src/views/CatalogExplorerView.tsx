@@ -1139,7 +1139,7 @@ export const CatalogExplorerView: React.FC<CatalogExplorerViewProps> = ({
                 {catalogBatch && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {catalogBatch.items.map((item, index) => (
-                      <div key={`${catalogBatch.categoryId}-${index}-${item.name}`} className="border border-[var(--nf-border)] bg-[var(--nf-surface)] px-3 py-2.5">
+                      <div key={`${activeCategory.id}-${index}-${item.name}`} className="border border-[var(--nf-border)] bg-[var(--nf-surface)] px-3 py-2.5">
                         <div className="text-sm font-semibold text-[var(--nf-ink)]">{item.name}</div>
                         <p className="mt-1 text-[11px] leading-relaxed text-[var(--nf-muted)]">{item.explanation.meaning || item.explanation.composition}</p>
                       </div>
