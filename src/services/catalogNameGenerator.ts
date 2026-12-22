@@ -1,5 +1,5 @@
 import type { CatalogCategory } from '../data/catalog/catalogTypes';
-import { getSubcategoryProfiles, generateNextGenNames, type EngineBatchResult } from '../engine';
+import { getContextualParamSchemaForGenerator, getSubcategoryProfiles, generateNextGenNames, type ContextualParams, type EngineBatchResult } from '../engine';
 
 export const CATALOG_GENERATION_LANGUAGES = [
   'en', 'fr', 'es', 'de', 'pt', 'ja', 'zh', 'ko',
@@ -66,6 +66,50 @@ export function resolveCatalogSubcategoryId(category: CatalogCategory, generator
   return bestId;
 }
 
+/**
+ * Convert a catalog entry's editorial metadata into the existing engine's
+ * contextual controls. Only options with a real lexical match are selected;
+ * this avoids injecting arbitrary themes into unrelated categories.
+ */
+export function resolveCatalogContextualParams(category: CatalogCategory, generatorId: string): ContextualParams {
+  const schema = getContextualParamSchemaForGenerator(generatorId);
+  const source = new Set([
+    ...tokenize(category.name),
+    ...tokenize(category.name_en),
+    ...tokenize(category.description),
+    ...tokenize(category.description_en),
+    ...category.tags.flatMap(tokenize),
+    ...category.name_types.flatMap(tokenize),
+    ...category.name_types_en.flatMap(tokenize),
+    ...category.seo_keywords.flatMap(tokenize),
+    ...category.generator_ideas.flatMap(tokenize),
+    ...category.generator_ideas_en.flatMap(tokenize),
+  ]);
+
+  const params: ContextualParams = {};
+  for (const definition of schema.params) {
+    let bestValue: string | undefined;
+    let bestScore = 0;
+    for (const option of definition.options) {
+      if (option.value === 'any') continue;
+      const optionTokens = new Set([
+        ...tokenize(option.labelFr),
+        ...tokenize(option.labelEn),
+      ]);
+      let score = 0;
+      for (const token of optionTokens) {
+        if (source.has(token)) score += token.length >= 6 ? 3 : 1;
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestValue = option.value;
+      }
+    }
+    if (bestValue) params[definition.id] = bestValue;
+  }
+  return params;
+}
+
 function seededRandom(seedText: string): () => number {
   let state = 2166136261;
   for (const char of seedText) {
@@ -100,7 +144,7 @@ export function generateCatalogCategoryNames(
 
   const quantity = Math.max(1, Math.min(30, Math.floor(options.quantity ?? 9)));
   const seed = String(options.seed ?? 'nameforge-catalog-v1');
-  const subcategoryId = resolveCatalogSubcategoryId(category, generatorId);
+  const subcategoryId = resolveCatalogSubcategoryId(category, generatorId);\n  const contextualParams = resolveCatalogContextualParams(category, generatorId);
 
   return generateNextGenNames({
     generatorId,
