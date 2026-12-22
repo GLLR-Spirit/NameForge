@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadAllCatalogCategories } from '../data/catalog/catalogDataLoader';
-import { CATALOG_GENERATION_LANGUAGES, generateCatalogCategoryNames } from '../services/catalogNameGenerator';
+import { CATALOG_GENERATION_LANGUAGES, generateCatalogCategoryNames, resolveCatalogContextualParams } from '../services/catalogNameGenerator';
 
 test('catalog generation supports all 16 official language profiles', () => {
   assert.equal(CATALOG_GENERATION_LANGUAGES.length, 16);
@@ -53,4 +53,17 @@ test('catalog generation accepts a non-Latin language profile', async () => {
 
   assert.ok(batch.items.length > 0);
   assert.ok(batch.items.every((item) => item.name.trim().length > 0));
+});
+
+test('catalog metadata resolves only valid contextual options for each category', async () => {
+  const categories = await loadAllCatalogCategories();
+  for (const category of categories) {
+    const generatorId = category.linkedGeneratorId ?? category.nearestGeneratorId;
+    assert.ok(generatorId, `missing engine mapping for ${category.id}`);
+    const params = resolveCatalogContextualParams(category, generatorId);
+    assert.ok(params && typeof params === 'object');
+    for (const [paramId, value] of Object.entries(params)) {
+      assert.ok(value.length > 0, `empty contextual value for ${category.id}:${paramId}`);
+    }
+  }
 });
