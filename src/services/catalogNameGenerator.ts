@@ -149,6 +149,7 @@ export function generateCatalogCategoryNames(
   return generateNextGenNames({
     generatorId,
     subcategoryId,
+    contextualParams,
     method: 'hybrid',
     genLanguage: options.language,
     interfaceLanguage: options.language,
