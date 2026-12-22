@@ -26,11 +26,6 @@ function tokenize(value: string): string[] {
     .filter((token) => token.length >= 3);
 }
 
-/**
- * Pick the closest existing N3 sub-profile using the catalog's own editorial
- * vocabulary. This lets a catalog entry inherit a specialized profile instead
- * of falling back to a generic generator whenever a matching profile exists.
- */
 export function resolveCatalogSubcategoryId(category: CatalogCategory, generatorId: string): string | undefined {
   const profiles = getSubcategoryProfiles(generatorId);
   if (!profiles.length) return undefined;
@@ -62,15 +57,9 @@ export function resolveCatalogSubcategoryId(category: CatalogCategory, generator
       bestId = profile.id;
     }
   }
-
   return bestId;
 }
 
-/**
- * Convert a catalog entry's editorial metadata into the existing engine's
- * contextual controls. Only options with a real lexical match are selected;
- * this avoids injecting arbitrary themes into unrelated categories.
- */
 export function resolveCatalogContextualParams(category: CatalogCategory, generatorId: string): ContextualParams {
   const schema = getContextualParamSchemaForGenerator(generatorId);
   const source = new Set([
@@ -125,14 +114,6 @@ function seededRandom(seedText: string): () => number {
   };
 }
 
-/**
- * Generate names for any of the 3,500 catalog entries.
- *
- * A catalog item uses its explicitly linked generator or nearest generator as
- * the linguistic base, then selects the closest matching N3 sub-profile from
- * its own name types, tags and keywords. A category/language-specific seed
- * keeps batches reproducible without making every catalog item identical.
- */
 export function generateCatalogCategoryNames(
   category: CatalogCategory,
   options: CatalogGenerationOptions
@@ -144,7 +125,8 @@ export function generateCatalogCategoryNames(
 
   const quantity = Math.max(1, Math.min(30, Math.floor(options.quantity ?? 9)));
   const seed = String(options.seed ?? 'nameforge-catalog-v1');
-  const subcategoryId = resolveCatalogSubcategoryId(category, generatorId);\n  const contextualParams = resolveCatalogContextualParams(category, generatorId);
+  const subcategoryId = resolveCatalogSubcategoryId(category, generatorId);
+  const contextualParams = resolveCatalogContextualParams(category, generatorId);
 
   return generateNextGenNames({
     generatorId,
@@ -156,7 +138,7 @@ export function generateCatalogCategoryNames(
     length: options.length ?? 'medium',
     format: options.format ?? 'title',
     quantity,
-    rng: seededRandom(`${category.id}| ${options.language} | ${seed}`),
+    rng: seededRandom(`${category.id}|${options.language}|${seed}`),
     recentNames: options.recentNames ?? [],
   });
 }
