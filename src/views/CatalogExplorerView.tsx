@@ -1141,7 +1141,7 @@ export const CatalogExplorerView: React.FC<CatalogExplorerViewProps> = ({
                     {catalogBatch.items.map((item, index) => (
                       <div key={`${catalogBatch.categoryId}-${index}-${item.name}`} className="border border-[var(--nf-border)] bg-[var(--nf-surface)] px-3 py-2.5">
                         <div className="text-sm font-semibold text-[var(--nf-ink)]">{item.name}</div>
-                        <p className="mt-1 text-[11px] leading-relaxed text-[var(--nf-muted)]">{item.explanation.summary}</p>
+                        <p className="mt-1 text-[11px] leading-relaxed text-[var(--nf-muted)]">{item.explanation.meaning || item.explanation.composition}</p>
                       </div>
                     ))}
                     {catalogBatch.items.length === 0 && (
