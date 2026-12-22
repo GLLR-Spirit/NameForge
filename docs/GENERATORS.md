@@ -37,7 +37,7 @@ through a 100-name sliding window stored locally.
 - About 130 phrase-style generators still use French source vocabulary when the interface language is French; with any
   other language they are built from that language's roots.
 
-## Adding a generator or phrase bank
+## Generating names from all 3,500 catalog categories\n\n`src/services/catalogNameGenerator.ts` adapts each catalog category to its explicitly linked generator or its declared nearest generator. It then scores the category's own name, tags, name types and keywords against available N3 subcategory profiles and uses the best match when one exists. A stable category/language seed makes batches reproducible. The catalog detail panel exposes this engine for all categories, including entries marked `to_develop`; this does not change their editorial implementation status.\n\nThe adapter accepts all 16 generation language profiles: `en`, `fr`, `es`, `de`, `pt`, `ja`, `zh`, `ko`, `ar`, `ru`, `it`, `hi`, `tr`, `pl`, `nl`, `id`. It does not claim native-speaker validation: generated invented names still require linguistic review, and documented historical names must use evidence-backed datasets rather than synthetic phonetics.\n\n## Adding a generator or phrase bank
 
 1. Add the metadata to `generators.ts` and vocabularies to `subcategories.ts`.
 2. Add its subject word per language in `i18n/generatorTitles.ts` (16 official languages; data key `zh` for `zh-CN`).
