@@ -1,4 +1,10 @@
-# Cloudflare Pages redirects & explicit 404 handling for removed locales
+# Cloudflare Pages redirects & explicit 404 handling
+# Legacy generator list routes -> unified catalog
+/generators /categories 301
+/generators/ /categories 301
+/all-name-generators /categories 301
+/all-name-generators/ /categories 301
+
 # Legacy Chinese Simplified route -> canonical BCP-47 zh-CN
 /seo/zh/* /seo/zh-CN/:splat 301
 

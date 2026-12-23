@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /seo/removed/
 
 Sitemap: https://nameforge-bhk.pages.dev/sitemap.xml

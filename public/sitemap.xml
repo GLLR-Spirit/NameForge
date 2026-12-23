@@ -2,7 +2,14 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://nameforge-bhk.pages.dev/</loc>
-    <changefreq>weekly</changefreq>
-    <priority>1.0</priority>
+    <lastmod>2026-12-23</lastmod>
+  </url>
+  <url>
+    <loc>https://nameforge-bhk.pages.dev/categories</loc>
+    <lastmod>2026-12-23</lastmod>
+  </url>
+  <url>
+    <loc>https://nameforge-bhk.pages.dev/style-studio</loc>
+    <lastmod>2026-12-23</lastmod>
   </url>
 </urlset>

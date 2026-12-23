@@ -17,6 +17,7 @@ const ROOT = dirname(fileURLToPath(import.meta.url));
 const DIST = join(ROOT, '..', 'dist');
 const SITE_URL = 'https://nameforge-bhk.pages.dev';
 const APP_URL = `${SITE_URL}/`;
+const LASTMOD = new Date().toISOString().slice(0, 10);
 
 /** The 16 official priority interface languages. English keeps the historical /seo/generators/<id>/ URLs; Chinese uses canonical /seo/zh-CN/. */
 const LANGUAGES: readonly LanguageCode[] = OFFICIAL_LANGUAGE_CODES;
@@ -121,6 +122,38 @@ function alternateLinks(id: string): string {
   return links.join('\n');
 }
 
+function renderSitemapAlternates(pairs: ReadonlyArray<{ hreflang: string; href: string }>): string {
+  return pairs
+    .map(
+      (pair) =>
+        `    <xhtml:link rel="alternate" hreflang="${escapeXml(pair.hreflang)}" href="${escapeXml(pair.href)}" />`
+    )
+    .join('\n');
+}
+
+function wrapUrlset(entries: string[], withXhtml = false): string {
+  const xhtmlNs = withXhtml ? ' xmlns:xhtml="http://www.w3.org/1999/xhtml"' : '';
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"${xhtmlNs}>
+${entries.join('\n')}
+</urlset>
+`;
+}
+
+function wrapSitemapIndex(files: string[]): string {
+  const entries = files.map(
+    (file) => `  <sitemap>
+    <loc>${escapeXml(`${APP_URL}${file}`)}</loc>
+    <lastmod>${LASTMOD}</lastmod>
+  </sitemap>`
+  );
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${entries.join('\n')}
+</sitemapindex>
+`;
+}
+
 function renderPage(generator: (typeof ALL_GENERATORS_LIST)[number], lang: Lang): string {
   const id = encodeURIComponent(generator.id);
   const title = getLocalizedGeneratorTitle(generator.id, lang, generator.title);
@@ -136,7 +169,7 @@ function renderPage(generator: (typeof ALL_GENERATORS_LIST)[number], lang: Lang)
   };
   const category = categoryLabels[generator.category] || categoryLabels.creative;
   const openLabel = getLabel(lang, 'categories.openGenerator', 'Open generator');
-  const browseLabel = getLabel(lang, 'nav.allGenerators', 'All generators');
+  const browseLabel = getLabel(lang, 'nav.categories', 'Catalog');
   const tagline = getLabel(lang, 'tagline', 'Professional identity & name forge for all worlds');
   const dir = RTL_LANGUAGES.has(lang) ? 'rtl' : 'ltr';
   const cssHref = lang === 'en' ? '../../seo.css' : '../../../seo.css';
@@ -196,7 +229,7 @@ ${alternateLinks(generator.id)}
     <p>${escapeHtml(tagline)}</p>
     <div class="actions">
       <a class="button" href="${escapeHtml(appUrl)}">${escapeHtml(openLabel)}</a>
-      <a class="secondary" href="${escapeHtml(`${APP_URL}generators`)}">${escapeHtml(browseLabel)}</a>
+      <a class="secondary" href="${escapeHtml(`${APP_URL}categories`)}">${escapeHtml(browseLabel)}</a>
     </div>
     <footer>NameForge · ${escapeHtml(getLabel(lang, 'footer.rights', 'All rights reserved.'))}</footer>
   </main>
@@ -225,8 +258,7 @@ function renderFamilyHubPage(family: CatalogFamily, lang: 'fr' | 'en'): string {
   const total = manifestEntry?.total ?? family.targetCount;
   const existing = manifestEntry?.existing ?? 0;
   const toImprove = manifestEntry?.toImprove ?? 0;
-  const toDevelop = manifestEntry?.toDevelop ?? 0;
-  const liveCount = existing + toImprove;
+  const studioCount = existing + toImprove;
 
   const liveGeneratorIds = (Object.entries(EXISTING_GENERATORS_MAP) as Array<[GeneratorId, { family: string }]>)
     .filter(([, meta]) => meta.family === family.id)
@@ -310,25 +342,24 @@ function renderFamilyHubPage(family: CatalogFamily, lang: 'fr' | 'en'): string {
     <p>${escapeHtml(description)}</p>
     <div class="scope"><strong>${isFr ? 'Périmètre :' : 'Scope:'}</strong> ${escapeHtml(scopeRule)}</div>
     <div class="stats">
-      <div class="stat"><strong>${total}</strong><span>${isFr ? 'Catégories' : 'Categories'}</span></div>
-      <div class="stat"><strong>${liveCount}</strong><span>${isFr ? 'Actifs' : 'Live'}</span></div>
-      <div class="stat"><strong>${existing}</strong><span>${isFr ? 'Complets' : 'Complete'}</span></div>
-      <div class="stat"><strong>${toDevelop}</strong><span>${isFr ? 'Planifiés' : 'Planned'}</span></div>
+      <div class="stat"><strong>${total}</strong><span>${isFr ? 'Générateurs' : 'Generators'}</span></div>
+      <div class="stat"><strong>${family.subfamilies.length}</strong><span>${isFr ? 'Sous-familles' : 'Subfamilies'}</span></div>
+      <div class="stat"><strong>${studioCount}</strong><span>${isFr ? 'Studios dédiés' : 'Full studios'}</span></div>
+      <div class="stat"><strong>${LANGUAGES.length}</strong><span>${isFr ? 'Langues' : 'Languages'}</span></div>
     </div>
     <h2>${isFr ? `Sous-familles (${family.subfamilies.length})` : `Subfamilies (${family.subfamilies.length})`}</h2>
     <ul class="grid">
 ${subfamiliesHtml}
     </ul>
-    <h2>${isFr ? `Générateurs actifs liés (${liveGeneratorIds.length})` : `Linked live generators (${liveGeneratorIds.length})`}</h2>
+    <h2>${isFr ? `Studios complets liés (${liveGeneratorIds.length})` : `Linked full studios (${liveGeneratorIds.length})`}</h2>
     <ul class="grid">
 ${liveGensHtml}
     </ul>
     <div class="actions">
       <a class="button" href="${escapeHtml(appUrl)}">${isFr ? 'Explorer la famille' : 'Explore family'}</a>
-      <a class="secondary" href="${escapeHtml(`${APP_URL}categories`)}">${isFr ? `Toutes les ${CATALOG_FAMILIES.length} familles` : `All ${CATALOG_FAMILIES.length} families`}</a>
-      <a class="secondary" href="${escapeHtml(`${APP_URL}categories`)}">${isFr ? 'Catalogue complet (3 500)' : 'Full catalog (3,500)'}</a>
+      <a class="secondary" href="${escapeHtml(`${APP_URL}categories`)}">${isFr ? `Catalogue complet (${CATALOG_MANIFEST.totalCategories.toLocaleString('fr-FR')})` : `Full catalog (${CATALOG_MANIFEST.totalCategories.toLocaleString('en-US')})`}</a>
     </div>
-    <footer>NameForge · ${isFr ? 'Les catégories planifiées ne sont pas publiées comme pages SEO vides.' : 'Planned categories are intentionally excluded from static SEO pages.'}</footer>
+    <footer>NameForge · ${isFr ? '3 500 générateurs organisés en 40 familles et 16 langues officielles.' : '3,500 generators organized across 40 families and 16 official languages.'}</footer>
   </main>
 </body>
 </html>
@@ -374,45 +405,82 @@ async function main(): Promise<void> {
   await mkdir(join(DIST, 'seo', 'removed'), { recursive: true });
   await writeFile(join(DIST, 'seo', 'removed', 'index.html'), renderRemovedLocalePage(), 'utf8');
 
-  const entries: string[] = [
-    `  <url><loc>${escapeXml(APP_URL)}</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>`,
-  ];
+  const childSitemaps: string[] = [];
+  let totalUrls = 0;
   let pages = 0;
 
-  for (const generator of ALL_GENERATORS_LIST) {
-    for (const lang of LANGUAGES) {
-      const outputPath = outputPathFor(lang, generator.id);
-      await mkdir(dirname(outputPath), { recursive: true });
-      await writeFile(outputPath, renderPage(generator, lang), 'utf8');
-      entries.push(
-        `  <url><loc>${escapeXml(pageUrlFor(lang, generator.id))}</loc></url>`
-      );
-      pages++;
-    }
-  }
+  // 1. Core canonical application routes
+  const coreUrls = [
+    APP_URL,
+    `${APP_URL}categories`,
+    `${APP_URL}style-studio`,
+  ];
+  const coreEntries = coreUrls.map(
+    (loc) => `  <url>
+    <loc>${escapeXml(loc)}</loc>
+    <lastmod>${LASTMOD}</lastmod>
+  </url>`
+  );
+  await writeFile(join(DIST, 'sitemap-core.xml'), wrapUrlset(coreEntries), 'utf8');
+  childSitemaps.push('sitemap-core.xml');
+  totalUrls += coreUrls.length;
 
+  // 2. Bilingual FR/EN family hub pages (40 × 2 = 80) with reciprocal hreflang
+  const familyEntries: string[] = [];
   let familyHubs = 0;
   for (const family of CATALOG_FAMILIES) {
+    const alternates = [
+      { hreflang: 'fr', href: familyHubUrlFor('fr', family.id) },
+      { hreflang: 'en', href: familyHubUrlFor('en', family.id) },
+      { hreflang: 'x-default', href: familyHubUrlFor('en', family.id) },
+    ];
     for (const lang of ['en', 'fr'] as const) {
       const hubPath = familyHubPathFor(lang, family.id);
       await mkdir(dirname(hubPath), { recursive: true });
       await writeFile(hubPath, renderFamilyHubPage(family, lang), 'utf8');
-      entries.push(
-        `  <url><loc>${escapeXml(familyHubUrlFor(lang, family.id))}</loc></url>`
-      );
+      familyEntries.push(`  <url>
+    <loc>${escapeXml(familyHubUrlFor(lang, family.id))}</loc>
+    <lastmod>${LASTMOD}</lastmod>
+${renderSitemapAlternates(alternates)}
+  </url>`);
       familyHubs++;
       pages++;
     }
   }
+  await writeFile(join(DIST, 'sitemap-families.xml'), wrapUrlset(familyEntries, true), 'utf8');
+  childSitemaps.push('sitemap-families.xml');
+  totalUrls += familyHubs;
 
-  const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${entries.join('\n')}
-</urlset>
-`;
-  await writeFile(join(DIST, 'sitemap.xml'), sitemap, 'utf8');
+  // 3. Dedicated generator landing pages split into 16 clean per-language sitemaps
+  for (const lang of LANGUAGES) {
+    const langEntries: string[] = [];
+    for (const generator of ALL_GENERATORS_LIST) {
+      const outputPath = outputPathFor(lang, generator.id);
+      await mkdir(dirname(outputPath), { recursive: true });
+      await writeFile(outputPath, renderPage(generator, lang), 'utf8');
+
+      const alternates = [
+        ...LANGUAGES.map((code) => ({ hreflang: code, href: pageUrlFor(code, generator.id) })),
+        { hreflang: 'x-default', href: pageUrlFor('en', generator.id) },
+      ];
+      langEntries.push(`  <url>
+    <loc>${escapeXml(pageUrlFor(lang, generator.id))}</loc>
+    <lastmod>${LASTMOD}</lastmod>
+${renderSitemapAlternates(alternates)}
+  </url>`);
+      pages++;
+    }
+    const filename = `sitemap-generators-${lang}.xml`;
+    await writeFile(join(DIST, filename), wrapUrlset(langEntries, true), 'utf8');
+    childSitemaps.push(filename);
+    totalUrls += langEntries.length;
+  }
+
+  // 4. Root sitemap index pointing Google Search Console to all organized child sitemaps
+  await writeFile(join(DIST, 'sitemap.xml'), wrapSitemapIndex(childSitemaps), 'utf8');
+
   console.log(
-    `Generated ${pages} static landing pages (${ALL_GENERATORS_LIST.length} generators × ${LANGUAGES.length} languages + ${familyHubs} FR/EN family hubs) + removed-locale 404 page, and a sitemap with ${entries.length} URLs.`
+    `Generated ${pages} static landing pages (${ALL_GENERATORS_LIST.length} generators × ${LANGUAGES.length} languages + ${familyHubs} FR/EN family hubs) + removed-locale 404 page, and sitemap.xml index with ${childSitemaps.length} child sitemaps covering ${totalUrls} unique URLs.`
   );
 }
 

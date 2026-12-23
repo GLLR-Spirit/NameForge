@@ -8,8 +8,20 @@ assert.ok(sitemap.includes('<urlset'), 'sitemap must contain a urlset root');
 assert.ok(sitemap.includes('</urlset>'), 'sitemap must close its urlset root');
 assert.deepEqual(
   locations,
-  ['https://nameforge-bhk.pages.dev/'],
-  'source fallback sitemap should include the homepage before build-time expansion'
+  [
+    'https://nameforge-bhk.pages.dev/',
+    'https://nameforge-bhk.pages.dev/categories',
+    'https://nameforge-bhk.pages.dev/style-studio',
+  ],
+  'source fallback sitemap should include core canonical routes before build-time expansion'
+);
+assert.ok(
+  [...sitemap.matchAll(/<lastmod>(.*?)<\/lastmod>/g)].every((m) => /^\d{4}-\d{2}-\d{2}$/.test(m[1])),
+  'source fallback sitemap lastmod values must use YYYY-MM-DD format'
+);
+assert.ok(
+  !sitemap.includes('<priority>') && !sitemap.includes('<changefreq>'),
+  'source fallback sitemap should omit obsolete priority and changefreq tags'
 );
 assert.ok(
   locations.every((url) => !url.includes('#')),
