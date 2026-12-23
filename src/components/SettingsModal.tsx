@@ -43,6 +43,26 @@ import {
   resolveLocaleDirection,
 } from '../i18n/localeRegistry';
 import { getAutoGenFallbackNotice } from '../i18n/generatedMetadata';
+import { canonicalLanguage } from '../i18n/localeRegistry';
+
+const ANIMATIONS_TOGGLE_COPY: Record<string, { title: string; desc: string }> = {
+  fr: { title: 'Animations', desc: 'Désactivées par défaut. Activez pour profiter de transitions fluides entre les pages, cartes et fenêtres.' },
+  en: { title: 'Animations', desc: 'Off by default. Turn on for smooth transitions between pages, cards, and modals.' },
+  es: { title: 'Animaciones', desc: 'Desactivadas por defecto. Actívalas para disfrutar de transiciones suaves entre páginas y tarjetas.' },
+  de: { title: 'Animationen', desc: 'Standardmäßig deaktiviert. Aktivieren für sanfte Übergänge zwischen Seiten und Karten.' },
+  it: { title: 'Animazioni', desc: 'Disattivate per impostazione predefinita. Attivale per transizioni fluide tra pagine e schede.' },
+  pt: { title: 'Animações', desc: 'Desativadas por padrão. Ative para ter transições suaves entre páginas e cartões.' },
+  ar: { title: 'الحركات', desc: 'مُعطّلة افتراضيًا. فعّلها للحصول على انتقالات سلسة بين الصفحات والبطاقات.' },
+  tr: { title: 'Animasyonlar', desc: 'Varsayılan olarak kapalı. Sayfalar ve kartlar arasında akıcı geçişler için açın.' },
+  ja: { title: 'アニメーション', desc: '初期設定ではオフです。オンにするとページやカードの切り替えが滑らかになります。' },
+  ko: { title: '애니메이션', desc: '기본값은 꺼짐입니다. 켜면 페이지 및 카드 전환이 부드럽게 표시됩니다.' },
+  zh: { title: '动画效果', desc: '默认关闭。开启后可在切换页面、卡片和弹窗时体验流畅过渡。' },
+  ru: { title: 'Анимации', desc: 'По умолчанию отключены. Включите для плавных переходов между страницами и карточками.' },
+  hi: { title: 'एनीमेशन', desc: 'डिफ़ॉल्ट रूप से बंद। पेज और कार्ड के बीच सहज संक्रमण के लिए चालू करें।' },
+  nl: { title: 'Animaties', desc: 'Standaard uitgeschakeld. Schakel in voor vloeiende overgangen tussen pagina’s en kaarten.' },
+  pl: { title: 'Animacje', desc: 'Domyślnie wyłączone. Włącz, aby uzyskać płynne przejścia między stronami i kartami.' },
+  id: { title: 'Animasi', desc: 'Nonaktif secara default. Aktifkan untuk transisi halus antar halaman dan kartu.' },
+};
 import {
   buildNativeReviewPack,
   formatNativeReviewMarkdown,
@@ -118,7 +138,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     handleUpdate({
       theme: 'light',
       textSize: 'normal',
-      reduceMotion: false,
+      reduceMotion: true,
       defaultGenLanguage: 'auto',
     });
     setPrefsDone(true);
@@ -443,43 +463,50 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                 </section>
 
-                {/* Reduce Motion Switch */}
-                <section className="pt-5 border-t border-[var(--nf-border)]">
-                  <div className="p-3.5 rounded-xl bg-[var(--nf-surface-muted)] border border-[var(--nf-border)] flex items-center justify-between gap-4">
-                    <div className="min-w-0">
-                      <h3 className="text-sm font-bold text-[var(--nf-ink)] flex items-center gap-2">
-                        <Zap className="w-4 h-4 text-[var(--nf-accent-ink)] shrink-0" aria-hidden="true" />
-                        <span>{t.motionReduce}</span>
-                      </h3>
-                      <p className="text-[var(--nf-muted)] mt-1 leading-relaxed">{t.motionDesc}</p>
-                    </div>
-                    <div className="flex items-center gap-2.5 shrink-0">
-                      <span className={`font-mono text-[10px] font-bold uppercase ${settings.reduceMotion ? 'text-[var(--nf-primary)]' : 'text-[var(--nf-subtle)]'}`}>
-                        {settings.reduceMotion ? ui.onLabel : ui.offLabel}
-                      </span>
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={settings.reduceMotion}
-                        aria-label={t.motionReduce}
-                        onClick={() => handleUpdate({ reduceMotion: !settings.reduceMotion })}
-                        className={`relative w-12 h-7 rounded-full transition-colors cursor-pointer shrink-0 border ${
-                          settings.reduceMotion
-                            ? 'bg-[var(--nf-primary)] border-[var(--nf-primary)]'
-                            : 'bg-[var(--nf-border-strong)] border-[var(--nf-border-strong)]'
-                        }`}
-                      >
-                        <span
-                          className={`block w-5 h-5 rounded-full bg-white shadow transition-transform ${
-                            settings.reduceMotion
-                              ? 'translate-x-[22px] rtl:-translate-x-[22px]'
-                              : 'translate-x-[3px] rtl:-translate-x-[3px]'
-                          }`}
-                        />
-                      </button>
-                    </div>
-                  </div>
-                </section>
+                {/* Animations Toggle (OFF by default) */}
+                {(() => {
+                  const animationsOn = !settings.reduceMotion;
+                  const animCopy = ANIMATIONS_TOGGLE_COPY[canonicalLanguage(canonicalLang)] || ANIMATIONS_TOGGLE_COPY.en;
+                  return (
+                    <section className="pt-5 border-t border-[var(--nf-border)]">
+                      <div className="p-3.5 rounded-xl bg-[var(--nf-surface-muted)] border border-[var(--nf-border)] flex items-center justify-between gap-4">
+                        <div className="min-w-0">
+                          <h3 className="text-sm font-bold text-[var(--nf-ink)] flex items-center gap-2">
+                            <Zap className="w-4 h-4 text-[var(--nf-accent-ink)] shrink-0" aria-hidden="true" />
+                            <span>{animCopy.title}</span>
+                          </h3>
+                          <p className="text-[var(--nf-muted)] mt-1 leading-relaxed">{animCopy.desc}</p>
+                        </div>
+                        <div className="flex items-center gap-2.5 shrink-0">
+                          <span className={`font-mono text-[10px] font-bold uppercase ${animationsOn ? 'text-[var(--nf-primary)]' : 'text-[var(--nf-subtle)]'}`}>
+                            {animationsOn ? ui.onLabel : ui.offLabel}
+                          </span>
+                          <button
+                            type="button"
+                            role="switch"
+                            data-testid="settings-animations-switch"
+                            aria-checked={animationsOn}
+                            aria-label={animCopy.title}
+                            onClick={() => handleUpdate({ reduceMotion: animationsOn })}
+                            className={`relative w-12 h-7 rounded-full transition-colors cursor-pointer shrink-0 border ${
+                              animationsOn
+                                ? 'bg-[var(--nf-primary)] border-[var(--nf-primary)]'
+                                : 'bg-[var(--nf-border-strong)] border-[var(--nf-border-strong)]'
+                            }`}
+                          >
+                            <span
+                              className={`block w-5 h-5 rounded-full bg-white shadow transition-transform ${
+                                animationsOn
+                                  ? 'translate-x-[22px] rtl:-translate-x-[22px]'
+                                  : 'translate-x-[3px] rtl:-translate-x-[3px]'
+                              }`}
+                            />
+                          </button>
+                        </div>
+                      </div>
+                    </section>
+                  );
+                })()}
               </div>
             )}
 

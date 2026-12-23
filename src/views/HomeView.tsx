@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { ALL_GENERATORS_LIST, GENERATOR_FAMILIES_CONFIG, GENERATORS_METADATA } from '../data/generators';
 import { CATALOG_MANIFEST } from '../data/catalog/catalogManifest';
+import { pickRandomCatalogCategory } from '../data/catalog/catalogDataLoader';
 import { GeneratedName, GeneratorId, SavedNameEntry } from '../types';
 import { getSavedNames, subscribeToStorage } from '../services/storage';
 import { getAppSettings, resolveGenerationLanguage, subscribeToSettings } from '../services/settings';
@@ -34,7 +35,7 @@ import { normalizeSearchText } from '../services/search';
 import { copyToClipboard } from '../utils/clipboard';
 import { getTextDirection } from '../utils/locale';
 import { canonicalLanguage, resolveCanonicalLocale } from '../i18n/localeRegistry';
-import westernMesaDusk from '../assets/images/western_mesa_dusk_1797681924643.jpg';
+import atelierLibraryWindow from '../assets/images/atelier_library_window_1798029063546.jpg';
 import coffeehouseAtelierDesk from '../assets/images/coffeehouse_atelier_desk_1797681924768.jpg';
 
 interface HomeViewProps {
@@ -103,35 +104,37 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
   const quickCopy: { badge: string; title: string; description: string; regenerate: string; categories: string[]; random?: string; randomTitle?: string } =
     quickForgeCopy[dataLang] || quickForgeCopy.en;
 
+  const catalogCountLabel = CATALOG_MANIFEST.activeTotal.toLocaleString(canonicalLang);
+
   const homeCtaCopy: Record<string, { title: string; description: string; browse: string; favorites: string }> = {
-    en: { title: 'Ready to forge the perfect name for your project?', description: `Explore our ${ALL_GENERATORS_LIST.length} themed generators and save your favorite creations to private collections.`, browse: `Explore all ${ALL_GENERATORS_LIST.length} generators`, favorites: 'View my favorites' },
-    fr: { title: 'Prêt à forger le nom idéal pour votre projet ?', description: `Explorez nos ${ALL_GENERATORS_LIST.length} générateurs thématiques et sauvegardez vos créations préférées dans vos collections privées.`, browse: `Explorer les ${ALL_GENERATORS_LIST.length} générateurs`, favorites: 'Consulter mes favoris' },
-    es: { title: '¿Listo para crear el nombre ideal para tu proyecto?', description: `Explora nuestros ${ALL_GENERATORS_LIST.length} generadores temáticos y guarda tus creaciones favoritas en colecciones privadas.`, browse: `Explorar los ${ALL_GENERATORS_LIST.length} generadores`, favorites: 'Ver mis favoritos' },
-    de: { title: 'Bereit, den idealen Namen für dein Projekt zu finden?', description: `Entdecke unsere ${ALL_GENERATORS_LIST.length} thematischen Generatoren und speichere deine Favoriten in privaten Sammlungen.`, browse: `Alle ${ALL_GENERATORS_LIST.length} Generatoren ansehen`, favorites: 'Meine Favoriten ansehen' },
-    it: { title: 'Pronto a creare il nome ideale per il tuo progetto?', description: `Esplora i nostri ${ALL_GENERATORS_LIST.length} generatori tematici e salva le tue creazioni preferite nelle raccolte private.`, browse: `Esplora tutti i ${ALL_GENERATORS_LIST.length} generatori`, favorites: 'Visualizza i miei preferiti' },
-    pt: { title: 'Pronto para criar o nome ideal para o seu projeto?', description: `Explore os nossos ${ALL_GENERATORS_LIST.length} geradores temáticos e guarde as suas criações favoritas em coleções privadas.`, browse: `Explorar todos os ${ALL_GENERATORS_LIST.length} geradores`, favorites: 'Ver os meus favoritos' },
-    ar: { title: 'هل أنت مستعد لإنشاء الاسم المثالي لمشروعك؟', description: `استكشف ${ALL_GENERATORS_LIST.length} مولّدًا حسب الموضوع واحفظ إبداعاتك المفضلة في مجموعات خاصة.`, browse: `استكشف جميع المولّدات وعددها ${ALL_GENERATORS_LIST.length}`, favorites: 'عرض المفضلة' },
-    tr: { title: 'Projen için ideal ismi oluşturmaya hazır mısın?', description: `Temalı ${ALL_GENERATORS_LIST.length} isim oluşturucumuzu keşfet ve favori çalışmalarını özel koleksiyonlarında sakla.`, browse: `${ALL_GENERATORS_LIST.length} oluşturucunun tümünü keşfet`, favorites: 'Favorilerimi görüntüle' },
-    ja: { title: 'プロジェクトにぴったりの名前を作りませんか？', description: `${ALL_GENERATORS_LIST.length}種類のテーマ別ジェネレーターを探索し、お気に入りをプライベートコレクションに保存できます。`, browse: `${ALL_GENERATORS_LIST.length}種類すべてのジェネレーターを見る`, favorites: 'お気に入りを見る' },
-    ko: { title: '프로젝트에 꼭 맞는 이름을 만들 준비가 되셨나요?', description: `테마별 생성기 ${ALL_GENERATORS_LIST.length}개를 살펴보고 마음에 드는 결과를 비공개 컬렉션에 저장하세요.`, browse: `${ALL_GENERATORS_LIST.length}개 생성기 모두 보기`, favorites: '즐겨찾기 보기' },
-    zh: { title: '准备好为你的项目打造理想名称了吗？', description: `探索我们的 ${ALL_GENERATORS_LIST.length} 个主题生成器，并将喜欢的结果保存到私人收藏集中。`, browse: `浏览全部 ${ALL_GENERATORS_LIST.length} 个生成器`, favorites: '查看我的收藏' },
-    ru: { title: 'Готовы подобрать идеальное имя для своего проекта?', description: `Изучите ${ALL_GENERATORS_LIST.length} тематических генераторов и сохраняйте понравившиеся варианты в личных коллекциях.`, browse: `Все генераторы: ${ALL_GENERATORS_LIST.length}`, favorites: 'Мои избранные' },
-    hi: { title: 'क्या आप अपने प्रोजेक्ट के लिए सही नाम बनाने को तैयार हैं?', description: `हमारे ${ALL_GENERATORS_LIST.length} विषयगत जनरेटर देखें और पसंदीदा नाम निजी संग्रहों में सहेजें।`, browse: `सभी ${ALL_GENERATORS_LIST.length} जनरेटर देखें`, favorites: 'मेरे पसंदीदा देखें' },
-    nl: { title: 'Klaar om de perfecte naam voor je project te bedenken?', description: `Ontdek onze ${ALL_GENERATORS_LIST.length} thematische generators en bewaar je favorieten in privécollecties.`, browse: `Bekijk alle ${ALL_GENERATORS_LIST.length} generators`, favorites: 'Mijn favorieten bekijken' },
-    pl: { title: 'Gotowy, aby stworzyć idealną nazwę dla swojego projektu?', description: `Poznaj nasze ${ALL_GENERATORS_LIST.length} tematycznych generatorów i zapisuj ulubione propozycje w prywatnych kolekcjach.`, browse: `Zobacz wszystkie generatory (${ALL_GENERATORS_LIST.length})`, favorites: 'Zobacz moje ulubione' },
-    sv: { title: 'Redo att skapa det perfekta namnet för ditt projekt?', description: `Utforska våra ${ALL_GENERATORS_LIST.length} tematiska generatorer och spara favoriter i privata samlingar.`, browse: `Utforska alla ${ALL_GENERATORS_LIST.length} generatorer`, favorites: 'Visa mina favoriter' },
-    vi: { title: 'Sẵn sàng tạo tên hoàn hảo cho dự án của bạn?', description: `Khám phá ${ALL_GENERATORS_LIST.length} công cụ tạo tên theo chủ đề và lưu các lựa chọn yêu thích vào bộ sưu tập riêng.`, browse: `Khám phá tất cả ${ALL_GENERATORS_LIST.length} công cụ`, favorites: 'Xem mục yêu thích' },
-    id: { title: 'Siap membuat nama yang tepat untuk proyek Anda?', description: `Jelajahi ${ALL_GENERATORS_LIST.length} generator bertema dan simpan hasil favorit dalam koleksi pribadi.`, browse: `Jelajahi semua ${ALL_GENERATORS_LIST.length} generator`, favorites: 'Lihat favorit saya' },
-    th: { title: 'พร้อมสร้างชื่อที่เหมาะกับโปรเจกต์ของคุณหรือยัง?', description: `สำรวจเครื่องมือสร้างชื่อตามธีม ${ALL_GENERATORS_LIST.length} รายการ และบันทึกชื่อที่ชอบไว้ในคอลเลกชันส่วนตัว`, browse: `ดูเครื่องมือสร้างชื่อทั้งหมด ${ALL_GENERATORS_LIST.length} รายการ`, favorites: 'ดูรายการโปรดของฉัน' },
-    el: { title: 'Έτοιμοι να δημιουργήσετε το ιδανικό όνομα για το έργο σας;', description: `Εξερευνήστε τις ${ALL_GENERATORS_LIST.length} θεματικές γεννήτριές μας και αποθηκεύστε τις αγαπημένες σας δημιουργίες σε ιδιωτικές συλλογές.`, browse: `Δείτε και τις ${ALL_GENERATORS_LIST.length} γεννήτριες`, favorites: 'Προβολή αγαπημένων' },
-    he: { title: 'מוכנים ליצור את השם המושלם לפרויקט שלכם?', description: `גלו את ${ALL_GENERATORS_LIST.length} מחוללי השמות לפי נושא ושמרו יצירות מועדפות באוספים פרטיים.`, browse: `לכל ${ALL_GENERATORS_LIST.length} המחוללים`, favorites: 'הצגת המועדפים שלי' },
-    cs: { title: 'Jste připraveni vytvořit ideální název pro svůj projekt?', description: `Prozkoumejte našich ${ALL_GENERATORS_LIST.length} tematických generátorů a ukládejte oblíbené návrhy do soukromých kolekcí.`, browse: `Prozkoumat všech ${ALL_GENERATORS_LIST.length} generátorů`, favorites: 'Zobrazit oblíbené' },
-    ro: { title: 'Ești gata să creezi numele ideal pentru proiectul tău?', description: `Explorează cei ${ALL_GENERATORS_LIST.length} de generatori tematici și salvează creațiile preferate în colecții private.`, browse: `Explorează toți cei ${ALL_GENERATORS_LIST.length} de generatori`, favorites: 'Vezi favoritele mele' },
-    da: { title: 'Klar til at skabe det perfekte navn til dit projekt?', description: `Udforsk vores ${ALL_GENERATORS_LIST.length} tematiske generatorer, og gem dine favoritter i private samlinger.`, browse: `Udforsk alle ${ALL_GENERATORS_LIST.length} generatorer`, favorites: 'Se mine favoritter' },
-    fi: { title: 'Valmis luomaan projektiisi täydellisen nimen?', description: `Tutustu ${ALL_GENERATORS_LIST.length} teemakohtaiseen generaattoriimme ja tallenna suosikkisi yksityisiin kokoelmiin.`, browse: `Tutustu kaikkiin ${ALL_GENERATORS_LIST.length} generaattoriin`, favorites: 'Näytä suosikkini' },
-    uk: { title: 'Готові викувати ідеальне ім’я для свого проєкту?', description: `Досліджуйте наші ${ALL_GENERATORS_LIST.length} тематичних генераторів і зберігайте улюблені творіння в приватних добірках.`, browse: `Переглянути всі ${ALL_GENERATORS_LIST.length} генераторів`, favorites: 'Мої улюблені' },
-    bn: { title: 'আপনার প্রকল্পের জন্য নিখুঁত নাম গড়তে প্রস্তুত?', description: `আমাদের ${ALL_GENERATORS_LIST.length}টি থিমভিত্তিক জেনারেটর ঘুরে দেখুন এবং প্রিয় সৃষ্টিগুলো ব্যক্তিগত সংগ্রহে সংরক্ষণ করুন।`, browse: `সব ${ALL_GENERATORS_LIST.length}টি জেনারেটর দেখুন`, favorites: 'আমার প্রিয়গুলো দেখুন' },
-    nb: { title: 'Klar til å smi det perfekte navnet til prosjektet ditt?', description: `Utforsk våre ${ALL_GENERATORS_LIST.length} tematiske generatorer og lagre favorittskapelsene dine i private samlinger.`, browse: `Utforsk alle ${ALL_GENERATORS_LIST.length} generatorene`, favorites: 'Se favorittene mine' },
+    en: { title: 'Ready to forge the perfect name for your project?', description: `Explore our ${catalogCountLabel} themed generators across 16 languages and save your favorite creations to private collections.`, browse: `Explore all ${catalogCountLabel} generators`, favorites: 'View my favorites' },
+    fr: { title: 'Prêt à forger le nom idéal pour votre projet ?', description: `Explorez nos ${catalogCountLabel} générateurs thématiques en 16 langues et sauvegardez vos créations préférées dans vos collections privées.`, browse: `Explorer les ${catalogCountLabel} générateurs`, favorites: 'Consulter mes favoris' },
+    es: { title: '¿Listo para crear el nombre ideal para tu proyecto?', description: `Explora nuestros ${catalogCountLabel} generadores temáticos en 16 idiomas y guarda tus creaciones favoritas en colecciones privadas.`, browse: `Explorar los ${catalogCountLabel} generadores`, favorites: 'Ver mis favoritos' },
+    de: { title: 'Bereit, den idealen Namen für dein Projekt zu finden?', description: `Entdecke unsere ${catalogCountLabel} thematischen Generatoren in 16 Sprachen und speichere deine Favoriten in privaten Sammlungen.`, browse: `Alle ${catalogCountLabel} Generatoren ansehen`, favorites: 'Meine Favoriten ansehen' },
+    it: { title: 'Pronto a creare il nome ideale per il tuo progetto?', description: `Esplora i nostri ${catalogCountLabel} generatori tematici in 16 lingue e salva le tue creazioni preferite nelle raccolte private.`, browse: `Esplora tutti i ${catalogCountLabel} generatori`, favorites: 'Visualizza i miei preferiti' },
+    pt: { title: 'Pronto para criar o nome ideal para o seu projeto?', description: `Explore os nossos ${catalogCountLabel} geradores temáticos em 16 idiomas e guarde as suas criações favoritas em coleções privadas.`, browse: `Explorar todos os ${catalogCountLabel} geradores`, favorites: 'Ver os meus favoritos' },
+    ar: { title: 'هل أنت مستعد لإنشاء الاسم المثالي لمشروعك؟', description: `استكشف ${catalogCountLabel} مولّد حسب الموضوع بـ 16 لغة واحفظ إبداعاتك المفضلة في مجموعات خاصة.`, browse: `استكشف جميع المولّدات (${catalogCountLabel})`, favorites: 'عرض المفضلة' },
+    tr: { title: 'Projen için ideal ismi oluşturmaya hazır mısın?', description: `16 dilde çalışan temalı ${catalogCountLabel} isim oluşturucumuzu keşfet ve favori çalışmalarını özel koleksiyonlarında sakla.`, browse: `${catalogCountLabel} oluşturucunun tümünü keşfet`, favorites: 'Favorilerimi görüntüle' },
+    ja: { title: 'プロジェクトにぴったりの名前を作りませんか？', description: `16言語対応の${catalogCountLabel}種類のテーマ別ジェネレーターを探索し、お気に入りをプライベートコレクションに保存できます。`, browse: `${catalogCountLabel}種類すべてのジェネレーターを見る`, favorites: 'お気に入りを見る' },
+    ko: { title: '프로젝트에 꼭 맞는 이름을 만들 준비가 되셨나요?', description: `16개 언어를 지원하는 테마별 생성기 ${catalogCountLabel}개를 살펴보고 마음에 드는 결과를 비공개 컬렉션에 저장하세요.`, browse: `${catalogCountLabel}개 생성기 모두 보기`, favorites: '즐겨찾기 보기' },
+    zh: { title: '准备好为你的项目打造理想名称了吗？', description: `探索我们支持16种语言的 ${catalogCountLabel} 个主题生成器，并将喜欢的结果保存到私人收藏集中。`, browse: `浏览全部 ${catalogCountLabel} 个生成器`, favorites: '查看我的收藏' },
+    ru: { title: 'Готовы подобрать идеальное имя для своего проекта?', description: `Изучите ${catalogCountLabel} тематических генераторов на 16 языках и сохраняйте понравившиеся варианты в личных коллекциях.`, browse: `Все генераторы: ${catalogCountLabel}`, favorites: 'Мои избранные' },
+    hi: { title: 'क्या आप अपने प्रोजेक्ट के लिए सही नाम बनाने को तैयार हैं?', description: `16 भाषाओं में हमारे ${catalogCountLabel} विषयगत जनरेटर देखें और पसंदीदा नाम निजी संग्रहों में सहेजें।`, browse: `सभी ${catalogCountLabel} जनरेटर देखें`, favorites: 'मेरे पसंदीदा देखें' },
+    nl: { title: 'Klaar om de perfecte naam voor je project te bedenken?', description: `Ontdek onze ${catalogCountLabel} thematische generators in 16 talen en bewaar je favorieten in privécollecties.`, browse: `Bekijk alle ${catalogCountLabel} generators`, favorites: 'Mijn favorieten bekijken' },
+    pl: { title: 'Gotowy, aby stworzyć idealną nazwę dla swojego projektu?', description: `Poznaj nasze ${catalogCountLabel} tematycznych generatorów w 16 językach i zapisuj ulubione propozycje w prywatnych kolekcjach.`, browse: `Zobacz wszystkie generatory (${catalogCountLabel})`, favorites: 'Zobacz moje ulubione' },
+    sv: { title: 'Redo att skapa det perfekta namnet för ditt projekt?', description: `Utforska våra ${catalogCountLabel} tematiska generatorer och spara favoriter i privata samlingar.`, browse: `Utforska alla ${catalogCountLabel} generatorer`, favorites: 'Visa mina favoriter' },
+    vi: { title: 'Sẵn sàng tạo tên hoàn hảo cho dự án của bạn?', description: `Khám phá ${catalogCountLabel} công cụ tạo tên theo chủ đề và lưu các lựa chọn yêu thích vào bộ sưu tập riêng.`, browse: `Khám phá tất cả ${catalogCountLabel} công cụ`, favorites: 'Xem mục yêu thích' },
+    id: { title: 'Siap membuat nama yang tepat untuk proyek Anda?', description: `Jelajahi ${catalogCountLabel} generator bertema dalam 16 bahasa dan simpan hasil favorit dalam koleksi pribadi.`, browse: `Jelajahi semua ${catalogCountLabel} generator`, favorites: 'Lihat favorit saya' },
+    th: { title: 'พร้อมสร้างชื่อที่เหมาะกับโปรเจกต์ของคุณหรือยัง?', description: `สำรวจเครื่องมือสร้างชื่อตามธีม ${catalogCountLabel} รายการ และบันทึกชื่อที่ชอบไว้ในคอลเลกชันส่วนตัว`, browse: `ดูเครื่องมือสร้างชื่อทั้งหมด ${catalogCountLabel} รายการ`, favorites: 'ดูรายการโปรดของฉัน' },
+    el: { title: 'Έτοιμοι να δημιουργήσετε το ιδανικό όνομα για το έργο σας;', description: `Εξερευνήστε τις ${catalogCountLabel} θεματικές γεννήτριές μας και αποθηκεύστε τις αγαπημένες σας δημιουργίες σε ιδιωτικές συλλογές.`, browse: `Δείτε και τις ${catalogCountLabel} γεννήτριες`, favorites: 'Προβολή αγαπημένων' },
+    he: { title: 'מוכנים ליצור את השם המושלם לפרויקט שלכם?', description: `גלו את ${catalogCountLabel} מחוללי השמות לפי נושא ושמרו יצירות מועדפות באוספים פרטיים.`, browse: `לכל ${catalogCountLabel} המחוללים`, favorites: 'הצגת המועדפים שלי' },
+    cs: { title: 'Jste připraveni vytvořit ideální název pro svůj projekt?', description: `Prozkoumejte našich ${catalogCountLabel} tematických generátorů a ukládejte oblíbené návrhy do soukromých kolekcí.`, browse: `Prozkoumat všech ${catalogCountLabel} generátorů`, favorites: 'Zobrazit oblíbené' },
+    ro: { title: 'Ești gata să creezi numele ideal pentru proiectul tău?', description: `Explorează cei ${catalogCountLabel} de generatori tematici și salvează creațiile preferate în colecții private.`, browse: `Explorează toți cei ${catalogCountLabel} de generatori`, favorites: 'Vezi favoritele mele' },
+    da: { title: 'Klar til at skabe det perfekte navn til dit projekt?', description: `Udforsk vores ${catalogCountLabel} tematiske generatorer, og gem dine favoritter i private samlinger.`, browse: `Udforsk alle ${catalogCountLabel} generatorer`, favorites: 'Se mine favoritter' },
+    fi: { title: 'Valmis luomaan projektiisi täydellisen nimen?', description: `Tutustu ${catalogCountLabel} teemakohtaiseen generaattoriimme ja tallenna suosikkisi yksityisiin kokoelmiin.`, browse: `Tutustu kaikkiin ${catalogCountLabel} generaattoriin`, favorites: 'Näytä suosikkini' },
+    uk: { title: 'Готові викувати ідеальне ім’я для свого проєкту?', description: `Досліджуйте наші ${catalogCountLabel} тематичних генераторів і зберігайте улюблені творіння в приватних добірках.`, browse: `Переглянути всі ${catalogCountLabel} генераторів`, favorites: 'Мої улюблені' },
+    bn: { title: 'আপনার প্রকল্পের জন্য নিখুঁত নাম গড়তে প্রস্তুত?', description: `আমাদের ${catalogCountLabel}টি থিমভিত্তিক জেনারেটর ঘুরে দেখুন এবং প্রিয় সৃষ্টিগুলো ব্যক্তিগত সংগ্রহে সংরক্ষণ করুন।`, browse: `সব ${catalogCountLabel}টি জেনারেটর দেখুন`, favorites: 'আমার প্রিয়গুলো দেখুন' },
+    nb: { title: 'Klar til å smi det perfekte navnet til prosjektet ditt?', description: `Utforsk våre ${catalogCountLabel} tematiske generatorer og lagre favorittskapelsene dine i private samlinger.`, browse: `Utforsk alle ${catalogCountLabel} generatorene`, favorites: 'Se favorittene mine' },
   };
   const homeCta = homeCtaCopy[dataLang] || homeCtaCopy.en;
 
@@ -167,9 +170,6 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
   };
   const faqLabels = faqUi[dataLang] || faqUi.en;
 
-  const catalogCountLabel = CATALOG_MANIFEST.totalCategories.toLocaleString(
-    dataLang === 'fr' || dataLang === 'ru' || dataLang === 'pl' ? 'fr-FR' : 'en-US'
-  );
   const homeSearchUi: Record<string, { title: string; featuredBadge: string; featuredTitle: string; catalog: string }> = {
     en: { title: 'What would you like to name?', featuredBadge: 'FEATURED PICKS', featuredTitle: 'Popular Generators', catalog: `View the full catalog (${catalogCountLabel})` },
     fr: { title: 'Quel univers souhaitez-vous nommer ?', featuredBadge: 'SÉLECTIONS À DÉCOUVRIR', featuredTitle: 'Générateurs populaires', catalog: `Voir tout le catalogue (${catalogCountLabel})` },
@@ -491,7 +491,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
               {t.hero.titleA} <span className="italic font-semibold text-[var(--nf-accent-ink)]">{t.hero.titleB}</span>
             </h1>
 
-            <p className="text-base sm:text-lg text-[var(--nf-muted)] max-w-2xl leading-relaxed border-s-2 border-[var(--nf-border-strong)] ps-4">
+            <p className="text-base sm:text-lg text-[var(--nf-muted)] max-w-2xl leading-relaxed">
               {t.hero.subtitle}
             </p>
 
@@ -509,8 +509,9 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
               <button
                 type="button"
                 onClick={() => {
-                  const randomGen = ALL_GENERATORS_LIST[Math.floor(Math.random() * ALL_GENERATORS_LIST.length)];
-                  onNavigate('generator-detail', randomGen.id);
+                  void pickRandomCatalogCategory().then((picked) => {
+                    onNavigate('generator-detail', picked.linkedGeneratorId || picked.id);
+                  });
                 }}
                 className="nf-btn-secondary nf-home-action nf-home-action--secondary w-full sm:w-auto px-5 py-3.5 text-sm flex items-center justify-center gap-2 cursor-pointer"
                 title={quickCopy.randomTitle || shellLabels.randomGeneratorTitle.replace('{count}', catalogCountLabel)}
@@ -523,7 +524,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                 type="button"
                 data-testid="home-collections-button"
                 onClick={() => onNavigate('my-names')}
-                className="nf-home-action nf-home-action--tertiary w-full sm:w-auto px-4 py-3 text-sm font-semibold text-[var(--nf-secondary-ink)] hover:text-[var(--nf-ink)] hover:bg-[var(--nf-surface-muted)] rounded-[var(--nf-radius-control)] transition flex items-center justify-center gap-2 cursor-pointer"
+                className="nf-home-action nf-home-action--tertiary w-full sm:w-auto px-5 py-3.5 text-sm font-semibold border border-[#1f1a17] dark:border-[#f0e8da] bg-[var(--nf-surface)] text-[var(--nf-ink)] hover:bg-[var(--nf-surface-muted)] rounded-[var(--nf-radius-control)] transition flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Bookmark className="w-4 h-4" aria-hidden="true" />
                 <span>{t.hero.myNamesBtn}</span>
@@ -534,19 +535,19 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
           {/* Right Column: Roaster's Specimen Ledger */}
           <aside className="lg:col-span-5">
             <div className="nf-menu-frame overflow-hidden">
-              <div className="relative h-28 sm:h-32 overflow-hidden border-b border-[var(--nf-border-strong)]">
+              <div className="relative h-44 sm:h-52 overflow-hidden border-b border-[var(--nf-border)]">
                 <img
-                  src={westernMesaDusk}
+                  src={atelierLibraryWindow}
                   alt=""
                   aria-hidden="true"
                   className="w-full h-full object-cover object-center"
                 />
                 <div
-                  className="absolute inset-0 bg-gradient-to-t from-[#241711]/90 via-[#241711]/45 to-[#241711]/20"
+                  className="absolute inset-0 bg-gradient-to-t from-[#1e1916]/82 via-[#1e1916]/25 to-transparent"
                   aria-hidden="true"
                 />
-                <div className="absolute inset-x-0 bottom-0 px-5 py-3.5 flex items-end justify-end gap-2 text-[#f5efe5]">
-                  <span className="font-mono text-[11px] text-[#e9ddc9] tabular-nums">
+                <div className="absolute inset-x-0 bottom-0 px-5 py-3.5 flex items-end justify-end gap-2 text-[#f5f0e6]">
+                  <span className="font-mono text-[11px] text-[#ebe3d5] tabular-nums">
                     {catalogCountLabel} {t.nav.generators.toLowerCase()}
                   </span>
                 </div>
@@ -603,9 +604,9 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
       {/* 2. Express Quick Forge Workbench */}
       <section className="nf-container">
         <div className="nf-surface rounded-[var(--nf-radius-card)] overflow-hidden border-[var(--nf-border-strong)]">
-          <div className="nf-band-espresso px-5 sm:px-8 py-5 border-b border-[#ad7952]/35 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div className="nf-band-espresso px-5 sm:px-8 py-5 border-b border-[#b89352]/35 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div>
-              <h2 className="nf-animated-heading text-xl sm:text-2xl font-bold tracking-tight text-[#f5efe5]">
+              <h2 className="nf-animated-heading text-xl sm:text-2xl font-bold tracking-tight text-[#f5f0e6]">
                 {quickCopy.title}
               </h2>
               <p className="nf-muted-on-espresso text-xs sm:text-sm mt-1">
@@ -617,7 +618,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
               type="button"
               onClick={() => handleQuickForge()}
               disabled={quickGenerating}
-              className="py-2.5 px-5 text-xs font-bold rounded-[var(--nf-radius-control)] bg-[#c99364] hover:bg-[#d8a373] text-[#1b100b] border border-[#c99364] transition flex items-center gap-2 cursor-pointer disabled:opacity-60 shrink-0"
+              className="py-2.5 px-5 text-xs font-bold rounded-[var(--nf-radius-control)] bg-[#c8a668] hover:bg-[#d6b67a] text-[#1a1512] border border-[#c8a668] transition flex items-center gap-2 cursor-pointer disabled:opacity-60 shrink-0"
             >
               {quickGenerating && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
               <span>{quickCopy.regenerate}</span>
@@ -836,7 +837,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                 key={gen.id}
                 className={`nf-featured-card p-6 sm:p-7 rounded-[var(--nf-radius-card)] flex flex-col justify-between gap-5 transition ${
                   isEspresso
-                    ? 'nf-band-espresso border border-[#ad7952]/40'
+                    ? 'nf-band-espresso border border-[#b89352]/40'
                     : 'nf-menu-frame hover:border-[var(--nf-primary)]'
                 }`}
               >
@@ -849,7 +850,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                     >
                       <span
                         className="inline-block w-2 h-2 rounded-full"
-                        style={{ backgroundColor: isEspresso ? '#c99364' : (familyAccentVar[gen.category] || 'var(--nf-accent)') }}
+                        style={{ backgroundColor: isEspresso ? '#c8a668' : (familyAccentVar[gen.category] || 'var(--nf-accent)') }}
                         aria-hidden="true"
                       />
                       <span>{familyLabel}</span>
@@ -859,7 +860,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                   <h3
                     dir="auto"
                     className={`nf-featured-card-title text-2xl sm:text-[1.7rem] font-bold mb-2 ${
-                      isEspresso ? '!text-[#f5efe5]' : 'text-[var(--nf-ink)]'
+                      isEspresso ? '!text-[#f5f0e6]' : 'text-[var(--nf-ink)]'
                     }`}
                     style={{ fontFamily: 'var(--nf-font-display)' }}
                   >
@@ -878,7 +879,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
 
                 <div
                   className={`pt-4 border-t flex items-center justify-between gap-3 ${
-                    isEspresso ? 'border-[#e9ddc9]/15' : 'border-[var(--nf-border)]'
+                    isEspresso ? 'border-[#ebe3d5]/15' : 'border-[var(--nf-border)]'
                   }`}
                 >
                   <span
@@ -893,7 +894,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                     onClick={() => onNavigate('generator-detail', gen.id)}
                     className={`py-2 px-4 text-xs font-bold rounded-[var(--nf-radius-control)] flex items-center gap-1.5 cursor-pointer shrink-0 transition ${
                       isEspresso
-                        ? 'bg-[#c99364] hover:bg-[#d8a373] text-[#1b100b] border border-[#c99364]'
+                        ? 'bg-[#c8a668] hover:bg-[#d6b67a] text-[#1a1512] border border-[#c8a668]'
                         : 'nf-btn-primary'
                     }`}
                   >
@@ -964,7 +965,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
 
             <button
               type="button"
-              onClick={() => onNavigate('generators', selectedFamily)}
+              onClick={() => onNavigate('categories')}
               className="nf-btn-secondary inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs cursor-pointer shrink-0 self-start lg:self-auto"
             >
               <span>{homeCta.browse}</span>
@@ -997,9 +998,11 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                   <span>
                     {familyLabels[fam.id as keyof typeof familyLabels]}
                   </span>
-                  <span className={`font-mono text-[11px] tabular-nums ${active ? 'opacity-85' : 'text-[var(--nf-subtle)]'}`}>
-                    {fam.count}
-                  </span>
+                  {fam.id !== 'all' && (
+                    <span className={`font-mono text-[11px] tabular-nums ${active ? 'opacity-85' : 'text-[var(--nf-subtle)]'}`}>
+                      {fam.count}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -1287,10 +1290,10 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
 
       {/* 10. Signature Deep Espresso Closing Atelier Band */}
       <section className="nf-container">
-        <div className="nf-band-espresso rounded-[var(--nf-radius-card)] border border-[#ad7952]/40 overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+        <div className="nf-band-espresso rounded-[var(--nf-radius-card)] border border-[#b89352]/40 overflow-hidden grid grid-cols-1 lg:grid-cols-12">
           <div className="lg:col-span-7 p-7 sm:p-10 flex flex-col justify-center space-y-5">
             <div className="space-y-2.5 max-w-xl">
-              <h2 className="nf-animated-heading text-2xl sm:text-3xl font-bold tracking-tight text-[#f5efe5]">
+              <h2 className="nf-animated-heading text-2xl sm:text-3xl font-bold tracking-tight text-[#f5f0e6]">
                 {homeCta.title}
               </h2>
               <p className="nf-muted-on-espresso text-sm leading-relaxed">
@@ -1301,7 +1304,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
               <button
                 type="button"
                 onClick={() => onNavigate('categories')}
-                className="py-3 px-6 text-sm font-bold rounded-[var(--nf-radius-control)] bg-[#c99364] hover:bg-[#d8a373] text-[#1b100b] border border-[#c99364] transition inline-flex items-center justify-center gap-2 cursor-pointer"
+                className="py-3 px-6 text-sm font-bold rounded-[var(--nf-radius-control)] bg-[#c8a668] hover:bg-[#d6b67a] text-[#1a1512] border border-[#c8a668] transition inline-flex items-center justify-center gap-2 cursor-pointer"
               >
                 <span>{homeCta.browse}</span>
                 <ArrowRight className="w-4 h-4 rtl:rotate-180" />
@@ -1309,15 +1312,15 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
               <button
                 type="button"
                 onClick={() => onNavigate('my-names')}
-                className="py-3 px-5 text-sm font-semibold rounded-[var(--nf-radius-control)] border border-[#e9ddc9]/35 text-[#f5efe5] hover:bg-[#382319] transition inline-flex items-center justify-center gap-2 cursor-pointer"
+                className="py-3 px-5 text-sm font-semibold rounded-[var(--nf-radius-control)] border border-[#ebe3d5]/35 text-[#f5f0e6] hover:bg-[#2b241f] transition inline-flex items-center justify-center gap-2 cursor-pointer"
               >
-                <Bookmark className="w-4 h-4 text-[#dfa978]" aria-hidden="true" />
+                <Bookmark className="w-4 h-4 text-[#dec087]" aria-hidden="true" />
                 <span>{homeCta.favorites}</span>
               </button>
             </div>
           </div>
 
-          <div className="lg:col-span-5 relative min-h-[220px] lg:min-h-0 border-t lg:border-t-0 lg:border-s border-[#ad7952]/30">
+          <div className="lg:col-span-5 relative min-h-[220px] lg:min-h-0 border-t lg:border-t-0 lg:border-s border-[#b89352]/30">
             <img
               src={coffeehouseAtelierDesk}
               alt=""
@@ -1325,7 +1328,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
               className="w-full h-full object-cover object-center"
             />
             <div
-              className="absolute inset-0 bg-gradient-to-t lg:bg-gradient-to-r from-[#241711]/55 via-transparent to-transparent"
+              className="absolute inset-0 bg-gradient-to-t lg:bg-gradient-to-r from-[#1e1916]/55 via-transparent to-transparent"
               aria-hidden="true"
             />
           </div>

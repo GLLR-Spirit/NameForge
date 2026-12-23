@@ -66,10 +66,11 @@ assert.ok(moduleLabels.includes('The same seed and settings reproduce the same b
 assert.ok(generatorEngine.includes('activeRandom = mulberry32(hashSeed(options.seed))'), 'seeded generation should use the deterministic PRNG');
 console.log('Reproducible generation UI checks passed.');
 
-const generatorCatalogue = readFileSync(new URL('../src/views/GeneratorsListView.tsx', import.meta.url), 'utf8');
-assert.ok(generatorCatalogue.includes('searchInDescriptions'), 'advanced generator search should allow searching descriptions');
-assert.ok(generatorCatalogue.includes("sortMode === 'alphabetical'"), 'generator catalogue should support alphabetical sorting');
-assert.ok(generatorCatalogue.includes("useState<'relevance' | 'alphabetical'>"), 'generator catalogue should expose relevance and alphabetical sort modes');
+const generatorCatalogue = readFileSync(new URL('../src/views/CatalogExplorerView.tsx', import.meta.url), 'utf8');
+assert.ok(generatorCatalogue.includes('searchQuery'), 'unified catalog should support keyword search');
+assert.ok(generatorCatalogue.includes('value="alphabetical"'), 'unified catalog should support alphabetical sorting');
+assert.ok(generatorCatalogue.includes('value="relevance"'), 'unified catalog should expose relevance and alphabetical sort modes');
+assert.ok(appSource.includes("generators: '/categories'") && appSource.includes("'all-name-generators': '/categories'"), 'legacy generator list routes should redirect to the unified catalog');
 
 const projectStorage = readFileSync(new URL('../src/services/storage.ts', import.meta.url), 'utf8');
 const projectWorkspace = readFileSync(new URL('../src/components/ProjectWorkspace.tsx', import.meta.url), 'utf8');

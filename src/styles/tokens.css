@@ -1,4 +1,4 @@
-/* NameForge Semantic Design Tokens — Premium Western Coffeehouse (Light & Dark Themes)
+/* NameForge Semantic Design Tokens — Literary Café & Writing Atelier (Light & Dark Themes)
    Single source of truth for typography, surface, ink, border, interactive, category, and status colors. */
 
 :root,
@@ -11,84 +11,84 @@ html.dark {
   --nf-font-sans: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --nf-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* Raw Brand Swatches (referenced across espresso bands & heritage accents) */
-  --nf-espresso: #241711;
-  --nf-roast: #382319;
-  --nf-leather: #60402c;
-  --nf-caramel: #a46e42;
-  --nf-copper: #ad7952;
-  --nf-sand: #cbb99d;
-  --nf-sage: #68715b;
-  --nf-charcoal: #211f1c;
-  --nf-cream: #e9ddc9;
-  --nf-ivory: #f5efe5;
+  /* Core Atelier Swatches (Walnut, Porcelain, Linen & Antique Brass) */
+  --nf-espresso: #1e1916;
+  --nf-roast: #2b241f;
+  --nf-walnut: #4c3d32;
+  --nf-brass: #b89352;
+  --nf-brass-light: #c8a668;
+  --nf-sand: #c8bfae;
+  --nf-sage: #6b786d;
+  --nf-charcoal: #151210;
+  --nf-cream: #ebe3d5;
+  --nf-ivory: #f5f0e6;
 
-  /* Surfaces — Evening Roasted Espresso Study */
-  --nf-page-bg: #19110d;
-  --nf-surface: #241711;
-  --nf-surface-raised: #301f17;
-  --nf-surface-muted: #1e140f;
-  --nf-surface-glass: rgba(25, 17, 13, 0.94);
+  /* Surfaces — Evening Candlelit Espresso Salon */
+  --nf-page-bg: #151210;
+  --nf-surface: #1e1916;
+  --nf-surface-raised: #28221d;
+  --nf-surface-muted: #181412;
+  --nf-surface-glass: rgba(21, 18, 16, 0.94);
 
   /* Borders */
-  --nf-border: rgba(233, 221, 201, 0.14);
-  --nf-border-strong: rgba(233, 221, 201, 0.28);
+  --nf-border: rgba(235, 227, 213, 0.12);
+  --nf-border-strong: rgba(235, 227, 213, 0.24);
 
-  /* Typography — Warm Ivory & Sand */
-  --nf-ink: #f5efe5;
-  --nf-muted: #cbb99d;
-  --nf-subtle: #a69278;
+  /* Typography — Porcelain Ivory & Muted Linen */
+  --nf-ink: #f5f0e6;
+  --nf-muted: #c8bfae;
+  --nf-subtle: #9e9382;
 
-  /* Brand & Interactive — Aged Caramel & Warm Sage */
-  --nf-primary: #c99364;
-  --nf-primary-hover: #d8a577;
-  --nf-primary-ink: #1b100b;
-  --nf-primary-soft: rgba(201, 147, 100, 0.16);
+  /* Brand & Interactive — Brushed Champagne Brass & Slate Sage */
+  --nf-primary: #c8a668;
+  --nf-primary-hover: #d6b67a;
+  --nf-primary-ink: #1a1512;
+  --nf-primary-soft: rgba(200, 166, 104, 0.14);
 
-  --nf-accent: #ad7952;
-  --nf-accent-strong: #c99364;
-  --nf-accent-ink: #e0b284;
-  --nf-accent-soft: rgba(173, 121, 82, 0.18);
+  --nf-accent: #b89352;
+  --nf-accent-strong: #c8a668;
+  --nf-accent-ink: #dec087;
+  --nf-accent-soft: rgba(184, 147, 82, 0.16);
 
-  --nf-secondary: #68715b;
-  --nf-secondary-ink: #9fad8d;
+  --nf-secondary: #6b786d;
+  --nf-secondary-ink: #a6b5a8;
 
-  /* Category Signatures — Harmonized Coffeehouse Palette */
-  --nf-fam-fantasy: #c98658;
-  --nf-fam-business: #8e9e79;
-  --nf-fam-creative: #d6a46c;
-  --nf-fam-innovation: #b8a68e;
+  /* Category Signatures — Harmonized Atelier Palette */
+  --nf-fam-fantasy: #c49f85;
+  --nf-fam-business: #94a899;
+  --nf-fam-creative: #dec087;
+  --nf-fam-innovation: #b3b0a8;
 
-  /* Random / Surprise Action (Burnished Brass — WCAG AAA dark ink) */
-  --nf-random-bg: #d9a959;
-  --nf-random-bg-hover: #e5b86d;
-  --nf-random-bg-active: #c49444;
-  --nf-random-ink: #1b100b;
-  --nf-random-border: #e5b86d;
-  --nf-random-ring: rgba(217, 169, 89, 0.36);
+  /* Random / Surprise Action (Champagne Brass — WCAG AAA dark ink) */
+  --nf-random-bg: #d7b46e;
+  --nf-random-bg-hover: #e3c382;
+  --nf-random-bg-active: #c4a05b;
+  --nf-random-ink: #1a1512;
+  --nf-random-border: #e3c382;
+  --nf-random-ring: rgba(215, 180, 110, 0.34);
 
-  /* My Collections & Saved Action (Aged Saddle Oxblood — WCAG AA+ ivory ink) */
-  --nf-collections-bg: #8a342c;
-  --nf-collections-bg-hover: #9f3e35;
-  --nf-collections-bg-active: #732922;
-  --nf-collections-ink: #f5efe5;
-  --nf-collections-border: #b4564b;
-  --nf-collections-ring: rgba(180, 86, 75, 0.38);
+  /* My Collections & Saved Action (Burgundy Bookbinding — WCAG AA+ ivory ink) */
+  --nf-collections-bg: #7b3935;
+  --nf-collections-bg-hover: #8f443f;
+  --nf-collections-bg-active: #682f2c;
+  --nf-collections-ink: #f5f0e6;
+  --nf-collections-border: #9e534d;
+  --nf-collections-ring: rgba(158, 83, 77, 0.34);
 
   /* Status */
-  --nf-success: #8eb380;
-  --nf-success-bg: rgba(104, 138, 92, 0.16);
-  --nf-success-border: rgba(142, 179, 128, 0.34);
+  --nf-success: #92b596;
+  --nf-success-bg: rgba(98, 134, 103, 0.16);
+  --nf-success-border: rgba(146, 181, 150, 0.32);
 
-  --nf-warning: #e0aa5c;
-  --nf-warning-bg: rgba(196, 138, 56, 0.15);
-  --nf-warning-border: rgba(224, 170, 92, 0.34);
+  --nf-warning: #ddb66e;
+  --nf-warning-bg: rgba(184, 147, 82, 0.15);
+  --nf-warning-border: rgba(221, 182, 110, 0.32);
 
-  --nf-danger: #e28379;
-  --nf-danger-bg: rgba(176, 68, 58, 0.16);
-  --nf-danger-border: rgba(226, 131, 121, 0.34);
+  --nf-danger: #db8984;
+  --nf-danger-bg: rgba(164, 72, 66, 0.16);
+  --nf-danger-border: rgba(219, 137, 132, 0.32);
 
-  /* Shadows, Layout & Architectural Heritage Radii */
+  /* Shadows, Layout & Refined Editorial Radii */
   --nf-content-width: 1400px;
   --nf-reading-width: 960px;
   --nf-section-gap: clamp(3rem, 6vw, 5.25rem);
@@ -97,14 +97,14 @@ html.dark {
   --nf-control-height: 2.75rem;
   --nf-heading-display: clamp(2.15rem, 4.4vw, 3.75rem);
   --nf-heading-section: clamp(1.4rem, 2.5vw, 2.1rem);
-  --nf-radius-sm: 0.1875rem;
-  --nf-radius-md: 0.25rem;
-  --nf-radius-lg: 0.375rem;
-  --nf-radius-control: 0.25rem;
-  --nf-radius-card: 0.375rem;
-  --nf-radius-panel: 0.375rem;
-  --nf-shadow: 0 18px 44px rgba(10, 6, 4, 0.48);
-  --nf-shadow-soft: 0 2px 10px rgba(10, 6, 4, 0.24);
+  --nf-radius-sm: 0.25rem;
+  --nf-radius-md: 0.375rem;
+  --nf-radius-lg: 0.5rem;
+  --nf-radius-control: 0.375rem;
+  --nf-radius-card: 0.5rem;
+  --nf-radius-panel: 0.5rem;
+  --nf-shadow: 0 20px 48px rgba(8, 6, 5, 0.45);
+  --nf-shadow-soft: 0 2px 12px rgba(8, 6, 5, 0.2);
 
   --nf-motion-fast: 140ms;
   --nf-motion-normal: 200ms;
@@ -120,73 +120,73 @@ html.dark {
 html.light {
   color-scheme: light;
 
-  /* Surfaces — Warm Ivory Paper & Coffee Cream */
-  --nf-page-bg: #f5efe5;
-  --nf-surface: #fbf8f3;
-  --nf-surface-raised: #fffdf9;
-  --nf-surface-muted: #e9ddc9;
-  --nf-surface-glass: rgba(245, 239, 229, 0.94);
+  /* Surfaces — Morning Cotton Paper & Porcelain */
+  --nf-page-bg: #f8f5ee;
+  --nf-surface: #fefcf8;
+  --nf-surface-raised: #ffffff;
+  --nf-surface-muted: #efeae0;
+  --nf-surface-glass: rgba(248, 245, 238, 0.94);
 
-  /* Borders — Parchment & Saddle Sand */
-  --nf-border: #d5c5ad;
-  --nf-border-strong: #b49c7c;
+  /* Borders — Archival Hairline & Warm Taupe */
+  --nf-border: #ddd5c7;
+  --nf-border-strong: #bcae98;
 
-  /* Typography — Deep Espresso Ink (>= 15:1) & Roasted Muted (>= 8:1) */
-  --nf-ink: #241711;
-  --nf-muted: #523e31;
-  --nf-subtle: #665041;
+  /* Typography — Deep Walnut Ink (>= 15:1) & Warm Charcoal Muted (>= 8:1) */
+  --nf-ink: #1f1a17;
+  --nf-muted: #534942;
+  --nf-subtle: #6b6057;
 
-  /* Brand & Interactive — Deep Espresso Primary (#241711 + #f5efe5 = 15.1:1 contrast) */
-  --nf-primary: #241711;
-  --nf-primary-hover: #382319;
-  --nf-primary-ink: #f5efe5;
-  --nf-primary-soft: rgba(96, 64, 44, 0.1);
+  /* Brand & Interactive — Deep Espresso Walnut Primary */
+  --nf-primary: #1f1a17;
+  --nf-primary-hover: #332b25;
+  --nf-primary-ink: #f8f5ee;
+  --nf-primary-soft: rgba(31, 26, 23, 0.08);
 
-  --nf-accent: #a46e42;
-  --nf-accent-strong: #60402c;
-  --nf-accent-ink: #7f4921;
-  --nf-accent-soft: rgba(164, 110, 66, 0.13);
+  --nf-accent: #9a7a43;
+  --nf-accent-strong: #6e562c;
+  --nf-accent-ink: #735626;
+  --nf-accent-soft: rgba(154, 122, 67, 0.12);
 
-  --nf-secondary: #68715b;
-  --nf-secondary-ink: #4b5340;
+  --nf-secondary: #56635a;
+  --nf-secondary-ink: #3f4b43;
 
-  /* Category Signatures — Harmonized Coffeehouse Palette */
-  --nf-fam-fantasy: #6e3c28;
-  --nf-fam-business: #4b5340;
-  --nf-fam-creative: #915226;
-  --nf-fam-innovation: #3d322b;
+  /* Category Signatures — Harmonized Atelier Palette */
+  --nf-fam-fantasy: #6b4c3b;
+  --nf-fam-business: #3f4b43;
+  --nf-fam-creative: #7a5c2e;
+  --nf-fam-innovation: #3e4246;
 
-  /* Random / Surprise Action (Caramel Brass — WCAG AA+ dark espresso ink) */
-  --nf-random-bg: #d9a959;
-  --nf-random-bg-hover: #c99746;
-  --nf-random-bg-active: #b08136;
-  --nf-random-ink: #241711;
-  --nf-random-border: #a46e42;
-  --nf-random-ring: rgba(164, 110, 66, 0.36);
+  /* Random / Surprise Action (Champagne Brass — WCAG AA+ dark ink) */
+  --nf-random-bg: #d7b46e;
+  --nf-random-bg-hover: #c8a35c;
+  --nf-random-bg-active: #b58f48;
+  --nf-random-ink: #1f1a17;
+  --nf-random-border: #a58446;
+  --nf-random-ring: rgba(154, 122, 67, 0.32);
 
-  /* My Collections & Saved Action (Oxblood Leather — WCAG AA+ ivory ink) */
-  --nf-collections-bg: #7a2c26;
-  --nf-collections-bg-hover: #63221d;
-  --nf-collections-bg-active: #4f1a16;
-  --nf-collections-ink: #f5efe5;
-  --nf-collections-border: #63221d;
-  --nf-collections-ring: rgba(122, 44, 38, 0.32);
+  /* My Collections & Saved Action (Burgundy Bookbinding — WCAG AA+ ivory ink) */
+  --nf-collections-bg: #6d302d;
+  --nf-collections-bg-hover: #582623;
+  --nf-collections-bg-active: #471e1c;
+  --nf-collections-ink: #f8f5ee;
+  --nf-collections-border: #582623;
+  --nf-collections-ring: rgba(109, 48, 45, 0.28);
 
   /* Status */
-  --nf-success: #3a5634;
-  --nf-success-bg: #e7ede4;
-  --nf-success-border: #b6c8b0;
+  --nf-success: #38553e;
+  --nf-success-bg: #e9efe9;
+  --nf-success-border: #bacab9;
 
-  --nf-warning: #7d4a13;
-  --nf-warning-bg: #f4eadb;
-  --nf-warning-border: #d8bb8e;
+  --nf-warning: #75531d;
+  --nf-warning-bg: #f4eedf;
+  --nf-warning-border: #d8c59e;
 
-  --nf-danger: #852822;
-  --nf-danger-bg: #f5e5e3;
-  --nf-danger-border: #dbb2ac;
+  --nf-danger: #7f2f2b;
+  --nf-danger-bg: #f5e8e7;
+  --nf-danger-border: #dbb9b6;
 
-  --nf-shadow: 0 14px 32px rgba(36, 23, 17, 0.09);
-  --nf-shadow-soft: 0 2px 8px rgba(36, 23, 17, 0.05);
+  --nf-shadow: 0 16px 36px rgba(31, 26, 23, 0.08);
+  --nf-shadow-soft: 0 2px 10px rgba(31, 26, 23, 0.045);
 }
 
 html.reduce-motion {

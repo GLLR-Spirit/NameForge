@@ -11,7 +11,7 @@
 .nf-band-espresso h1,
 .nf-band-espresso h2,
 .nf-band-espresso h3 {
-  color: #f5efe5;
+  color: #f5f0e6;
 }
 
 .nf-page h1.nf-animated-heading,
@@ -32,7 +32,7 @@ h1.nf-display-title {
 }
 
 .nf-brand-title--inverted {
-  color: #f5efe5;
+  color: #f5f0e6;
 }
 
 .nf-font-display {
@@ -45,7 +45,7 @@ h1.nf-display-title {
 }
 
 .nf-footer-heading {
-  color: #f5efe5;
+  color: #f5f0e6;
 }
 
 @media (prefers-reduced-motion: reduce) {

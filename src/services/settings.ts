@@ -97,7 +97,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   language: 'en',
   theme: 'light',
   textSize: 'normal',
-  reduceMotion: false,
+  reduceMotion: true,
   defaultGenLanguage: 'auto',
 };
 
@@ -261,8 +261,12 @@ export function applySettingsToDOM(settings: AppSettings): void {
 
   if (effectiveReduceMotion) {
     root.classList.add('reduce-motion');
+    root.classList.remove('allow-motion');
+    root.dataset.animations = 'off';
   } else {
     root.classList.remove('reduce-motion');
+    root.classList.add('allow-motion');
+    root.dataset.animations = 'on';
   }
   root.dataset.reduceMotion = String(effectiveReduceMotion);
 }

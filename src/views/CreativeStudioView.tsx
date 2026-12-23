@@ -1,105 +1,49 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
-  Copy,
-  Download,
-  Save,
-  RotateCcw,
-  Sun,
-  Moon,
-  Type,
-  Dices,
-  Shapes,
-  FileText,
-  Search,
-  Check,
-  X,
-  Star,
-  Code,
-  Layers,
-  CheckSquare,
-  Palette,
   Bookmark,
+  Check,
+  Code,
+  Copy,
+  Dices,
+  Download,
+  Maximize2,
+  Palette,
+  RotateCcw,
+  Save,
+  Search,
+  SlidersHorizontal,
+  Sparkles,
   Trash2,
-  ArrowUpRight,
+  Type,
+  X,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import {
   UNICODE_STYLES,
-  VISUAL_EFFECTS,
-  TEXTURE_FILLS,
-  STUDIO_COLOR_PRESETS,
   filterUnicodeStyles,
-  renderStyledTextToCanvas,
-  downloadCanvasAsPng,
-  generateSvgCode,
-  generateCssCode,
-  resolveStudioColors,
   getContrastStatus,
   isValidHexColor,
   normalizeHexColor,
-  StudioColorConfig,
-  UnicodeStyleFilterCategory,
+  splitGraphemes,
+  type UnicodeStyleFilterCategory,
+  type UnicodeStyleOption,
 } from '../services/textStyler';
-import {
-  generateUsernameSuggestions,
-  validateUsername,
-  UsernameStyle,
-} from '../services/usernameDesigner';
-import {
-  DECORATIVE_SEPARATORS,
-  applyNameToBioTemplateContent,
-  getBioCaptionTemplates,
-  countBioCaptionCharacters,
-  countBioCaptionLines,
-  insertAtTextSelection,
-} from '../services/bioCaptionStudio';
-import {
-  TEXT_ART_ITEMS,
-  filterTextArtItems,
-  readTextArtFavorites,
-  saveTextArtFavorites,
-  SymbolCategory,
-} from '../services/textArtStudio';
-import { getAppSettings, saveAppSettings, subscribeToSettings } from '../services/settings';
+import { getAppSettings, subscribeToSettings } from '../services/settings';
 import { MAX_STUDIO_DESIGNS, upsertSavedName } from '../services/storage';
-import { getStudioLabel } from '../i18n/studio';
-import { getNameInsightSectionLabels } from '../i18n/nameInsightLabels';
-import { getCreativeStudioUiCopy } from '../i18n/moduleLabels';
-import { getStudioMyNamesUiCopy } from '../i18n/studioMyNamesUi';
-import {
-  getCreativeStudioCatalogBundle,
-  getLocalizedColorPresetName,
-  getLocalizedFontOptionLabel,
-  getLocalizedSymbolCategoryLabel,
-  getLocalizedTextureFillName,
-  getLocalizedUnicodeStyleName,
-  getLocalizedUsernameValidationErrors,
-  getLocalizedVisualEffectName,
-} from '../i18n/creativeStudioCatalogLabels';
-import { resolveCanonicalLocale } from '../i18n/localeRegistry';
 import { copyToClipboard } from '../utils/clipboard';
 import { getTextDirection } from '../utils/locale';
-import { GeneratorId, LanguageCode } from '../types';
-import { CreativeStudioTransferContext } from '../types/nameInsight';
-import { stripAppBasePath, withAppBasePath } from '../utils/sitePath';
+import { canonicalLanguage, resolveCanonicalLocale } from '../i18n/localeRegistry';
+import type { GeneratorId } from '../types';
+import type { CreativeStudioTransferContext } from '../types/nameInsight';
 
-function resolveFontIdForLanguage(lang?: LanguageCode): string | null {
-  if (!lang) return null;
-  const canonical = resolveCanonicalLocale(lang);
-  if (canonical === 'ar') return 'arabic';
-  if (canonical === 'ja' || canonical === 'zh-CN' || canonical === 'ko') return 'cjk';
-  if (canonical === 'hi') return 'devanagari';
-  return null;
-}
-
-function resolveFontIdForScript(name?: string): string | null {
-  if (!name) return null;
-  if (/[\u0600-\u06FF\u0750-\u077F]/.test(name)) return 'arabic';
-  if (/[\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]/.test(name)) return 'cjk';
-  if (/[\u0900-\u09FF]/.test(name)) return 'devanagari';
-  return null;
-}
-
-type Tool = 'type' | 'nickname' | 'symbols' | 'bio';
+type InspectorTab = 'style' | 'colors' | 'emojis' | 'methods';
+type BorderStyle = 'none' | 'thin' | 'double' | 'editorial' | 'rounded';
+type EffectStyle = 'none' | 'shadow' | 'glow' | 'outline' | 'underline';
+type CaseMode = 'normal' | 'upper' | 'lower' | 'title' | 'alternating' | 'reverse';
+type SeparatorMode = 'none' | 'space' | 'double' | 'dot' | 'bullet' | 'dash' | 'underscore';
+type EmojiTarget = 'left' | 'both' | 'right';
 
 interface Props {
   initialText?: string;
@@ -107,2212 +51,3042 @@ interface Props {
   onNavigate: (view: string, generatorId?: GeneratorId) => void;
 }
 
-interface SavedDesign {
+interface SavedNameDesign {
   id: string;
-  name: string;
+  rawName: string;
   output: string;
-  tool?: Tool;
-  styleId?: string;
-  effectId?: string;
-  prefix?: string;
-  suffix?: string;
-  bio?: string;
-  bioKind?: 'bio' | 'caption';
-  nickStyle?: UsernameStyle;
-  fontId?: string;
-  textureId?: string;
-  colorMode?: 'auto' | 'custom';
-  textColor?: string;
-  secondaryColor?: string;
-  accentColor?: string;
-  backgroundColor?: string;
-  useCustomBg?: boolean;
-  useGradient?: boolean;
-}
-
-const PRESETS: Array<{
-  id: 'minimal' | 'royal' | 'cyber' | 'gothic' | 'cosmic' | 'gaming';
-  name: string;
-  style: string;
-  effect: string;
+  unicodeStyleId: string;
+  fontId: string;
+  colorMode: 'solid' | 'gradient';
+  textColor: string;
+  gradientEnd: string;
+  bgColor: string;
+  borderStyle: BorderStyle;
+  effectStyle: EffectStyle;
   prefix: string;
   suffix: string;
-}> = [
-  { id: 'minimal', name: 'Minimal', style: 'bold-sans', effect: '', prefix: '', suffix: '' },
-  { id: 'royal', name: 'Royal', style: 'script', effect: 'pure-gold', prefix: '꧁༺ ', suffix: ' ༻꧂' },
-  { id: 'cyber', name: 'Cyber', style: 'monospace', effect: 'cyber-neon', prefix: '⟪ ', suffix: ' ⟫' },
-  { id: 'gothic', name: 'Gothic', style: 'fraktur', effect: 'chrome-titanium', prefix: '† ', suffix: ' †' },
-  { id: 'cosmic', name: 'Cosmic', style: 'double-struck', effect: '', prefix: '✧･ﾟ ', suffix: ' ･ﾟ✧' },
-  { id: 'gaming', name: 'Gaming', style: 'bold-serif', effect: 'cyber-neon', prefix: '⟦ ', suffix: ' ⟧' },
-];
-
-const FONT_OPTIONS = [
-  { id: 'sans', name: '01 · Modern Sans', family: 'system-ui, -apple-system, sans-serif' },
-  { id: 'serif', name: '02 · Classic Serif', family: 'Georgia, Cambria, serif' },
-  { id: 'mono', name: '03 · Monospace', family: 'ui-monospace, SFMono-Regular, Consolas, monospace' },
-  { id: 'display', name: '04 · Impact Display', family: 'Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif' },
-  { id: 'cursive', name: '05 · Calligraphy', family: 'cursive, "Brush Script MT", sans-serif' },
-  { id: 'arial', name: '06 · Arial', family: 'Arial, Helvetica, sans-serif' },
-  { id: 'verdana', name: '07 · Verdana', family: 'Verdana, Geneva, sans-serif' },
-  { id: 'tahoma', name: '08 · Tahoma', family: 'Tahoma, Geneva, sans-serif' },
-  { id: 'trebuchet', name: '09 · Trebuchet', family: '"Trebuchet MS", sans-serif' },
-  { id: 'gill', name: '10 · Gill Sans', family: '"Gill Sans", "Gill Sans MT", sans-serif' },
-  { id: 'optima', name: '11 · Optima', family: 'Optima, "Segoe UI", sans-serif' },
-  { id: 'futura', name: '12 · Geometric', family: 'Futura, "Century Gothic", sans-serif' },
-  { id: 'rounded', name: '13 · Rounded', family: '"Arial Rounded MT Bold", "Trebuchet MS", sans-serif' },
-  { id: 'narrow', name: '14 · Condensed', family: '"Arial Narrow", "Roboto Condensed", sans-serif' },
-  { id: 'georgia', name: '15 · Georgia Editorial', family: 'Georgia, serif' },
-  { id: 'times', name: '16 · Times', family: '"Times New Roman", Times, serif' },
-  { id: 'palatino', name: '17 · Palatino', family: 'Palatino, "Book Antiqua", serif' },
-  { id: 'garamond', name: '18 · Garamond', family: 'Garamond, "EB Garamond", serif' },
-  { id: 'baskerville', name: '19 · Baskerville', family: 'Baskerville, "Times New Roman", serif' },
-  { id: 'didot', name: '20 · Didot', family: 'Didot, "Bodoni MT", serif' },
-  { id: 'rockwell', name: '21 · Slab Serif', family: 'Rockwell, "Roboto Slab", serif' },
-  { id: 'consolas', name: '22 · Consolas', family: 'Consolas, "Courier New", monospace' },
-  { id: 'courier', name: '23 · Courier', family: '"Courier New", Courier, monospace' },
-  { id: 'monaco', name: '24 · Monaco', family: 'Monaco, "Lucida Console", monospace' },
-  { id: 'lucida', name: '25 · Lucida', family: '"Lucida Console", "Lucida Sans Typewriter", monospace' },
-  { id: 'comic', name: '26 · Comic', family: '"Comic Sans MS", "Comic Sans", cursive' },
-  { id: 'script', name: '27 · Script', family: '"Segoe Script", "Brush Script MT", cursive' },
-  { id: 'zapf', name: '28 · Decorative Script', family: '"Apple Chancery", "URW Chancery L", cursive' },
-  { id: 'fantasy', name: '29 · Fantasy', family: 'Papyrus, Herculanum, fantasy' },
-  { id: 'emoji', name: '30 · Emoji-friendly', family: 'system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif' },
-  { id: 'math', name: '31 · Math & Symbols', family: '"Cambria Math", "STIX Two Math", "DejaVu Sans", serif' },
-  { id: 'cjk', name: '32 · CJK Fallback', family: '"Yu Gothic", "Meiryo", "Noto Sans CJK JP", sans-serif' },
-  { id: 'arabic', name: '33 · Arabic Fallback', family: '"Noto Naskh Arabic", "Traditional Arabic", Tahoma, serif' },
-  { id: 'devanagari', name: '34 · Indic Fallback', family: '"Nirmala UI", "Noto Sans Devanagari", sans-serif' },
-  { id: 'symbol', name: '35 · Symbol Fallback', family: '"Segoe UI Symbol", "DejaVu Sans", sans-serif' },
-];
-
-const SYMBOL_CATEGORIES: SymbolCategory[] = [
-  'stars',
-  'arrows',
-  'hearts',
-  'decorative',
-  'nature',
-  'kaomoji',
-  'emoji',
-  'gaming',
-  'music',
-  'weather',
-  'food',
-  'travel',
-];
-
-const TOOL_TO_PATH: Record<Tool, string> = {
-  type: '/creative-studio/text-styles',
-  nickname: '/creative-studio/username',
-  symbols: '/creative-studio/symbols-art',
-  bio: '/creative-studio/bio-caption',
-};
-
-function parseToolFromLocation(): Tool {
-  const pathname = typeof window !== 'undefined' ? stripAppBasePath(window.location.pathname).replace(/\/+$/, '').toLowerCase() : '';
-  // Legacy hash routes are normalized centrally by App.tsx before this view mounts.
-  const route = pathname.startsWith('/creative-studio/') ? pathname.slice(1) : '';
-  if (
-    route === 'creative-studio/username' ||
-    route === 'username-designer' ||
-    route === 'username-generator' ||
-    route === 'pseudo-generator'
-  ) {
-    return 'nickname';
-  }
-  if (
-    route === 'creative-studio/symbols-art' ||
-    route === 'text-art-studio' ||
-    route === 'symbols-text-art' ||
-    route === 'symboles-text-art'
-  ) {
-    return 'symbols';
-  }
-  if (
-    route === 'creative-studio/bio-caption' ||
-    route === 'bio-caption-studio' ||
-    route === 'bio-studio' ||
-    route === 'caption-studio'
-  ) {
-    return 'bio';
-  }
-  return 'type';
+  caseMode: CaseMode;
+  separator: SeparatorMode;
+  fontSize: number;
+  letterSpacing: number;
+  padding: number;
+  savedAt: number;
 }
 
-const SAMPLE_NAMES = ['Nova', 'Aether', 'Vex', 'Lumen', 'Raven', 'Onyx', 'Echo', 'Astra', 'Solenne', 'Kaelith'];
+interface FontOption {
+  id: string;
+  label: string;
+  cssFamily: string;
+  sample: string;
+}
 
-export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContext, onNavigate }) => {
-  const [language, setLanguage] = useState<string>(() => getAppSettings().language);
-  const [light, setLight] = useState<boolean>(
-    () => typeof document !== 'undefined' && document.documentElement.classList.contains('light')
-  );
+interface StudioPreset {
+  id: string;
+  label: Record<'fr' | 'en', string>;
+  unicodeStyleId: string;
+  fontId: string;
+  colorMode: 'solid' | 'gradient';
+  textColor: string;
+  gradientEnd: string;
+  bgColor: string;
+  borderStyle: BorderStyle;
+  effectStyle: EffectStyle;
+  prefix: string;
+  suffix: string;
+  caseMode: CaseMode;
+  separator: SeparatorMode;
+  letterSpacing: number;
+}
 
-  useEffect(() => {
-    return subscribeToSettings((next) => {
-      setLanguage(next.language);
-      setLight(document.documentElement.classList.contains('light'));
-    });
-  }, []);
+const STORAGE_KEY = 'nf_name_designs_v1';
 
-  const canonicalLanguage = resolveCanonicalLocale(language);
-  const t = getCreativeStudioUiCopy(canonicalLanguage);
-  const ui = getStudioMyNamesUiCopy(canonicalLanguage);
-  const catalogLabels = useMemo(() => getCreativeStudioCatalogBundle(canonicalLanguage), [canonicalLanguage]);
-  const insightLabels = useMemo(() => getNameInsightSectionLabels(canonicalLanguage), [canonicalLanguage]);
-  const dir = getTextDirection(language);
+const SAMPLE_NAMES = [
+  'Aurelion',
+  'Sérénité',
+  'Kaelen',
+  'Velours',
+  'Solstice',
+  'Brûlerie',
+  'Nyxara',
+  'Éclat',
+  'Maison Or',
+  'Alchimie',
+  'Zephyr',
+  'Lycoris',
+];
 
-  const [tool, setTool] = useState<Tool>(() =>
-    typeof window !== 'undefined' ? parseToolFromLocation() : 'type'
-  );
+const FONT_OPTIONS: FontOption[] = [
+  { id: 'display', label: 'Display', cssFamily: 'var(--nf-font-display), Georgia, serif', sample: 'Aa' },
+  { id: 'serif', label: 'Serif', cssFamily: 'Georgia, "Times New Roman", serif', sample: 'Aa' },
+  { id: 'sans', label: 'Sans', cssFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif', sample: 'Aa' },
+  { id: 'editorial', label: 'Italic Serif', cssFamily: 'Palatino, "Palatino Linotype", Georgia, serif', sample: 'Aa' },
+  { id: 'mono', label: 'Monospace', cssFamily: 'ui-monospace, "SFMono-Regular", Menlo, monospace', sample: 'Aa' },
+  { id: 'classic', label: 'Classic', cssFamily: '"Book Antiqua", Garamond, Georgia, serif', sample: 'Aa' },
+  { id: 'geometric', label: 'Geometric', cssFamily: '"Trebuchet MS", "Segoe UI", sans-serif', sample: 'Aa' },
+  { id: 'impact', label: 'Bold', cssFamily: '"Arial Black", Impact, system-ui, sans-serif', sample: 'Aa' },
+  { id: 'roman', label: 'Roman', cssFamily: 'Didot, "Bodoni MT", "Times New Roman", serif', sample: 'Aa' },
+  { id: 'script', label: 'Script', cssFamily: '"Snell Roundhand", "Brush Script MT", cursive', sample: 'Aa' },
+  { id: 'rounded', label: 'Rounded', cssFamily: 'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", sans-serif', sample: 'Aa' },
+  { id: 'condensed', label: 'Condensed', cssFamily: '"Franklin Gothic Medium", "Arial Narrow", sans-serif', sample: 'Aa' },
+];
 
-  useEffect(() => {
-    const syncFromLocation = () => setTool(parseToolFromLocation());
-    window.addEventListener('popstate', syncFromLocation);
-    return () => window.removeEventListener('popstate', syncFromLocation);
-  }, []);
+const EXTRA_STUDIO_STYLES: UnicodeStyleOption[] = [
+  {
+    id: 'double-underline',
+    name: 'Double Underline',
+    category: 'formal',
+    sample: 'A̳b̳c̳',
+    transform: (text) => splitGraphemes(text).map((g) => (/\s/.test(g) ? g : `${g}\u0333`)).join(''),
+  },
+  {
+    id: 'overline',
+    name: 'Overline',
+    category: 'formal',
+    sample: 'A̅b̅c̅',
+    transform: (text) => splitGraphemes(text).map((g) => (/\s/.test(g) ? g : `${g}\u0305`)).join(''),
+  },
+  {
+    id: 'slash-strike',
+    name: 'Slash Strike',
+    category: 'creative',
+    sample: 'A̸b̸c̸',
+    transform: (text) => splitGraphemes(text).map((g) => (/\s/.test(g) ? g : `${g}\u0338`)).join(''),
+  },
+  {
+    id: 'dotted-under',
+    name: 'Dotted Below',
+    category: 'creative',
+    sample: 'Ạḅc̣',
+    transform: (text) => splitGraphemes(text).map((g) => (/\s/.test(g) ? g : `${g}\u0323`)).join(''),
+  },
+  {
+    id: 'wide-aesthetic',
+    name: 'Wide Aesthetic',
+    category: 'creative',
+    sample: 'Ａｂｃ',
+    transform: (text) =>
+      splitGraphemes(text)
+        .map((c) => {
+          const code = c.charCodeAt(0);
+          if (code >= 33 && code <= 126) return String.fromCharCode(code + 0xfee0);
+          if (c === ' ') return '\u3000';
+          return c;
+        })
+        .join(''),
+  },
+  {
+    id: 'tiny-caps-spaced',
+    name: 'Spaced Dots',
+    category: 'symbols',
+    sample: 'A·b·c',
+    transform: (text) =>
+      text
+        .split(/(\s+)/)
+        .map((chunk) => (/^\s+$/.test(chunk) ? chunk : splitGraphemes(chunk).join('·')))
+        .join(''),
+  },
+  {
+    id: 'sparkle-chain',
+    name: 'Sparkle Chain',
+    category: 'symbols',
+    sample: '✦A✦b✦c✦',
+    transform: (text) => (text ? `✦ ${splitGraphemes(text).join('·')} ✦` : ''),
+  },
+  {
+    id: 'heart-trail',
+    name: 'Heart Aesthetic',
+    category: 'fun',
+    sample: '♡ A♡b♡c ♡',
+    transform: (text) => (text ? `♡ ${text} ♡` : ''),
+  },
+  {
+    id: 'star-trail',
+    name: 'Starlight',
+    category: 'fun',
+    sample: '⋆.˚ A ˚.⋆',
+    transform: (text) => (text ? `⋆.˚ ${text} ˚.⋆` : ''),
+  },
+  {
+    id: 'royal-crest',
+    name: 'Royal Crest',
+    category: 'formal',
+    sample: '♛ A b c ♛',
+    transform: (text) => (text ? `♛ ${text.toLocaleUpperCase()} ♛` : ''),
+  },
+  {
+    id: 'bracket-clean',
+    name: 'Boxed Brackets',
+    category: 'symbols',
+    sample: '【Abc】',
+    transform: (text) => (text ? `【 ${text} 】` : ''),
+  },
+  {
+    id: 'diamond-line',
+    name: 'Diamond Line',
+    category: 'gothic',
+    sample: '◆ Abc ◆',
+    transform: (text) => (text ? `◆ ${text} ◆` : ''),
+  },
+  {
+    id: 'cross-ornate',
+    name: 'Gothic Cross',
+    category: 'gothic',
+    sample: '† Abc †',
+    transform: (text) => (text ? `† ${text} †` : ''),
+  },
+  {
+    id: 'wave-ribbon',
+    name: 'Wave Ribbon',
+    category: 'fun',
+    sample: '˜”*°• Abc •°*”˜',
+    transform: (text) => (text ? `˜”*°• ${text} •°*”˜` : ''),
+  },
+];
 
-  const selectTool = (nextTool: Tool) => {
-    setTool(nextTool);
-    if (typeof window !== 'undefined') {
-      const targetPath = TOOL_TO_PATH[nextTool];
-      const appTargetPath = withAppBasePath(targetPath);
-      if (window.location.pathname !== appTargetPath) {
-        window.history.pushState(null, '', appTargetPath);
-        const canonicalUrl = new URL(appTargetPath, window.location.origin).href;
-        const canonicalLink = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
-        if (canonicalLink) canonicalLink.href = canonicalUrl;
-        const openGraphUrl = document.querySelector<HTMLMetaElement>('meta[property="og:url"]');
-        if (openGraphUrl) openGraphUrl.content = canonicalUrl;
-      }
-    }
-  };
+const ALL_STUDIO_UNICODE_STYLES: UnicodeStyleOption[] = [...UNICODE_STYLES, ...EXTRA_STUDIO_STYLES];
 
-  // Shared design state
-  const [name, setName] = useState<string>(initialContext?.name || initialText || 'NameForge');
-  const [activeStudioContext, setActiveStudioContext] = useState<CreativeStudioTransferContext | undefined>(initialContext);
-  useEffect(() => {
-    setName(initialContext?.name || initialText || 'NameForge');
-  }, [initialText, initialContext?.name]);
+const COLOR_SWATCHES: Array<{
+  id: string;
+  label: string;
+  textColor: string;
+  gradientEnd: string;
+  bgColor: string;
+  colorMode: 'solid' | 'gradient';
+}> = [
+  { id: 'espresso', label: 'Espresso', textColor: '#1f1a17', gradientEnd: '#6b4226', bgColor: '#f7f1e6', colorMode: 'solid' },
+  { id: 'roast-gold', label: 'Or & Café', textColor: '#e8c47a', gradientEnd: '#b8763e', bgColor: '#1d1612', colorMode: 'gradient' },
+  { id: 'burgundy', label: 'Bordeaux', textColor: '#7a2634', gradientEnd: '#b34c3a', bgColor: '#fbf5ee', colorMode: 'gradient' },
+  { id: 'forest', label: 'Forêt', textColor: '#1e4234', gradientEnd: '#3f765d', bgColor: '#f3f6f0', colorMode: 'gradient' },
+  { id: 'midnight', label: 'Minuit', textColor: '#d9e6ff', gradientEnd: '#7ea2ff', bgColor: '#0e172a', colorMode: 'gradient' },
+  { id: 'neon', label: 'Néon', textColor: '#22d3ee', gradientEnd: '#c084fc', bgColor: '#0d0b1a', colorMode: 'gradient' },
+  { id: 'rose', label: 'Velours', textColor: '#fda4af', gradientEnd: '#f59e0b', bgColor: '#1f0d14', colorMode: 'gradient' },
+  { id: 'ivory', label: 'Ivoire', textColor: '#f5ede0', gradientEnd: '#cbb694', bgColor: '#27211d', colorMode: 'solid' },
+  { id: 'tokyo', label: 'Tokyo', textColor: '#ff4d94', gradientEnd: '#38bdf8', bgColor: '#0a0814', colorMode: 'gradient' },
+  { id: 'santorini', label: 'Santorini', textColor: '#0b4f8c', gradientEnd: '#2e86ab', bgColor: '#f3f9fc', colorMode: 'gradient' },
+  { id: 'marrakech', label: 'Marrakech', textColor: '#9c3d1d', gradientEnd: '#d97706', bgColor: '#fbf0e4', colorMode: 'gradient' },
+  { id: 'emerald', label: 'Émeraude', textColor: '#6ee7b7', gradientEnd: '#10b981', bgColor: '#062018', colorMode: 'gradient' },
+  { id: 'sakura', label: 'Sakura', textColor: '#9d174d', gradientEnd: '#f472b6', bgColor: '#fff1f5', colorMode: 'gradient' },
+  { id: 'amber', label: 'Ambre', textColor: '#fde68a', gradientEnd: '#d97706', bgColor: '#17110a', colorMode: 'gradient' },
+  { id: 'arctic', label: 'Arctique', textColor: '#e2e8f0', gradientEnd: '#7dd3fc', bgColor: '#0c1622', colorMode: 'gradient' },
+  { id: 'amethyst', label: 'Améthyste', textColor: '#e9d5ff', gradientEnd: '#9333ea', bgColor: '#160b24', colorMode: 'gradient' },
+];
 
-  const [styleId, setStyleId] = useState<string>(initialContext?.styleId || 'bold-sans');
-  const [effectId, setEffectId] = useState<string>(initialContext?.effectId ?? '');
+const STUDIO_PRESETS: StudioPreset[] = [
+  {
+    id: 'minimal',
+    label: { fr: 'Minimal', en: 'Minimal' },
+    unicodeStyleId: 'normal',
+    fontId: 'sans',
+    colorMode: 'solid',
+    textColor: '#1f1a17',
+    gradientEnd: '#5a4d42',
+    bgColor: '#faf6ef',
+    borderStyle: 'thin',
+    effectStyle: 'none',
+    prefix: '',
+    suffix: '',
+    caseMode: 'normal',
+    separator: 'none',
+    letterSpacing: 1,
+  },
+  {
+    id: 'royal',
+    label: { fr: 'Royal', en: 'Royal' },
+    unicodeStyleId: 'bold-serif',
+    fontId: 'display',
+    colorMode: 'gradient',
+    textColor: '#f3d48b',
+    gradientEnd: '#c2833c',
+    bgColor: '#1b1511',
+    borderStyle: 'double',
+    effectStyle: 'shadow',
+    prefix: '♛',
+    suffix: '♛',
+    caseMode: 'normal',
+    separator: 'none',
+    letterSpacing: 2,
+  },
+  {
+    id: 'editorial',
+    label: { fr: 'Éditorial', en: 'Editorial' },
+    unicodeStyleId: 'small-caps',
+    fontId: 'classic',
+    colorMode: 'solid',
+    textColor: '#2b211a',
+    gradientEnd: '#7d5434',
+    bgColor: '#f4ecde',
+    borderStyle: 'editorial',
+    effectStyle: 'underline',
+    prefix: '«',
+    suffix: '»',
+    caseMode: 'normal',
+    separator: 'space',
+    letterSpacing: 3,
+  },
+  {
+    id: 'neon',
+    label: { fr: 'Néon', en: 'Neon' },
+    unicodeStyleId: 'bold-sans',
+    fontId: 'geometric',
+    colorMode: 'gradient',
+    textColor: '#38bdf8',
+    gradientEnd: '#a855f7',
+    bgColor: '#0b0e18',
+    borderStyle: 'rounded',
+    effectStyle: 'glow',
+    prefix: '✦',
+    suffix: '✦',
+    caseMode: 'upper',
+    separator: 'none',
+    letterSpacing: 3,
+  },
+  {
+    id: 'gothic',
+    label: { fr: 'Gothique', en: 'Gothic' },
+    unicodeStyleId: 'fraktur',
+    fontId: 'serif',
+    colorMode: 'gradient',
+    textColor: '#fda4af',
+    gradientEnd: '#e11d48',
+    bgColor: '#140c0f',
+    borderStyle: 'double',
+    effectStyle: 'shadow',
+    prefix: '꧁༺',
+    suffix: '༻꧂',
+    caseMode: 'normal',
+    separator: 'none',
+    letterSpacing: 1,
+  },
+  {
+    id: 'celestial',
+    label: { fr: 'Céleste', en: 'Celestial' },
+    unicodeStyleId: 'italic-serif',
+    fontId: 'editorial',
+    colorMode: 'gradient',
+    textColor: '#e0f2fe',
+    gradientEnd: '#fcd34d',
+    bgColor: '#0f172a',
+    borderStyle: 'thin',
+    effectStyle: 'glow',
+    prefix: '☾',
+    suffix: '☽',
+    caseMode: 'title',
+    separator: 'dot',
+    letterSpacing: 2,
+  },
+  {
+    id: 'tokyo',
+    label: { fr: 'Tokyo', en: 'Tokyo' },
+    unicodeStyleId: 'wide-aesthetic',
+    fontId: 'geometric',
+    colorMode: 'gradient',
+    textColor: '#ff4d94',
+    gradientEnd: '#38bdf8',
+    bgColor: '#0a0814',
+    borderStyle: 'rounded',
+    effectStyle: 'glow',
+    prefix: '『',
+    suffix: '』',
+    caseMode: 'normal',
+    separator: 'none',
+    letterSpacing: 0,
+  },
+  {
+    id: 'parisian',
+    label: { fr: 'Parisien', en: 'Parisian' },
+    unicodeStyleId: 'italic-serif',
+    fontId: 'roman',
+    colorMode: 'solid',
+    textColor: '#2c1e16',
+    gradientEnd: '#8b5e3c',
+    bgColor: '#f7efe3',
+    borderStyle: 'editorial',
+    effectStyle: 'none',
+    prefix: '—',
+    suffix: '—',
+    caseMode: 'title',
+    separator: 'none',
+    letterSpacing: 4,
+  },
+  {
+    id: 'emerald',
+    label: { fr: 'Émeraude', en: 'Emerald' },
+    unicodeStyleId: 'bold-serif',
+    fontId: 'classic',
+    colorMode: 'gradient',
+    textColor: '#6ee7b7',
+    gradientEnd: '#fbbf24',
+    bgColor: '#062018',
+    borderStyle: 'double',
+    effectStyle: 'shadow',
+    prefix: '◈',
+    suffix: '◈',
+    caseMode: 'upper',
+    separator: 'none',
+    letterSpacing: 3,
+  },
+  {
+    id: 'solar',
+    label: { fr: 'Solaire', en: 'Solar' },
+    unicodeStyleId: 'normal',
+    fontId: 'impact',
+    colorMode: 'gradient',
+    textColor: '#fef08a',
+    gradientEnd: '#f97316',
+    bgColor: '#1a0f07',
+    borderStyle: 'rounded',
+    effectStyle: 'glow',
+    prefix: '☀️',
+    suffix: '☀️',
+    caseMode: 'upper',
+    separator: 'space',
+    letterSpacing: 3,
+  },
+  {
+    id: 'ocean',
+    label: { fr: 'Océan', en: 'Ocean' },
+    unicodeStyleId: 'normal',
+    fontId: 'rounded',
+    colorMode: 'gradient',
+    textColor: '#0b4f8c',
+    gradientEnd: '#06b6d4',
+    bgColor: '#f0f9ff',
+    borderStyle: 'thin',
+    effectStyle: 'none',
+    prefix: '🌊',
+    suffix: '🌊',
+    caseMode: 'title',
+    separator: 'none',
+    letterSpacing: 1,
+  },
+  {
+    id: 'velvet',
+    label: { fr: 'Sakura', en: 'Sakura' },
+    unicodeStyleId: 'script',
+    fontId: 'script',
+    colorMode: 'gradient',
+    textColor: '#be185d',
+    gradientEnd: '#f472b6',
+    bgColor: '#fff1f5',
+    borderStyle: 'thin',
+    effectStyle: 'shadow',
+    prefix: '🌸',
+    suffix: '🌸',
+    caseMode: 'title',
+    separator: 'none',
+    letterSpacing: 1,
+  },
+  {
+    id: 'imperial',
+    label: { fr: 'Impérial', en: 'Imperial' },
+    unicodeStyleId: 'double-struck',
+    fontId: 'roman',
+    colorMode: 'gradient',
+    textColor: '#e9d5ff',
+    gradientEnd: '#a855f7',
+    bgColor: '#160b24',
+    borderStyle: 'double',
+    effectStyle: 'glow',
+    prefix: '⚜️',
+    suffix: '⚜️',
+    caseMode: 'upper',
+    separator: 'none',
+    letterSpacing: 2,
+  },
+  {
+    id: 'monogram',
+    label: { fr: 'Monogramme', en: 'Monogram' },
+    unicodeStyleId: 'small-caps',
+    fontId: 'mono',
+    colorMode: 'solid',
+    textColor: '#f5ede0',
+    gradientEnd: '#c8a668',
+    bgColor: '#1c1917',
+    borderStyle: 'editorial',
+    effectStyle: 'outline',
+    prefix: '【',
+    suffix: '】',
+    caseMode: 'upper',
+    separator: 'dot',
+    letterSpacing: 5,
+  },
+];
+
+const EMOJI_GROUPS: Array<{ id: string; label: Record<'fr' | 'en', string>; items: string[] }> = [
+  {
+    id: 'luxury',
+    label: { fr: 'Luxe', en: 'Luxury' },
+    items: ['♛', '♔', '♕', '◆', '◇', '❖', '⚜️', '👑', '💎', '🏆', '🥇', '✨'],
+  },
+  {
+    id: 'stars',
+    label: { fr: 'Cosmos', en: 'Cosmos' },
+    items: ['✦', '✧', '★', '☆', '⋆', '✵', '✶', '☾', '☽', '☀️', '🌙', '💫'],
+  },
+  {
+    id: 'nature',
+    label: { fr: 'Café & Nature', en: 'Café & Nature' },
+    items: ['☕', '🌿', '🍃', '🌸', '🌹', '🍀', '🌲', '❄️', '🌊', '🦋', '🕊️', '🪶'],
+  },
+  {
+    id: 'hearts',
+    label: { fr: 'Cœurs', en: 'Hearts' },
+    items: ['♡', '♥', '❤', '❣', '❥', '🖤', '🤍', '🤎', '💖', '🌹', '🎀', '🫧'],
+  },
+  {
+    id: 'gaming',
+    label: { fr: 'Gaming', en: 'Gaming' },
+    items: ['⚔️', '🛡️', '🗡️', '🎯', '🎮', '☠️', '🐉', '🦅', '🐺', '🦁', '♟️', '💣'],
+  },
+  {
+    id: 'energy',
+    label: { fr: 'Feu & Énergie', en: 'Fire & Energy' },
+    items: ['🔥', '⚡', '💥', '☄️', '🌟', '🚀', '🧿', '🔮', '🎭', '🎶', '🎧', '🎬'],
+  },
+  {
+    id: 'arrows',
+    label: { fr: 'Flèches', en: 'Arrows' },
+    items: ['»', '«', '➤', '➜', '→', '←', '◈', '◊', '※', '彡', '═', '─'],
+  },
+  {
+    id: 'symbols',
+    label: { fr: 'Symboles', en: 'Symbols' },
+    items: ['•', '·', '—', '‖', '§', '∞', '†', '‡', '∆', 'Ω', '☯', '☮'],
+  },
+];
+
+const SYMMETRIC_FRAMES: Array<{ id: string; prefix: string; suffix: string }> = [
+  { id: 'none', prefix: '', suffix: '' },
+  { id: 'ornate', prefix: '꧁༺', suffix: '༻꧂' },
+  { id: 'guillemet', prefix: '«', suffix: '»' },
+  { id: 'sparkle', prefix: '✧', suffix: '✧' },
+  { id: 'bracket', prefix: '【', suffix: '】' },
+  { id: 'diamond', prefix: '◈', suffix: '◈' },
+  { id: 'angle', prefix: '⟪', suffix: '⟫' },
+  { id: 'crown', prefix: '♛', suffix: '♛' },
+  { id: 'star', prefix: '✦', suffix: '✦' },
+  { id: 'jp', prefix: '『', suffix: '』' },
+  { id: 'moon', prefix: '☾', suffix: '☽' },
+  { id: 'shimmer', prefix: '★彡', suffix: '彡★' },
+  { id: 'wave', prefix: '•°¯`••', suffix: '••´¯°•' },
+  { id: 'block', prefix: '░▒▓', suffix: '▓▒░' },
+  { id: 'wings', prefix: '꧁', suffix: '꧂' },
+  { id: 'heart', prefix: '♡', suffix: '♡' },
+  { id: 'sword', prefix: '⚔️', suffix: '⚔️' },
+  { id: 'flourish', prefix: '❖', suffix: '❖' },
+  { id: 'corner', prefix: '◤', suffix: '◢' },
+  { id: 'dots', prefix: '°•.', suffix: '.•°' },
+];
+
+const EXPAND_COPY: Record<string, { expand: string; title: string; close: string; zoomIn: string; zoomOut: string }> = {
+  fr: { expand: 'Agrandir', title: 'Aperçu agrandi', close: 'Fermer', zoomIn: 'Agrandir', zoomOut: 'Réduire' },
+  en: { expand: 'Expand', title: 'Expanded preview', close: 'Close', zoomIn: 'Zoom in', zoomOut: 'Zoom out' },
+  es: { expand: 'Ampliar', title: 'Vista ampliada', close: 'Cerrar', zoomIn: 'Acercar', zoomOut: 'Alejar' },
+  de: { expand: 'Vergrößern', title: 'Großansicht', close: 'Schließen', zoomIn: 'Vergrößern', zoomOut: 'Verkleinern' },
+  it: { expand: 'Ingrandisci', title: 'Anteprima ingrandita', close: 'Chiudi', zoomIn: 'Ingrandisci', zoomOut: 'Riduci' },
+  pt: { expand: 'Ampliar', title: 'Visualização ampliada', close: 'Fechar', zoomIn: 'Aumentar', zoomOut: 'Diminuir' },
+  ar: { expand: 'تكبير', title: 'معاينة مكبّرة', close: 'إغلاق', zoomIn: 'تكبير', zoomOut: 'تصغير' },
+  tr: { expand: 'Büyüt', title: 'Büyük önizleme', close: 'Kapat', zoomIn: 'Yakınlaştır', zoomOut: 'Uzaklaştır' },
+  ja: { expand: '拡大', title: '拡大プレビュー', close: '閉じる', zoomIn: '拡大', zoomOut: '縮小' },
+  ko: { expand: '확대', title: '확대 미리보기', close: '닫기', zoomIn: '확대', zoomOut: '축소' },
+  zh: { expand: '放大', title: '放大预览', close: '关闭', zoomIn: '放大', zoomOut: '缩小' },
+  ru: { expand: 'Увеличить', title: 'Увеличенный просмотр', close: 'Закрыть', zoomIn: 'Увеличить', zoomOut: 'Уменьшить' },
+  hi: { expand: 'बड़ा देखें', title: 'बड़ा पूर्वावलोकन', close: 'बंद करें', zoomIn: 'बड़ा करें', zoomOut: 'छोटा करें' },
+  nl: { expand: 'Vergroten', title: 'Vergrote weergave', close: 'Sluiten', zoomIn: 'Inzoomen', zoomOut: 'Uitzoomen' },
+  pl: { expand: 'Powiększ', title: 'Powiększony podgląd', close: 'Zamknij', zoomIn: 'Powiększ', zoomOut: 'Pomniejsz' },
+  id: { expand: 'Perbesar', title: 'Pratinjau diperbesar', close: 'Tutup', zoomIn: 'Perbesar', zoomOut: 'Perkecil' },
+};
+
+const SEPARATOR_CHAR: Record<SeparatorMode, string> = {
+  none: '',
+  space: ' ',
+  double: '  ',
+  dot: '·',
+  bullet: '•',
+  dash: '-',
+  underscore: '_',
+};
+
+interface StudioCopy {
+  title: string;
+  subtitle: string;
+  nameLabel: string;
+  namePlaceholder: string;
+  randomBtn: string;
+  clearBtn: string;
+  presets: string;
+  copy: string;
+  copied: string;
+  exportPng: string;
+  copySvg: string;
+  svgCopied: string;
+  saveDesign: string;
+  savedDesignToast: string;
+  pinMyNames: string;
+  pinnedToast: string;
+  reset: string;
+  tabs: Record<InspectorTab, string>;
+  searchStyle: string;
+  normalStyle: string;
+  unicodeTitle: string;
+  fontTitle: string;
+  allCategories: string;
+  categories: Record<'formal' | 'creative' | 'gothic' | 'symbols' | 'fun', string>;
+  colorMode: string;
+  solid: string;
+  gradient: string;
+  textColor: string;
+  gradientEnd: string;
+  bgColor: string;
+  palettes: string;
+  contrast: string;
+  contrastLevels: Record<'AAA' | 'AA' | 'low', string>;
+  frameStyle: string;
+  frames: Record<BorderStyle, string>;
+  effectStyle: string;
+  effects: Record<EffectStyle, string>;
+  targetMode: string;
+  targets: Record<EmojiTarget, string>;
+  quickFrames: string;
+  manualPrefix: string;
+  manualSuffix: string;
+  caseTitle: string;
+  cases: Record<CaseMode, string>;
+  separatorTitle: string;
+  separators: Record<SeparatorMode, string>;
+  fontSize: string;
+  letterSpacing: string;
+  padding: string;
+  savedSectionTitle: string;
+  savedEmpty: string;
+  loadBtn: string;
+  deleteBtn: string;
+  clearPrefix: string;
+  clearSuffix: string;
+  noStylesFound: string;
+}
+
+const STUDIO_COPY: Record<string, StudioCopy> = {
+  fr: {
+    title: 'Atelier de style',
+    subtitle: 'Personnalisez uniquement votre nom : typographie, couleurs, emojis, effets et sauvegarde locale.',
+    nameLabel: 'Votre nom',
+    namePlaceholder: 'Écrivez un nom…',
+    randomBtn: 'Aléatoire',
+    clearBtn: 'Effacer',
+    presets: 'Préréglages rapides',
+    copy: 'Copier',
+    copied: 'Copié',
+    exportPng: 'PNG',
+    copySvg: 'SVG',
+    svgCopied: 'SVG copié',
+    saveDesign: 'Sauvegarder',
+    savedDesignToast: 'Design sauvegardé',
+    pinMyNames: 'Mes noms',
+    pinnedToast: 'Ajouté à Mes noms',
+    reset: 'Réinitialiser',
+    tabs: { style: 'Style', colors: 'Couleurs', emojis: 'Emojis', methods: 'Méthodes' },
+    searchStyle: 'Rechercher un style…',
+    normalStyle: 'Classique',
+    unicodeTitle: 'Styles Unicode (copiables)',
+    fontTitle: 'Police d’aperçu',
+    allCategories: 'Tous',
+    categories: { formal: 'Formel', creative: 'Créatif', gothic: 'Gothique', symbols: 'Symboles', fun: 'Ludique' },
+    colorMode: 'Remplissage',
+    solid: 'Uni',
+    gradient: 'Dégradé',
+    textColor: 'Couleur du texte',
+    gradientEnd: 'Fin du dégradé',
+    bgColor: 'Fond de la carte',
+    palettes: 'Palettes rapides',
+    contrast: 'Contraste',
+    contrastLevels: { AAA: 'AAA Excellent', AA: 'AA Lisible', low: 'Faible' },
+    frameStyle: 'Bordure',
+    frames: { none: 'Aucune', thin: 'Fine', double: 'Double', editorial: 'Éditoriale', rounded: 'Arrondie' },
+    effectStyle: 'Effet visuel',
+    effects: { none: 'Aucun', shadow: 'Ombre', glow: 'Halo', outline: 'Contour', underline: 'Souligné' },
+    targetMode: 'Position du clic',
+    targets: { left: 'Gauche', both: 'Les deux', right: 'Droite' },
+    quickFrames: 'Cadres symétriques',
+    manualPrefix: 'Préfixe',
+    manualSuffix: 'Suffixe',
+    caseTitle: 'Casse & transformation',
+    cases: { normal: 'Normale', upper: 'MAJ', lower: 'min', title: 'Titre', alternating: 'aLtErN', reverse: 'Inversé' },
+    separatorTitle: 'Espacement & séparateurs',
+    separators: { none: 'Aucun', space: 'Espace', double: 'Double', dot: '·', bullet: '•', dash: '-', underscore: '_' },
+    fontSize: 'Taille du texte',
+    letterSpacing: 'Interlettrage',
+    padding: 'Marge interne',
+    savedSectionTitle: 'Designs sauvegardés',
+    savedEmpty: 'Aucun design sauvegardé pour l’instant. Cliquez sur « Sauvegarder » pour conserver vos créations ici.',
+    loadBtn: 'Charger',
+    deleteBtn: 'Supprimer',
+    clearPrefix: 'Vider préfixe',
+    clearSuffix: 'Vider suffixe',
+    noStylesFound: 'Aucun style ne correspond à cette recherche.',
+  },
+  en: {
+    title: 'Style Studio',
+    subtitle: 'Design your name alone: typography, colors, emojis, transformations, export, and local saves.',
+    nameLabel: 'Your name',
+    namePlaceholder: 'Type a name…',
+    randomBtn: 'Random',
+    clearBtn: 'Clear',
+    presets: 'Quick presets',
+    copy: 'Copy',
+    copied: 'Copied',
+    exportPng: 'PNG',
+    copySvg: 'SVG',
+    svgCopied: 'SVG copied',
+    saveDesign: 'Save design',
+    savedDesignToast: 'Design saved',
+    pinMyNames: 'My Names',
+    pinnedToast: 'Saved to My Names',
+    reset: 'Reset',
+    tabs: { style: 'Style', colors: 'Colors', emojis: 'Emojis', methods: 'Methods' },
+    searchStyle: 'Search a style…',
+    normalStyle: 'Classic',
+    unicodeTitle: 'Unicode styles (copyable)',
+    fontTitle: 'Preview font',
+    allCategories: 'All',
+    categories: { formal: 'Formal', creative: 'Creative', gothic: 'Gothic', symbols: 'Symbols', fun: 'Fun' },
+    colorMode: 'Fill',
+    solid: 'Solid',
+    gradient: 'Gradient',
+    textColor: 'Text color',
+    gradientEnd: 'Gradient end',
+    bgColor: 'Card background',
+    palettes: 'Quick palettes',
+    contrast: 'Contrast',
+    contrastLevels: { AAA: 'AAA Excellent', AA: 'AA Readable', low: 'Low' },
+    frameStyle: 'Border',
+    frames: { none: 'None', thin: 'Thin', double: 'Double', editorial: 'Editorial', rounded: 'Rounded' },
+    effectStyle: 'Visual effect',
+    effects: { none: 'None', shadow: 'Shadow', glow: 'Glow', outline: 'Outline', underline: 'Underline' },
+    targetMode: 'Placement',
+    targets: { left: 'Left', both: 'Both', right: 'Right' },
+    quickFrames: 'Symmetric frames',
+    manualPrefix: 'Prefix',
+    manualSuffix: 'Suffix',
+    caseTitle: 'Case & transform',
+    cases: { normal: 'Normal', upper: 'UPPER', lower: 'lower', title: 'Title', alternating: 'aLtErN', reverse: 'Reverse' },
+    separatorTitle: 'Spacing & separators',
+    separators: { none: 'None', space: 'Space', double: 'Double', dot: '·', bullet: '•', dash: '-', underscore: '_' },
+    fontSize: 'Font size',
+    letterSpacing: 'Letter spacing',
+    padding: 'Padding',
+    savedSectionTitle: 'Saved designs',
+    savedEmpty: 'No saved designs yet. Click “Save design” to store your creations locally.',
+    loadBtn: 'Load',
+    deleteBtn: 'Delete',
+    clearPrefix: 'Clear prefix',
+    clearSuffix: 'Clear suffix',
+    noStylesFound: 'No styles match this search.',
+  },
+  es: {
+    title: 'Taller de estilo',
+    subtitle: 'Diseña únicamente tu nombre: tipografía, colores, emojis, efectos y guardado local.',
+    nameLabel: 'Tu nombre',
+    namePlaceholder: 'Escribe un nombre…',
+    randomBtn: 'Aleatorio',
+    clearBtn: 'Borrar',
+    presets: 'Estilos rápidos',
+    copy: 'Copiar',
+    copied: 'Copiado',
+    exportPng: 'PNG',
+    copySvg: 'SVG',
+    svgCopied: 'SVG copiado',
+    saveDesign: 'Guardar',
+    savedDesignToast: 'Diseño guardado',
+    pinMyNames: 'Mis nombres',
+    pinnedToast: 'Guardado en Mis nombres',
+    reset: 'Restablecer',
+    tabs: { style: 'Estilo', colors: 'Colores', emojis: 'Emojis', methods: 'Métodos' },
+    searchStyle: 'Buscar estilo…',
+    normalStyle: 'Clásico',
+    unicodeTitle: 'Estilos Unicode',
+    fontTitle: 'Tipografía de vista previa',
+    allCategories: 'Todos',
+    categories: { formal: 'Formal', creative: 'Creativo', gothic: 'Gótico', symbols: 'Símbolos', fun: 'Divertido' },
+    colorMode: 'Relleno',
+    solid: 'Sólido',
+    gradient: 'Degradado',
+    textColor: 'Color de texto',
+    gradientEnd: 'Fin del degradado',
+    bgColor: 'Fondo',
+    palettes: 'Paletas',
+    contrast: 'Contraste',
+    contrastLevels: { AAA: 'AAA Excelente', AA: 'AA Legible', low: 'Bajo' },
+    frameStyle: 'Borde',
+    frames: { none: 'Ninguno', thin: 'Fino', double: 'Doble', editorial: 'Editorial', rounded: 'Redondeado' },
+    effectStyle: 'Efecto visual',
+    effects: { none: 'Ninguno', shadow: 'Sombra', glow: 'Brillo', outline: 'Contorno', underline: 'Subrayado' },
+    targetMode: 'Posición',
+    targets: { left: 'Izquierda', both: 'Ambos', right: 'Derecha' },
+    quickFrames: 'Marcos simétricos',
+    manualPrefix: 'Prefijo',
+    manualSuffix: 'Sufijo',
+    caseTitle: 'Mayúsculas y transformación',
+    cases: { normal: 'Normal', upper: 'MAYÚS', lower: 'minús', title: 'Título', alternating: 'aLtErN', reverse: 'Invertir' },
+    separatorTitle: 'Separadores',
+    separators: { none: 'Ninguno', space: 'Espacio', double: 'Doble', dot: '·', bullet: '•', dash: '-', underscore: '_' },
+    fontSize: 'Tamaño',
+    letterSpacing: 'Espaciado',
+    padding: 'Relleno interno',
+    savedSectionTitle: 'Diseños guardados',
+    savedEmpty: 'Aún no hay diseños guardados.',
+    loadBtn: 'Cargar',
+    deleteBtn: 'Eliminar',
+    clearPrefix: 'Borrar prefijo',
+    clearSuffix: 'Borrar sufijo',
+    noStylesFound: 'Sin estilos coincidentes.',
+  },
+  de: {
+    title: 'Stil-Atelier',
+    subtitle: 'Gestalte nur deinen Namen: Typografie, Farben, Emojis, Effekte und lokale Speicherung.',
+    nameLabel: 'Dein Name',
+    namePlaceholder: 'Namen eingeben…',
+    randomBtn: 'Zufall',
+    clearBtn: 'Leeren',
+    presets: 'Schnellvorlagen',
+    copy: 'Kopieren',
+    copied: 'Kopiert',
+    exportPng: 'PNG',
+    copySvg: 'SVG',
+    svgCopied: 'SVG kopiert',
+    saveDesign: 'Speichern',
+    savedDesignToast: 'Design gespeichert',
+    pinMyNames: 'Meine Namen',
+    pinnedToast: 'In Meine Namen gespeichert',
+    reset: 'Zurücksetzen',
+    tabs: { style: 'Stil', colors: 'Farben', emojis: 'Emojis', methods: 'Methoden' },
+    searchStyle: 'Stil suchen…',
+    normalStyle: 'Klassisch',
+    unicodeTitle: 'Unicode-Stile',
+    fontTitle: 'Vorschauschrift',
+    allCategories: 'Alle',
+    categories: { formal: 'Formal', creative: 'Kreativ', gothic: 'Gotisch', symbols: 'Symbole', fun: 'Verspielt' },
+    colorMode: 'Füllung',
+    solid: 'Uni',
+    gradient: 'Verlauf',
+    textColor: 'Textfarbe',
+    gradientEnd: 'Verlaufsende',
+    bgColor: 'Hintergrund',
+    palettes: 'Paletten',
+    contrast: 'Kontrast',
+    contrastLevels: { AAA: 'AAA Sehr gut', AA: 'AA Lesbar', low: 'Niedrig' },
+    frameStyle: 'Rahmen',
+    frames: { none: 'Keiner', thin: 'Dünn', double: 'Doppelt', editorial: 'Editorial', rounded: 'Gerundet' },
+    effectStyle: 'Effekt',
+    effects: { none: 'Keiner', shadow: 'Schatten', glow: 'Leuchten', outline: 'Kontur', underline: 'Unterstrichen' },
+    targetMode: 'Position',
+    targets: { left: 'Links', both: 'Beide', right: 'Rechts' },
+    quickFrames: 'Rahmenmuster',
+    manualPrefix: 'Präfix',
+    manualSuffix: 'Suffix',
+    caseTitle: 'Groß-/Kleinschreibung',
+    cases: { normal: 'Normal', upper: 'GROSS', lower: 'klein', title: 'Titel', alternating: 'aLtErN', reverse: 'Umgekehrt' },
+    separatorTitle: 'Trennzeichen',
+    separators: { none: 'Keine', space: 'Leer', double: 'Doppelt', dot: '·', bullet: '•', dash: '-', underscore: '_' },
+    fontSize: 'Schriftgröße',
+    letterSpacing: 'Laufweite',
+    padding: 'Innenabstand',
+    savedSectionTitle: 'Gespeicherte Designs',
+    savedEmpty: 'Noch keine Designs gespeichert.',
+    loadBtn: 'Laden',
+    deleteBtn: 'Löschen',
+    clearPrefix: 'Präfix leeren',
+    clearSuffix: 'Suffix leeren',
+    noStylesFound: 'Kein passender Stil gefunden.',
+  },
+  ar: {
+    title: 'استوديو التصميم',
+    subtitle: 'صمّم اسمك فقط: الخطوط، الألوان، الرموز التعبيرية، التأثيرات والحفظ المحلي.',
+    nameLabel: 'اسمك',
+    namePlaceholder: 'اكتب اسمًا…',
+    randomBtn: 'عشوائي',
+    clearBtn: 'مسح',
+    presets: 'قوالب سريعة',
+    copy: 'نسخ',
+    copied: 'تم النسخ',
+    exportPng: 'PNG',
+    copySvg: 'SVG',
+    svgCopied: 'تم نسخ SVG',
+    saveDesign: 'حفظ التصميم',
+    savedDesignToast: 'تم حفظ التصميم',
+    pinMyNames: 'أسمائي',
+    pinnedToast: 'أُضيف إلى أسمائي',
+    reset: 'إعادة ضبط',
+    tabs: { style: 'النمط', colors: 'الألوان', emojis: 'الرموز', methods: 'الأساليب' },
+    searchStyle: 'ابحث عن نمط…',
+    normalStyle: 'كلاسيكي',
+    unicodeTitle: 'أنماط Unicode',
+    fontTitle: 'خط المعاينة',
+    allCategories: 'الكل',
+    categories: { formal: 'رسمي', creative: 'إبداعي', gothic: 'قوطي', symbols: 'رموز', fun: 'مرح' },
+    colorMode: 'التعبئة',
+    solid: 'ثابت',
+    gradient: 'متدرج',
+    textColor: 'لون النص',
+    gradientEnd: 'نهاية التدرج',
+    bgColor: 'خلفية البطاقة',
+    palettes: 'ألوان سريعة',
+    contrast: 'التباين',
+    contrastLevels: { AAA: 'AAA ممتاز', AA: 'AA واضح', low: 'منخفض' },
+    frameStyle: 'الإطار',
+    frames: { none: 'بلا', thin: 'رفيع', double: 'مزدوج', editorial: 'تحريري', rounded: 'دائري' },
+    effectStyle: 'التأثير',
+    effects: { none: 'بلا', shadow: 'ظل', glow: 'توهج', outline: 'حدود', underline: 'تسطير' },
+    targetMode: 'الموضع',
+    targets: { left: 'يسار', both: 'الطرفان', right: 'يمين' },
+    quickFrames: 'إطارات متماثلة',
+    manualPrefix: 'بادئة',
+    manualSuffix: 'لاحقة',
+    caseTitle: 'حالة الأحرف والتحويل',
+    cases: { normal: 'عادي', upper: 'كبير', lower: 'صغير', title: 'عنوان', alternating: 'متناوب', reverse: 'عكسي' },
+    separatorTitle: 'الفواصل والتباعد',
+    separators: { none: 'بلا', space: 'مسافة', double: 'مضاعف', dot: '·', bullet: '•', dash: '-', underscore: '_' },
+    fontSize: 'حجم الخط',
+    letterSpacing: 'تباعد الأحرف',
+    padding: 'الهوامش الداخلية',
+    savedSectionTitle: 'التصاميم المحفوظة',
+    savedEmpty: 'لا توجد تصاميم محفوظة بعد.',
+    loadBtn: 'تحميل',
+    deleteBtn: 'حذف',
+    clearPrefix: 'مسح البادئة',
+    clearSuffix: 'مسح اللاحقة',
+    noStylesFound: 'لا توجد أنماط مطابقة.',
+  },
+  it: {
+    title: 'Atelier di stile',
+    subtitle: 'Progetta solo il tuo nome: caratteri, colori, emoji, effetti e salvataggio locale.',
+    nameLabel: 'Il tuo nome',
+    namePlaceholder: 'Scrivi un nome…',
+    randomBtn: 'Casuale',
+    clearBtn: 'Cancella',
+    presets: 'Preset rapidi',
+    copy: 'Copia',
+    copied: 'Copiato',
+    exportPng: 'PNG',
+    copySvg: 'SVG',
+    svgCopied: 'SVG copiato',
+    saveDesign: 'Salva design',
+    savedDesignToast: 'Design salvato',
+    pinMyNames: 'I miei nomi',
+    pinnedToast: 'Salvato in I miei nomi',
+    reset: 'Ripristina',
+    tabs: { style: 'Stile', colors: 'Colori', emojis: 'Emoji', methods: 'Metodi' },
+    searchStyle: 'Cerca stile…',
+    normalStyle: 'Classico',
+    unicodeTitle: 'Stili Unicode',
+    fontTitle: 'Carattere anteprima',
+    allCategories: 'Tutti',
+    categories: { formal: 'Formale', creative: 'Creativo', gothic: 'Gotico', symbols: 'Simboli', fun: 'Divertente' },
+    colorMode: 'Riempimento',
+    solid: 'Solido',
+    gradient: 'Sfumatura',
+    textColor: 'Colore testo',
+    gradientEnd: 'Fine sfumatura',
+    bgColor: 'Sfondo',
+    palettes: 'Palette',
+    contrast: 'Contrasto',
+    contrastLevels: { AAA: 'AAA Eccellente', AA: 'AA Leggibile', low: 'Basso' },
+    frameStyle: 'Bordo',
+    frames: { none: 'Nessuno', thin: 'Sottile', double: 'Doppio', editorial: 'Editoriale', rounded: 'Arrotondato' },
+    effectStyle: 'Effetto',
+    effects: { none: 'Nessuno', shadow: 'Ombra', glow: 'Bagliore', outline: 'Contorno', underline: 'Sottolineato' },
+    targetMode: 'Posizione',
+    targets: { left: 'Sinistra', both: 'Entrambi', right: 'Destra' },
+    quickFrames: 'Cornici simmetriche',
+    manualPrefix: 'Prefisso',
+    manualSuffix: 'Suffisso',
+    caseTitle: 'Maiuscole e trasformazione',
+    cases: { normal: 'Normale', upper: 'MAIUS', lower: 'minus', title: 'Titolo', alternating: 'aLtErN', reverse: 'Inverso' },
+    separatorTitle: 'Separatori',
+    separators: { none: 'Nessuno', space: 'Spazio', double: 'Doppio', dot: '·', bullet: '•', dash: '-', underscore: '_' },
+    fontSize: 'Dimensione',
+    letterSpacing: 'Spaziatura',
+    padding: 'Margine interno',
+    savedSectionTitle: 'Design salvati',
+    savedEmpty: 'Nessun design salvato.',
+    loadBtn: 'Carica',
+    deleteBtn: 'Elimina',
+    clearPrefix: 'Svuota prefisso',
+    clearSuffix: 'Svuota suffisso',
+    noStylesFound: 'Nessuno stile trovato.',
+  },
+  pt: {
+    title: 'Ateliê de estilo',
+    subtitle: 'Personalize apenas o seu nome: tipografia, cores, emojis, efeitos e salvamento local.',
+    nameLabel: 'Seu nome',
+    namePlaceholder: 'Digite um nome…',
+    randomBtn: 'Aleatório',
+    clearBtn: 'Limpar',
+    presets: 'Modelos rápidos',
+    copy: 'Copiar',
+    copied: 'Copiado',
+    exportPng: 'PNG',
+    copySvg: 'SVG',
+    svgCopied: 'SVG copiado',
+    saveDesign: 'Salvar',
+    savedDesignToast: 'Design salvo',
+    pinMyNames: 'Meus nomes',
+    pinnedToast: 'Salvo em Meus nomes',
+    reset: 'Redefinir',
+    tabs: { style: 'Estilo', colors: 'Cores', emojis: 'Emojis', methods: 'Métodos' },
+    searchStyle: 'Buscar estilo…',
+    normalStyle: 'Clássico',
+    unicodeTitle: 'Estilos Unicode',
+    fontTitle: 'Fonte de prévia',
+    allCategories: 'Todos',
+    categories: { formal: 'Formal', creative: 'Criativo', gothic: 'Gótico', symbols: 'Símbolos', fun: 'Divertido' },
+    colorMode: 'Preenchimento',
+    solid: 'Sólido',
+    gradient: 'Gradiente',
+    textColor: 'Cor do texto',
+    gradientEnd: 'Fim do gradiente',
+    bgColor: 'Fundo',
+    palettes: 'Paletas',
+    contrast: 'Contraste',
+    contrastLevels: { AAA: 'AAA Excelente', AA: 'AA Legível', low: 'Baixo' },
+    frameStyle: 'Borda',
+    frames: { none: 'Nenhuma', thin: 'Fina', double: 'Dupla', editorial: 'Editorial', rounded: 'Arredondada' },
+    effectStyle: 'Efeito',
+    effects: { none: 'Nenhum', shadow: 'Sombra', glow: 'Brilho', outline: 'Contorno', underline: 'Sublinhado' },
+    targetMode: 'Posição',
+    targets: { left: 'Esquerda', both: 'Ambos', right: 'Direita' },
+    quickFrames: 'Molduras',
+    manualPrefix: 'Prefixo',
+    manualSuffix: 'Sufixo',
+    caseTitle: 'Caixa e transformação',
+    cases: { normal: 'Normal', upper: 'MAIÚS', lower: 'minús', title: 'Título', alternating: 'aLtErN', reverse: 'Inverso' },
+    separatorTitle: 'Separadores',
+    separators: { none: 'Nenhum', space: 'Espaço', double: 'Duplo', dot: '·', bullet: '•', dash: '-', underscore: '_' },
+    fontSize: 'Tamanho',
+    letterSpacing: 'Espaçamento',
+    padding: 'Margem',
+    savedSectionTitle: 'Designs salvos',
+    savedEmpty: 'Nenhum design salvo ainda.',
+    loadBtn: 'Carregar',
+    deleteBtn: 'Excluir',
+    clearPrefix: 'Limpar prefixo',
+    clearSuffix: 'Limpar sufixo',
+    noStylesFound: 'Nenhum estilo encontrado.',
+  },
+  tr: {
+    title: 'Stil Atölyesi',
+    subtitle: 'Yalnızca isminizi tasarlayın: yazı tipi, renkler, emojiler, efektler ve yerel kayıt.',
+    nameLabel: 'İsminiz',
+    namePlaceholder: 'Bir isim yazın…',
+    randomBtn: 'Rastgele',
+    clearBtn: 'Temizle',
+    presets: 'Hazır ayarlar',
+    copy: 'Kopyala',
+    copied: 'Kopyalandı',
+    exportPng: 'PNG',
+    copySvg: 'SVG',
+    svgCopied: 'SVG kopyalandı',
+    saveDesign: 'Kaydet',
+    savedDesignToast: 'Tasarım kaydedildi',
+    pinMyNames: 'İsimlerim',
+    pinnedToast: 'İsimlerim’e eklendi',
+    reset: 'Sıfırla',
+    tabs: { style: 'Stil', colors: 'Renkler', emojis: 'Emoji', methods: 'Yöntemler' },
+    searchStyle: 'Stil ara…',
+    normalStyle: 'Klasik',
+    unicodeTitle: 'Unicode stilleri',
+    fontTitle: 'Önizleme yazı tipi',
+    allCategories: 'Tümü',
+    categories: { formal: 'Resmi', creative: 'Yaratıcı', gothic: 'Gotik', symbols: 'Sembol', fun: 'Eğlenceli' },
+    colorMode: 'Dolgu',
+    solid: 'Düz',
+    gradient: 'Gradyan',
+    textColor: 'Metin rengi',
+    gradientEnd: 'Gradyan sonu',
+    bgColor: 'Arka plan',
+    palettes: 'Paletler',
+    contrast: 'Kontrast',
+    contrastLevels: { AAA: 'AAA Mükemmel', AA: 'AA Okunaklı', low: 'Düşük' },
+    frameStyle: 'Çerçeve',
+    frames: { none: 'Yok', thin: 'İnce', double: 'Çift', editorial: 'Editoryal', rounded: 'Yuvarlak' },
+    effectStyle: 'Efekt',
+    effects: { none: 'Yok', shadow: 'Gölge', glow: 'Parıltı', outline: 'Kontur', underline: 'Alt çizgi' },
+    targetMode: 'Konum',
+    targets: { left: 'Sol', both: 'İki taraf', right: 'Sağ' },
+    quickFrames: 'Simetrik çerçeveler',
+    manualPrefix: 'Ön ek',
+    manualSuffix: 'Son ek',
+    caseTitle: 'Harf biçimi',
+    cases: { normal: 'Normal', upper: 'BÜYÜK', lower: 'küçük', title: 'Başlık', alternating: 'aLtErN', reverse: 'Ters' },
+    separatorTitle: 'Ayırıcılar',
+    separators: { none: 'Yok', space: 'Boşluk', double: 'Çift', dot: '·', bullet: '•', dash: '-', underscore: '_' },
+    fontSize: 'Boyut',
+    letterSpacing: 'Harf aralığı',
+    padding: 'İç boşluk',
+    savedSectionTitle: 'Kayıtlı tasarımlar',
+    savedEmpty: 'Henüz kayıtlı tasarım yok.',
+    loadBtn: 'Yükle',
+    deleteBtn: 'Sil',
+    clearPrefix: 'Ön eki sil',
+    clearSuffix: 'Son eki sil',
+    noStylesFound: 'Stil bulunamadı.',
+  },
+  ja: {
+    title: 'スタイル工房',
+    subtitle: '名前だけを自由にデザイン：フォント、色、絵文字、エフェクト、ローカル保存。',
+    nameLabel: '名前',
+    namePlaceholder: '名前を入力…',
+    randomBtn: 'ランダム',
+    clearBtn: 'クリア',
+    presets: 'プリセット',
+    copy: 'コピー',
+    copied: 'コピー済み',
+    exportPng: 'PNG',
+    copySvg: 'SVG',
+    svgCopied: 'SVGをコピー',
+    saveDesign: '保存',
+    savedDesignToast: 'デザインを保存しました',
+    pinMyNames: 'マイリスト',
+    pinnedToast: 'マイリストに保存しました',
+    reset: 'リセット',
+    tabs: { style: 'スタイル', colors: '色', emojis: '絵文字', methods: '変換' },
+    searchStyle: 'スタイル検索…',
+    normalStyle: '標準',
+    unicodeTitle: 'Unicodeスタイル',
+    fontTitle: 'プレビューフォント',
+    allCategories: 'すべて',
+    categories: { formal: 'フォーマル', creative: 'クリエイティブ', gothic: 'ゴシック', symbols: '記号', fun: 'ポップ' },
+    colorMode: '塗り',
+    solid: '単色',
+    gradient: 'グラデーション',
+    textColor: '文字色',
+    gradientEnd: 'グラデーション終点',
+    bgColor: '背景色',
+    palettes: 'パレット',
+    contrast: 'コントラスト',
+    contrastLevels: { AAA: 'AAA 優秀', AA: 'AA 良好', low: '低い' },
+    frameStyle: '枠線',
+    frames: { none: 'なし', thin: '細線', double: '二重', editorial: 'エディトリアル', rounded: '角丸' },
+    effectStyle: 'エフェクト',
+    effects: { none: 'なし', shadow: '影', glow: '発光', outline: '輪郭', underline: '下線' },
+    targetMode: '配置',
+    targets: { left: '左', both: '両側', right: '右' },
+    quickFrames: '飾り枠',
+    manualPrefix: '接頭辞',
+    manualSuffix: '接尾辞',
+    caseTitle: '大文字・変換',
+    cases: { normal: '標準', upper: '大文字', lower: '小文字', title: '先頭大文字', alternating: '交互', reverse: '反転' },
+    separatorTitle: '区切り文字',
+    separators: { none: 'なし', space: '空白', double: '二重空白', dot: '·', bullet: '•', dash: '-', underscore: '_' },
+    fontSize: 'サイズ',
+    letterSpacing: '文字間隔',
+    padding: '余白',
+    savedSectionTitle: '保存したデザイン',
+    savedEmpty: '保存されたデザインはまだありません。',
+    loadBtn: '読込',
+    deleteBtn: '削除',
+    clearPrefix: '接頭辞をクリア',
+    clearSuffix: '接尾辞をクリア',
+    noStylesFound: '該当するスタイルがありません。',
+  },
+  ko: {
+    title: '스타일 스튜디오',
+    subtitle: '이름만 집중적으로 디자인하세요: 서체, 색상, 이모지, 효과 및 로컬 저장.',
+    nameLabel: '이름',
+    namePlaceholder: '이름 입력…',
+    randomBtn: '무작위',
+    clearBtn: '지우기',
+    presets: '빠른 프리셋',
+    copy: '복사',
+    copied: '복사됨',
+    exportPng: 'PNG',
+    copySvg: 'SVG',
+    svgCopied: 'SVG 복사됨',
+    saveDesign: '저장',
+    savedDesignToast: '디자인이 저장됨',
+    pinMyNames: '내 이름',
+    pinnedToast: '내 이름에 저장됨',
+    reset: '초기화',
+    tabs: { style: '스타일', colors: '색상', emojis: '이모지', methods: '변환' },
+    searchStyle: '스타일 검색…',
+    normalStyle: '기본',
+    unicodeTitle: 'Unicode 스타일',
+    fontTitle: '미리보기 글꼴',
+    allCategories: '전체',
+    categories: { formal: '포멀', creative: '크리에이티브', gothic: '고딕', symbols: '기호', fun: '재미' },
+    colorMode: '채우기',
+    solid: '단색',
+    gradient: '그라데이션',
+    textColor: '글자색',
+    gradientEnd: '끝 색상',
+    bgColor: '배경색',
+    palettes: '팔레트',
+    contrast: '대비',
+    contrastLevels: { AAA: 'AAA 우수', AA: 'AA 양호', low: '낮음' },
+    frameStyle: '테두리',
+    frames: { none: '없음', thin: '얇게', double: '이중선', editorial: '에디토리얼', rounded: '둥글게' },
+    effectStyle: '효과',
+    effects: { none: '없음', shadow: '그림자', glow: '발광', outline: '윤곽선', underline: '밑줄' },
+    targetMode: '위치',
+    targets: { left: '왼쪽', both: '양쪽', right: '오른쪽' },
+    quickFrames: '대칭 프레임',
+    manualPrefix: '앞 장식',
+    manualSuffix: '뒤 장식',
+    caseTitle: '대소문자 및 변환',
+    cases: { normal: '기본', upper: '대문자', lower: '소문자', title: '제목형', alternating: '교차', reverse: '역순' },
+    separatorTitle: '구분자',
+    separators: { none: '없음', space: '공백', double: '두 칸', dot: '·', bullet: '•', dash: '-', underscore: '_' },
+    fontSize: '크기',
+    letterSpacing: '자간',
+    padding: '여백',
+    savedSectionTitle: '저장된 디자인',
+    savedEmpty: '저장된 디자인이 아직 없습니다.',
+    loadBtn: '불러오기',
+    deleteBtn: '삭제',
+    clearPrefix: '앞 장식 지우기',
+    clearSuffix: '뒤 장식 지우기',
+    noStylesFound: '일치하는 스타일이 없습니다.',
+  },
+  zh: {
+    title: '样式工坊',
+    subtitle: '专注设计名称本身：字体、配色、表情符号、变换与本地保存。',
+    nameLabel: '名称',
+    namePlaceholder: '输入名称…',
+    randomBtn: '随机',
+    clearBtn: '清空',
+    presets: '快速预设',
+    copy: '复制',
+    copied: '已复制',
+    exportPng: 'PNG',
+    copySvg: 'SVG',
+    svgCopied: '已复制 SVG',
+    saveDesign: '保存设计',
+    savedDesignToast: '设计已保存',
+    pinMyNames: '我的名称',
+    pinnedToast: '已保存到我的名称',
+    reset: '重置',
+    tabs: { style: '样式', colors: '配色', emojis: '表情', methods: '变换' },
+    searchStyle: '搜索样式…',
+    normalStyle: '默认',
+    unicodeTitle: 'Unicode 样式',
+    fontTitle: '预览字体',
+    allCategories: '全部',
+    categories: { formal: '正式', creative: '创意', gothic: '哥特', symbols: '符号', fun: '趣味' },
+    colorMode: '填充',
+    solid: '纯色',
+    gradient: '渐变',
+    textColor: '文字颜色',
+    gradientEnd: '渐变终点',
+    bgColor: '背景颜色',
+    palettes: '快速配色',
+    contrast: '对比度',
+    contrastLevels: { AAA: 'AAA 极佳', AA: 'AA 清晰', low: '偏低' },
+    frameStyle: '边框',
+    frames: { none: '无', thin: '细线', double: '双线', editorial: '社论', rounded: '圆角' },
+    effectStyle: '视觉效果',
+    effects: { none: '无', shadow: '阴影', glow: '发光', outline: '描边', underline: '下划线' },
+    targetMode: '位置',
+    targets: { left: '左侧', both: '两侧', right: '右侧' },
+    quickFrames: '对称边框',
+    manualPrefix: '前缀',
+    manualSuffix: '后缀',
+    caseTitle: '大小写与变换',
+    cases: { normal: '默认', upper: '大写', lower: '小写', title: '标题', alternating: '交替', reverse: '反转' },
+    separatorTitle: '分隔符',
+    separators: { none: '无', space: '空格', double: '双空格', dot: '·', bullet: '•', dash: '-', underscore: '_' },
+    fontSize: '字号',
+    letterSpacing: '字距',
+    padding: '内边距',
+    savedSectionTitle: '已保存的设计',
+    savedEmpty: '暂无已保存的设计。',
+    loadBtn: '载入',
+    deleteBtn: '删除',
+    clearPrefix: '清空前缀',
+    clearSuffix: '清空后缀',
+    noStylesFound: '未找到匹配样式。',
+  },
+  ru: {
+    title: 'Студия стиля',
+    subtitle: 'Оформляйте только имя: шрифты, цвета, эмодзи, эффекты и локальное сохранение.',
+    nameLabel: 'Ваше имя',
+    namePlaceholder: 'Введите имя…',
+    randomBtn: 'Случайно',
+    clearBtn: 'Очистить',
+    presets: 'Готовые пресеты',
+    copy: 'Копировать',
+    copied: 'Скопировано',
+    exportPng: 'PNG',
+    copySvg: 'SVG',
+    svgCopied: 'SVG скопирован',
+    saveDesign: 'Сохранить',
+    savedDesignToast: 'Дизайн сохранён',
+    pinMyNames: 'Мои имена',
+    pinnedToast: 'Добавлено в Мои имена',
+    reset: 'Сбросить',
+    tabs: { style: 'Стиль', colors: 'Цвета', emojis: 'Эмодзи', methods: 'Методы' },
+    searchStyle: 'Поиск стиля…',
+    normalStyle: 'Обычный',
+    unicodeTitle: 'Стили Unicode',
+    fontTitle: 'Шрифт предпросмотра',
+    allCategories: 'Все',
+    categories: { formal: 'Строгий', creative: 'Креативный', gothic: 'Готический', symbols: 'Символы', fun: 'Весёлый' },
+    colorMode: 'Заливка',
+    solid: 'Сплошная',
+    gradient: 'Градиент',
+    textColor: 'Цвет текста',
+    gradientEnd: 'Конец градиента',
+    bgColor: 'Фон',
+    palettes: 'Палитры',
+    contrast: 'Контраст',
+    contrastLevels: { AAA: 'AAA Отлично', AA: 'AA Читаемо', low: 'Низкий' },
+    frameStyle: 'Рамка',
+    frames: { none: 'Нет', thin: 'Тонкая', double: 'Двойная', editorial: 'Журнальная', rounded: 'Скруглённая' },
+    effectStyle: 'Эффект',
+    effects: { none: 'Нет', shadow: 'Тень', glow: 'Свечение', outline: 'Контур', underline: 'Подчёркивание' },
+    targetMode: 'Позиция',
+    targets: { left: 'Слева', both: 'С двух сторон', right: 'Справа' },
+    quickFrames: 'Симметричные рамки',
+    manualPrefix: 'Префикс',
+    manualSuffix: 'Суффикс',
+    caseTitle: 'Регистр и форма',
+    cases: { normal: 'Обычный', upper: 'ВЕРХ', lower: 'нижн', title: 'Заголовок', alternating: 'Черед', reverse: 'Реверс' },
+    separatorTitle: 'Разделители',
+    separators: { none: 'Нет', space: 'Пробел', double: 'Двойной', dot: '·', bullet: '•', dash: '-', underscore: '_' },
+    fontSize: 'Размер',
+    letterSpacing: 'Интервал',
+    padding: 'Отступы',
+    savedSectionTitle: 'Сохранённые дизайны',
+    savedEmpty: 'Сохранённых дизайнов пока нет.',
+    loadBtn: 'Загрузить',
+    deleteBtn: 'Удалить',
+    clearPrefix: 'Очистить префикс',
+    clearSuffix: 'Очистить суффикс',
+    noStylesFound: 'Подходящие стили не найдены.',
+  },
+  hi: {
+    title: 'स्टाइल स्टूडियो',
+    subtitle: 'सिर्फ़ अपना नाम सजाएँ: फ़ॉन्ट, रंग, इमोजी, प्रभाव और स्थानीय सहेजाव।',
+    nameLabel: 'आपका नाम',
+    namePlaceholder: 'नाम लिखें…',
+    randomBtn: 'रैंडम',
+    clearBtn: 'साफ़ करें',
+    presets: 'त्वरित प्रीसेट',
+    copy: 'कॉपी करें',
+    copied: 'कॉपी हुआ',
+    exportPng: 'PNG',
+    copySvg: 'SVG',
+    svgCopied: 'SVG कॉपी हुआ',
+    saveDesign: 'सहेजें',
+    savedDesignToast: 'डिज़ाइन सहेजा गया',
+    pinMyNames: 'मेरे नाम',
+    pinnedToast: 'मेरे नाम में जोड़ा गया',
+    reset: 'रीसेट',
+    tabs: { style: 'शैली', colors: 'रंग', emojis: 'इमोजी', methods: 'विधियाँ' },
+    searchStyle: 'शैली खोजें…',
+    normalStyle: 'सामान्य',
+    unicodeTitle: 'Unicode शैलियाँ',
+    fontTitle: 'फ़ॉन्ट',
+    allCategories: 'सभी',
+    categories: { formal: 'औपचारिक', creative: 'रचनात्मक', gothic: 'गॉथिक', symbols: 'प्रतीक', fun: 'मज़ेदार' },
+    colorMode: 'रंग भरण',
+    solid: 'ठोस',
+    gradient: 'ग्रेडिएंट',
+    textColor: 'टेक्स्ट रंग',
+    gradientEnd: 'दूसरा रंग',
+    bgColor: 'पृष्ठभूमि',
+    palettes: 'पैलेट',
+    contrast: 'कंट्रास्ट',
+    contrastLevels: { AAA: 'AAA उत्तम', AA: 'AA पठनीय', low: 'कम' },
+    frameStyle: 'बॉर्डर',
+    frames: { none: 'कोई नहीं', thin: 'पतला', double: 'दोहरा', editorial: 'संपादकीय', rounded: 'गोल' },
+    effectStyle: 'प्रभाव',
+    effects: { none: 'कोई नहीं', shadow: 'छाया', glow: 'चमक', outline: 'रेखा', underline: 'अंडरलाइन' },
+    targetMode: 'स्थान',
+    targets: { left: 'बायाँ', both: 'दोनों तरफ़', right: 'दायाँ' },
+    quickFrames: 'सममित फ़्रेम',
+    manualPrefix: 'उपसर्ग',
+    manualSuffix: 'प्रत्यय',
+    caseTitle: 'केस और रूपांतरण',
+    cases: { normal: 'सामान्य', upper: 'बड़े', lower: 'छोटे', title: 'शीर्षक', alternating: 'वैकल्पिक', reverse: 'उल्टा' },
+    separatorTitle: 'विभाजक',
+    separators: { none: 'कोई नहीं', space: 'स्पेस', double: 'डबल', dot: '·', bullet: '•', dash: '-', underscore: '_' },
+    fontSize: 'आकार',
+    letterSpacing: 'अक्षर दूरी',
+    padding: 'पैडिंग',
+    savedSectionTitle: 'सहेजे गए डिज़ाइन',
+    savedEmpty: 'अभी कोई डिज़ाइन सहेजा नहीं गया है।',
+    loadBtn: 'लोड करें',
+    deleteBtn: 'हटाएँ',
+    clearPrefix: 'उपसर्ग साफ़ करें',
+    clearSuffix: 'प्रत्यय साफ़ करें',
+    noStylesFound: 'कोई शैली नहीं मिली।',
+  },
+  nl: {
+    title: 'Stijlatelier',
+    subtitle: 'Ontwerp alleen je naam: typografie, kleuren, emoji’s, effecten en lokaal opslaan.',
+    nameLabel: 'Jouw naam',
+    namePlaceholder: 'Typ een naam…',
+    randomBtn: 'Willekeurig',
+    clearBtn: 'Wissen',
+    presets: 'Snelle presets',
+    copy: 'Kopiëren',
+    copied: 'Gekopieerd',
+    exportPng: 'PNG',
+    copySvg: 'SVG',
+    svgCopied: 'SVG gekopieerd',
+    saveDesign: 'Opslaan',
+    savedDesignToast: 'Ontwerp opgeslagen',
+    pinMyNames: 'Mijn namen',
+    pinnedToast: 'Opgeslagen in Mijn namen',
+    reset: 'Resetten',
+    tabs: { style: 'Stijl', colors: 'Kleuren', emojis: 'Emoji’s', methods: 'Methoden' },
+    searchStyle: 'Zoek stijl…',
+    normalStyle: 'Klassiek',
+    unicodeTitle: 'Unicode-stijlen',
+    fontTitle: 'Voorbeeldlettertype',
+    allCategories: 'Alle',
+    categories: { formal: 'Formeel', creative: 'Creatief', gothic: 'Gotisch', symbols: 'Symbolen', fun: 'Speels' },
+    colorMode: 'Vulling',
+    solid: 'Effen',
+    gradient: 'Verloop',
+    textColor: 'Tekstkleur',
+    gradientEnd: 'Eindkleur',
+    bgColor: 'Achtergrond',
+    palettes: 'Paletten',
+    contrast: 'Contrast',
+    contrastLevels: { AAA: 'AAA Uitstekend', AA: 'AA Leesbaar', low: 'Laag' },
+    frameStyle: 'Rand',
+    frames: { none: 'Geen', thin: 'Dun', double: 'Dubbel', editorial: 'Redactioneel', rounded: 'Afgerond' },
+    effectStyle: 'Effect',
+    effects: { none: 'Geen', shadow: 'Schaduw', glow: 'Gloed', outline: 'Omlijning', underline: 'Onderstreept' },
+    targetMode: 'Positie',
+    targets: { left: 'Links', both: 'Beide', right: 'Rechts' },
+    quickFrames: 'Symmetrische kaders',
+    manualPrefix: 'Voorvoegsel',
+    manualSuffix: 'Achtervoegsel',
+    caseTitle: 'Hoofdletters & vorm',
+    cases: { normal: 'Normaal', upper: 'HOOFD', lower: 'klein', title: 'Titel', alternating: 'aLtErN', reverse: 'Omgekeerd' },
+    separatorTitle: 'Scheidingstekens',
+    separators: { none: 'Geen', space: 'Spatie', double: 'Dubbel', dot: '·', bullet: '•', dash: '-', underscore: '_' },
+    fontSize: 'Grootte',
+    letterSpacing: 'Letterafstand',
+    padding: 'Opvulling',
+    savedSectionTitle: 'Opgeslagen ontwerpen',
+    savedEmpty: 'Nog geen opgeslagen ontwerpen.',
+    loadBtn: 'Laden',
+    deleteBtn: 'Verwijderen',
+    clearPrefix: 'Wis voorvoegsel',
+    clearSuffix: 'Wis achtervoegsel',
+    noStylesFound: 'Geen stijlen gevonden.',
+  },
+  pl: {
+    title: 'Atelier stylu',
+    subtitle: 'Projektuj wyłącznie nazwę: typografia, kolory, emoji, efekty i zapis lokalny.',
+    nameLabel: 'Twoja nazwa',
+    namePlaceholder: 'Wpisz nazwę…',
+    randomBtn: 'Losowa',
+    clearBtn: 'Wyczyść',
+    presets: 'Szybkie style',
+    copy: 'Kopiuj',
+    copied: 'Skopiowano',
+    exportPng: 'PNG',
+    copySvg: 'SVG',
+    svgCopied: 'SVG skopiowany',
+    saveDesign: 'Zapisz',
+    savedDesignToast: 'Projekt zapisany',
+    pinMyNames: 'Moje nazwy',
+    pinnedToast: 'Zapisano w Moje nazwy',
+    reset: 'Resetuj',
+    tabs: { style: 'Styl', colors: 'Kolory', emojis: 'Emoji', methods: 'Metody' },
+    searchStyle: 'Szukaj stylu…',
+    normalStyle: 'Klasyczny',
+    unicodeTitle: 'Style Unicode',
+    fontTitle: 'Czcionka podglądu',
+    allCategories: 'Wszystkie',
+    categories: { formal: 'Formalny', creative: 'Kreatywny', gothic: 'Gotycki', symbols: 'Symbole', fun: 'Zabawny' },
+    colorMode: 'Wypełnienie',
+    solid: 'Jednolity',
+    gradient: 'Gradient',
+    textColor: 'Kolor tekstu',
+    gradientEnd: 'Koniec gradientu',
+    bgColor: 'Tło',
+    palettes: 'Palety',
+    contrast: 'Kontrast',
+    contrastLevels: { AAA: 'AAA Doskonały', AA: 'AA Czytelny', low: 'Niski' },
+    frameStyle: 'Ramka',
+    frames: { none: 'Brak', thin: 'Cienka', double: 'Podwójna', editorial: 'Redakcyjna', rounded: 'Zaokrąglona' },
+    effectStyle: 'Efekt',
+    effects: { none: 'Brak', shadow: 'Cień', glow: 'Poświata', outline: 'Kontur', underline: 'Podkreślenie' },
+    targetMode: 'Pozycja',
+    targets: { left: 'Lewo', both: 'Obie', right: 'Prawo' },
+    quickFrames: 'Ramki symetryczne',
+    manualPrefix: 'Prefiks',
+    manualSuffix: 'Sufiks',
+    caseTitle: 'Wielkość liter',
+    cases: { normal: 'Normalna', upper: 'WIELKIE', lower: 'małe', title: 'Tytuł', alternating: 'NaPrZeM', reverse: 'Odwrotna' },
+    separatorTitle: 'Separatory',
+    separators: { none: 'Brak', space: 'Spacja', double: 'Podwójna', dot: '·', bullet: '•', dash: '-', underscore: '_' },
+    fontSize: 'Rozmiar',
+    letterSpacing: 'Odstępy',
+    padding: 'Margines',
+    savedSectionTitle: 'Zapisane projekty',
+    savedEmpty: 'Brak zapisanych projektów.',
+    loadBtn: 'Wczytaj',
+    deleteBtn: 'Usuń',
+    clearPrefix: 'Wyczyść prefiks',
+    clearSuffix: 'Wyczyść sufiks',
+    noStylesFound: 'Nie znaleziono stylów.',
+  },
+  id: {
+    title: 'Studio Gaya',
+    subtitle: 'Desain nama Anda saja: tipografi, warna, emoji, efek, dan penyimpanan lokal.',
+    nameLabel: 'Nama Anda',
+    namePlaceholder: 'Ketik nama…',
+    randomBtn: 'Acak',
+    clearBtn: 'Hapus',
+    presets: 'Preset cepat',
+    copy: 'Salin',
+    copied: 'Tersalin',
+    exportPng: 'PNG',
+    copySvg: 'SVG',
+    svgCopied: 'SVG tersalin',
+    saveDesign: 'Simpan',
+    savedDesignToast: 'Desain tersimpan',
+    pinMyNames: 'Nama Saya',
+    pinnedToast: 'Disimpan ke Nama Saya',
+    reset: 'Reset',
+    tabs: { style: 'Gaya', colors: 'Warna', emojis: 'Emoji', methods: 'Metode' },
+    searchStyle: 'Cari gaya…',
+    normalStyle: 'Klasik',
+    unicodeTitle: 'Gaya Unicode',
+    fontTitle: 'Font pratinjau',
+    allCategories: 'Semua',
+    categories: { formal: 'Formal', creative: 'Kreatif', gothic: 'Gotik', symbols: 'Simbol', fun: 'Seru' },
+    colorMode: 'Isian',
+    solid: 'Solid',
+    gradient: 'Gradien',
+    textColor: 'Warna teks',
+    gradientEnd: 'Akhir gradien',
+    bgColor: 'Latar kartu',
+    palettes: 'Palet',
+    contrast: 'Kontras',
+    contrastLevels: { AAA: 'AAA Sangat baik', AA: 'AA Terbaca', low: 'Rendah' },
+    frameStyle: 'Bingkai',
+    frames: { none: 'Tanpa', thin: 'Tipis', double: 'Ganda', editorial: 'Editorial', rounded: 'Bulat' },
+    effectStyle: 'Efek',
+    effects: { none: 'Tanpa', shadow: 'Bayangan', glow: 'Cahaya', outline: 'Garis luar', underline: 'Garis bawah' },
+    targetMode: 'Posisi',
+    targets: { left: 'Kiri', both: 'Keduanya', right: 'Kanan' },
+    quickFrames: 'Bingkai simetris',
+    manualPrefix: 'Awalan',
+    manualSuffix: 'Akhiran',
+    caseTitle: 'Kapitalisasi',
+    cases: { normal: 'Normal', upper: 'BESAR', lower: 'kecil', title: 'Judul', alternating: 'BeRgAnT', reverse: 'Terbalik' },
+    separatorTitle: 'Pemisah',
+    separators: { none: 'Tanpa', space: 'Spasi', double: 'Ganda', dot: '·', bullet: '•', dash: '-', underscore: '_' },
+    fontSize: 'Ukuran',
+    letterSpacing: 'Jarak huruf',
+    padding: 'Padding',
+    savedSectionTitle: 'Desain tersimpan',
+    savedEmpty: 'Belum ada desain yang disimpan.',
+    loadBtn: 'Muat',
+    deleteBtn: 'Hapus',
+    clearPrefix: 'Hapus awalan',
+    clearSuffix: 'Hapus akhiran',
+    noStylesFound: 'Gaya tidak ditemukan.',
+  },
+};
+
+function readSavedDesigns(): SavedNameDesign[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is SavedNameDesign =>
+        Boolean(item && typeof item.id === 'string' && typeof item.rawName === 'string' && typeof item.output === 'string')
+    );
+  } catch {
+    return [];
+  }
+}
+
+function writeSavedDesigns(designs: SavedNameDesign[]): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(designs.slice(0, MAX_STUDIO_DESIGNS)));
+  } catch {
+    // Ignore quota errors gracefully
+  }
+}
+
+function applyCaseMode(text: string, mode: CaseMode): string {
+  if (!text || mode === 'normal') return text;
+  if (mode === 'upper') return text.toLocaleUpperCase();
+  if (mode === 'lower') return text.toLocaleLowerCase();
+  if (mode === 'title') {
+    return text.replace(/(^|\s)(\p{L})/gu, (_m, sp, ch) => `${sp}${ch.toLocaleUpperCase()}`);
+  }
+  if (mode === 'alternating') {
+    let idx = 0;
+    return splitGraphemes(text)
+      .map((g) => {
+        if (!/\p{L}/u.test(g)) return g;
+        const out = idx % 2 === 0 ? g.toLocaleLowerCase() : g.toLocaleUpperCase();
+        idx += 1;
+        return out;
+      })
+      .join('');
+  }
+  return splitGraphemes(text).reverse().join('');
+}
+
+function applySeparator(text: string, separator: SeparatorMode): string {
+  if (!text || separator === 'none') return text;
+  const sep = SEPARATOR_CHAR[separator];
+  return text
+    .split(/(\s+)/)
+    .map((chunk) => {
+      if (/^\s+$/.test(chunk)) return chunk;
+      return splitGraphemes(chunk).join(sep);
+    })
+    .join('');
+}
+
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function hexToRgba(hex: string, alpha: number): string {
+  const norm = normalizeHexColor(hex, '#1f1a17').slice(1);
+  const r = parseInt(norm.slice(0, 2), 16);
+  const g = parseInt(norm.slice(2, 4), 16);
+  const b = parseInt(norm.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContext }) => {
+  const [settings, setSettings] = useState(getAppSettings());
+  useEffect(() => subscribeToSettings(setSettings), []);
+
+  const canonicalLang = resolveCanonicalLocale(settings.language);
+  const dataLang = canonicalLanguage(canonicalLang);
+  const t = STUDIO_COPY[dataLang] || STUDIO_COPY.en;
+  const dir = getTextDirection(settings.language);
+  const isFr = dataLang === 'fr';
+
+  const [rawName, setRawName] = useState<string>(initialText?.trim() || 'Aurelion');
+  const [activeTab, setActiveTab] = useState<InspectorTab>('style');
+  const [unicodeStyleId, setUnicodeStyleId] = useState<string>('normal');
+  const [styleSearch, setStyleSearch] = useState<string>('');
+  const [styleCategory, setStyleCategory] = useState<UnicodeStyleFilterCategory>('all');
+  const [fontId, setFontId] = useState<string>('display');
+  const [colorMode, setColorMode] = useState<'solid' | 'gradient'>('solid');
+  const [textColor, setTextColor] = useState<string>('#1f1a17');
+  const [gradientEnd, setGradientEnd] = useState<string>('#9c6239');
+  const [bgColor, setBgColor] = useState<string>('#faf6ef');
+  const [borderStyle, setBorderStyle] = useState<BorderStyle>('thin');
+  const [effectStyle, setEffectStyle] = useState<EffectStyle>('none');
+  const [emojiTarget, setEmojiTarget] = useState<EmojiTarget>('both');
+  const [emojiGroup, setEmojiGroup] = useState<string>('luxury');
   const [prefix, setPrefix] = useState<string>('');
   const [suffix, setSuffix] = useState<string>('');
+  const [caseMode, setCaseMode] = useState<CaseMode>('normal');
+  const [separator, setSeparator] = useState<SeparatorMode>('none');
+  const [fontSize, setFontSize] = useState<number>(52);
+  const [letterSpacing, setLetterSpacing] = useState<number>(1);
+  const [padding, setPadding] = useState<number>(44);
 
-  // Color & palette state (hydrated when Name Insight transfers a brand brief)
-  const [colorMode, setColorMode] = useState<'auto' | 'custom'>(() =>
-    initialContext?.palette && initialContext.palette.length > 0 ? 'custom' : 'auto'
-  );
-  const [textColor, setTextColor] = useState<string>(() =>
-    isValidHexColor(initialContext?.palette?.[0])
-      ? normalizeHexColor(initialContext!.palette[0])
-      : '#38bdf8'
-  );
-  const [secondaryColor, setSecondaryColor] = useState<string>(() =>
-    isValidHexColor(initialContext?.palette?.[1])
-      ? normalizeHexColor(initialContext!.palette[1])
-      : '#8b5cf6'
-  );
-  const [accentColor, setAccentColor] = useState<string>(() =>
-    isValidHexColor(initialContext?.palette?.[3])
-      ? normalizeHexColor(initialContext!.palette[3])
-      : isValidHexColor(initialContext?.palette?.[1])
-        ? normalizeHexColor(initialContext!.palette[1])
-        : '#fbbf24'
-  );
-  const [backgroundColor, setBackgroundColor] = useState<string>(() =>
-    isValidHexColor(initialContext?.palette?.[2])
-      ? normalizeHexColor(initialContext!.palette[2])
-      : '#0b1220'
-  );
-  const [useCustomBg, setUseCustomBg] = useState<boolean>(() =>
-    Boolean(isValidHexColor(initialContext?.palette?.[2]))
-  );
-  const [useGradient, setUseGradient] = useState<boolean>(() =>
-    Boolean(
-      initialContext?.palette &&
-        initialContext.palette.length >= 2 &&
-        initialContext.palette[0] !== initialContext.palette[1]
-    )
-  );
-
-  // Extended Typography Canvas state
-  const [fontId, setFontId] = useState<string>(() => {
-    const scriptFont = resolveFontIdForScript(initialContext?.name || initialText);
-    if (scriptFont && FONT_OPTIONS.some((f) => f.id === scriptFont)) {
-      return scriptFont;
-    }
-    if (initialContext?.fontId && FONT_OPTIONS.some((f) => f.id === initialContext.fontId)) {
-      return initialContext.fontId;
-    }
-    const langFont = resolveFontIdForLanguage(initialContext?.language);
-    if (langFont && FONT_OPTIONS.some((f) => f.id === langFont)) {
-      return langFont;
-    }
-    return FONT_OPTIONS[0].id;
-  });
-
-  const applyPaletteColors = (palette: string[]) => {
-    const clean = palette.filter((c) => isValidHexColor(c)).map((c) => normalizeHexColor(c));
-    if (clean.length === 0) return;
-    setColorMode('custom');
-    setTextColor(clean[0]);
-    setSecondaryColor(clean[1] || clean[0]);
-    setAccentColor(clean[3] || clean[1] || clean[0]);
-    if (clean[2]) {
-      setBackgroundColor(clean[2]);
-      setUseCustomBg(true);
-    }
-    setUseGradient(Boolean(clean[1] && clean[1] !== clean[0]));
-  };
+  const [savedDesigns, setSavedDesigns] = useState<SavedNameDesign[]>(() => readSavedDesigns());
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [showExpanded, setShowExpanded] = useState<boolean>(false);
+  const [expandedZoom, setExpandedZoom] = useState<number>(1.35);
+  const feedbackTimerRef = useRef<number | null>(null);
+  const expandCopy = EXPAND_COPY[dataLang] || EXPAND_COPY.en;
 
   useEffect(() => {
-    if (!initialContext) {
-      setActiveStudioContext(undefined);
-      return;
-    }
-    setActiveStudioContext(initialContext);
-    setName(initialContext.name || 'NameForge');
-    if (initialContext.styleId && UNICODE_STYLES.some((s) => s.id === initialContext.styleId)) {
-      setStyleId(initialContext.styleId);
-    }
-    setEffectId(initialContext.effectId ?? '');
-    const scriptFont = resolveFontIdForScript(initialContext.name);
-    if (scriptFont && FONT_OPTIONS.some((f) => f.id === scriptFont)) {
-      setFontId(scriptFont);
-    } else if (initialContext.fontId && FONT_OPTIONS.some((f) => f.id === initialContext.fontId)) {
-      setFontId(initialContext.fontId);
-    } else {
-      const langFont = resolveFontIdForLanguage(initialContext.language);
-      if (langFont && FONT_OPTIONS.some((f) => f.id === langFont)) {
-        setFontId(langFont);
-      }
-    }
-    if (initialContext.palette && initialContext.palette.length > 0) {
-      applyPaletteColors(initialContext.palette);
-    }
-    setTool('type');
-  }, [initialContext]);
-  const [textureId, setTextureId] = useState<string>(TEXTURE_FILLS[0].id);
-  const [canvasFontSize, setCanvasFontSize] = useState<number>(48);
-  const [letterSpacing, setLetterSpacing] = useState<number>(2);
-  const [isTransparentBg, setIsTransparentBg] = useState<boolean>(true);
-  const [exportScale, setExportScale] = useState<number>(2);
-  const [batchQuery, setBatchQuery] = useState<string>('');
-  const [batchCategory, setBatchCategory] = useState<UnicodeStyleFilterCategory>('all');
-  const [selectedBatchIds, setSelectedBatchIds] = useState<string[]>([]);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-
-  // Nicknames state
-  const [nickStyle, setNickStyle] = useState<UsernameStyle>('gaming');
-  const [minLen, setMinLen] = useState<number>(3);
-  const [maxLen, setMaxLen] = useState<number>(18);
-  const [nickPrefix, setNickPrefix] = useState<string>('');
-  const [nickSuffix, setNickSuffix] = useState<string>('');
-  const [suggestions, setSuggestions] = useState<string[]>([]);
-
-  // Symbols state
-  const [query, setQuery] = useState<string>('');
-  const [category, setCategory] = useState<string>('all');
-  const [favoritesOnly, setFavoritesOnly] = useState<boolean>(false);
-  const [favorites, setFavorites] = useState<string[]>(() => readTextArtFavorites());
-  useEffect(() => {
-    saveTextArtFavorites(favorites);
-  }, [favorites]);
-
-  // Bio & Captions state
-  const [bioKind, setBioKind] = useState<'bio' | 'caption'>('bio');
-  const [bioCategory, setBioCategory] = useState<string>('all');
-  const [bio, setBio] = useState<string>('');
-  const bioTextareaRef = useRef<HTMLTextAreaElement | null>(null);
-
-  // Saved designs & status notice
-  const [notice, setNotice] = useState<string>('');
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const [savedToMyNamesFlash, setSavedToMyNamesFlash] = useState<boolean>(false);
-  const [showMyNamesLinkInNotice, setShowMyNamesLinkInNotice] = useState<boolean>(false);
-  const [showAllSavedDesigns, setShowAllSavedDesigns] = useState<boolean>(false);
-  const [confirmClearDesigns, setConfirmClearDesigns] = useState<boolean>(false);
-  const [inspectorTab, setInspectorTab] = useState<'appearance' | 'export'>('appearance');
-  const [batchMode, setBatchMode] = useState<boolean>(false);
-  const [designSearch, setDesignSearch] = useState<string>('');
-  const noticeTimerRef = useRef<number | null>(null);
-  const copyTimerRef = useRef<number | null>(null);
-  const [saved, setSaved] = useState<SavedDesign[]>(() => {
-    try {
-      const parsed = JSON.parse(localStorage.getItem('nameforge.unified-designs.v1') || '[]');
-      return Array.isArray(parsed)
-        ? parsed.filter(
-            (v): v is SavedDesign =>
-              Boolean(v) && typeof v.id === 'string' && typeof v.name === 'string' && typeof v.output === 'string'
-          )
-        : [];
-    } catch {
-      return [];
-    }
-  });
+    if (!showExpanded) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowExpanded(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showExpanded]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem('nameforge.unified-designs.v1', JSON.stringify(saved));
-    } catch {
-      // Ignore storage quota errors
+    if (initialText && initialText.trim()) {
+      setRawName(initialText.trim());
     }
-  }, [saved]);
+  }, [initialText]);
 
   useEffect(() => {
     return () => {
-      if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
-      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+      if (feedbackTimerRef.current) window.clearTimeout(feedbackTimerRef.current);
     };
   }, []);
 
-  const notify = (msg: string, options?: { showMyNamesLink?: boolean }) => {
-    setNotice(msg);
-    setShowMyNamesLinkInNotice(Boolean(options?.showMyNamesLink));
-    if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
-    noticeTimerRef.current = window.setTimeout(() => {
-      setNotice('');
-      setShowMyNamesLinkInNotice(false);
-    }, options?.showMyNamesLink ? 3200 : 1800);
+  const showToast = (msg: string) => {
+    setFeedback(msg);
+    if (feedbackTimerRef.current) window.clearTimeout(feedbackTimerRef.current);
+    feedbackTimerRef.current = window.setTimeout(() => setFeedback(null), 1800);
   };
 
-  const handleCopy = async (text: string, customMessage?: string, key?: string) => {
-    const ok = await copyToClipboard(text);
-    if (ok && key) {
-      setCopiedKey(key);
-      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = window.setTimeout(() => setCopiedKey(null), 1500);
+  const selectedFont = useMemo(
+    () => FONT_OPTIONS.find((f) => f.id === fontId) || FONT_OPTIONS[0],
+    [fontId]
+  );
+
+  const filteredStyles = useMemo(
+    () => filterUnicodeStyles(ALL_STUDIO_UNICODE_STYLES, styleSearch, styleCategory),
+    [styleSearch, styleCategory]
+  );
+
+  const activeUnicode = useMemo(
+    () => ALL_STUDIO_UNICODE_STYLES.find((s) => s.id === unicodeStyleId),
+    [unicodeStyleId]
+  );
+
+  const styledCore = useMemo(() => {
+    const clean = rawName.trim();
+    if (!clean) return '';
+    const cased = applyCaseMode(clean, caseMode);
+    const spaced = applySeparator(cased, separator);
+    return activeUnicode ? activeUnicode.transform(spaced) : spaced;
+  }, [rawName, caseMode, separator, activeUnicode]);
+
+  const finalOutput = useMemo(() => {
+    if (!styledCore) return '';
+    const left = prefix ? `${prefix}${/\s$/.test(prefix) ? '' : ' '}` : '';
+    const right = suffix ? `${/^\s/.test(suffix) ? '' : ' '}${suffix}` : '';
+    return `${left}${styledCore}${right}`;
+  }, [styledCore, prefix, suffix]);
+
+  const safeTextHex = useMemo(() => normalizeHexColor(textColor, '#1f1a17'), [textColor]);
+  const safeEndHex = useMemo(() => normalizeHexColor(gradientEnd, '#9c6239'), [gradientEnd]);
+  const safeBgHex = useMemo(() => normalizeHexColor(bgColor, '#faf6ef'), [bgColor]);
+  const contrast = useMemo(() => getContrastStatus(safeTextHex, safeBgHex), [safeTextHex, safeBgHex]);
+
+  const hasNonLatin = useMemo(
+    () => /[\u0600-\u06FF\u0750-\u077F\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF\u0900-\u09FF]/.test(rawName),
+    [rawName]
+  );
+
+  const stageBorderStyle = useMemo<React.CSSProperties>(() => {
+    const borderInk = hexToRgba(safeTextHex, 0.28);
+    if (borderStyle === 'none') return { border: '1px solid transparent', borderRadius: '14px' };
+    if (borderStyle === 'thin') return { border: `1px solid ${borderInk}`, borderRadius: '14px' };
+    if (borderStyle === 'double') return { border: `4px double ${hexToRgba(safeTextHex, 0.55)}`, borderRadius: '14px' };
+    if (borderStyle === 'rounded') return { border: `2px solid ${hexToRgba(safeTextHex, 0.45)}`, borderRadius: '28px' };
+    return {
+      borderTop: `2px solid ${hexToRgba(safeTextHex, 0.65)}`,
+      borderBottom: `2px solid ${hexToRgba(safeTextHex, 0.65)}`,
+      borderLeft: `1px solid ${hexToRgba(safeTextHex, 0.16)}`,
+      borderRight: `1px solid ${hexToRgba(safeTextHex, 0.16)}`,
+      borderRadius: '4px',
+    };
+  }, [borderStyle, safeTextHex]);
+
+  const stageTextStyle = useMemo<React.CSSProperties>(() => {
+    const isWide = unicodeStyleId === 'wide-aesthetic';
+    const effectiveFontSize = isWide ? Math.round(fontSize * 0.7) : fontSize;
+    const base: React.CSSProperties = {
+      fontFamily: hasNonLatin ? 'system-ui, -apple-system, sans-serif' : selectedFont.cssFamily,
+      fontSize: `clamp(20px, ${Math.max(4.5, effectiveFontSize / 8.5)}vw, ${effectiveFontSize}px)`,
+      letterSpacing: hasNonLatin || isWide ? '0px' : `${letterSpacing}px`,
+      lineHeight: 1.25,
+      wordBreak: 'break-word',
+    };
+
+    if (colorMode === 'gradient') {
+      base.backgroundImage = `linear-gradient(125deg, ${safeTextHex}, ${safeEndHex})`;
+      base.WebkitBackgroundClip = 'text';
+      base.backgroundClip = 'text';
+      base.color = 'transparent';
+    } else {
+      base.color = safeTextHex;
     }
-    notify(ok ? customMessage || t.copied : t.copyFailed);
+
+    if (effectStyle === 'shadow') {
+      base.filter = `drop-shadow(0 4px 10px ${hexToRgba(safeTextHex, 0.35)})`;
+    } else if (effectStyle === 'glow') {
+      base.filter = `drop-shadow(0 0 12px ${hexToRgba(safeTextHex, 0.65)}) drop-shadow(0 0 24px ${hexToRgba(
+        colorMode === 'gradient' ? safeEndHex : safeTextHex,
+        0.35
+      )})`;
+    } else if (effectStyle === 'outline') {
+      base.WebkitTextStroke = `1px ${hexToRgba(safeTextHex, 0.85)}`;
+      if (colorMode === 'solid') base.color = 'transparent';
+    } else if (effectStyle === 'underline') {
+      base.textDecoration = 'underline';
+      base.textDecorationColor = colorMode === 'gradient' ? safeEndHex : safeTextHex;
+      base.textDecorationThickness = '2px';
+      base.textUnderlineOffset = '8px';
+    }
+
+    return base;
+  }, [hasNonLatin, selectedFont.cssFamily, fontSize, letterSpacing, colorMode, safeTextHex, safeEndHex, effectStyle]);
+
+  const applyPreset = (preset: StudioPreset) => {
+    setUnicodeStyleId(preset.unicodeStyleId);
+    setFontId(preset.fontId);
+    setColorMode(preset.colorMode);
+    setTextColor(preset.textColor);
+    setGradientEnd(preset.gradientEnd);
+    setBgColor(preset.bgColor);
+    setBorderStyle(preset.borderStyle);
+    setEffectStyle(preset.effectStyle);
+    setPrefix(preset.prefix);
+    setSuffix(preset.suffix);
+    setCaseMode(preset.caseMode);
+    setSeparator(preset.separator);
+    setLetterSpacing(preset.letterSpacing);
   };
 
-  const style = UNICODE_STYLES.find((v) => v.id === styleId) || UNICODE_STYLES[0];
-  const effect = VISUAL_EFFECTS.find((v) => v.id === effectId);
-  const fontOption = FONT_OPTIONS.find((f) => f.id === fontId) || FONT_OPTIONS[0];
-  const transformedCore = style.transform(name || '');
-  const output = prefix + transformedCore + suffix;
-  const activeOutput = tool === 'bio' ? bio : output;
-
-  const [hasGeneratedNicks, setHasGeneratedNicks] = useState<boolean>(false);
-
-  const filteredSavedDesigns = useMemo(() => {
-    const q = designSearch.trim().toLocaleLowerCase();
-    if (!q) return saved;
-    return saved.filter(
-      (d) =>
-        d.name.toLocaleLowerCase().includes(q) ||
-        d.output.toLocaleLowerCase().includes(q)
-    );
-  }, [saved, designSearch]);
-
-  const studioColorConfig: StudioColorConfig = useMemo(
-    () => ({
-      useCustomColors: colorMode === 'custom',
-      textColor,
-      secondaryColor,
-      accentColor,
-      backgroundColor,
-      useCustomBg,
-      useGradient,
-    }),
-    [colorMode, textColor, secondaryColor, accentColor, backgroundColor, useCustomBg, useGradient]
-  );
-
-  const resolvedColors = useMemo(
-    () => resolveStudioColors(effect, light, studioColorConfig),
-    [effect, light, studioColorConfig]
-  );
-
-  const contrastInfo = useMemo(
-    () => getContrastStatus(resolvedColors.primaryTextColor, resolvedColors.stageBgColor),
-    [resolvedColors.primaryTextColor, resolvedColors.stageBgColor]
-  );
-
-  const symbols = useMemo(
-    () =>
-      filterTextArtItems(
-        TEXT_ART_ITEMS,
-        query,
-        category as SymbolCategory | 'all',
-        favorites,
-        favoritesOnly
-      ),
-    [category, query, favorites, favoritesOnly]
-  );
-
-  const visibleBatchStyles = useMemo(() => {
-    const trimmed = batchQuery.trim();
-    if (!trimmed) return filterUnicodeStyles(UNICODE_STYLES, '', batchCategory);
-    const normalizedNeedle = trimmed.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase();
-    return UNICODE_STYLES.filter((s) => {
-      if (batchCategory !== 'all' && s.category !== batchCategory) return false;
-      if (filterUnicodeStyles([s], batchQuery, batchCategory).length > 0) return true;
-      const localized = getLocalizedUnicodeStyleName(s.id, canonicalLanguage, s.name)
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLocaleLowerCase();
-      return localized.includes(normalizedNeedle);
-    });
-  }, [batchQuery, batchCategory, canonicalLanguage]);
-
-  const templates = useMemo(() => {
-    const list = getBioCaptionTemplates(canonicalLanguage, bioKind);
-    return bioCategory === 'all' ? list : list.filter((item) => item.category === bioCategory);
-  }, [canonicalLanguage, bioKind, bioCategory]);
-
-  const usernameValidation = useMemo(
-    () => validateUsername(name || '', minLen, maxLen),
-    [name, minLen, maxLen]
-  );
-
-  // Render live HD export canvas synchronized with preview colors and decorations
-  useEffect(() => {
-    if (tool !== 'type' || inspectorTab !== 'export' || !canvasRef.current) return;
-    renderStyledTextToCanvas(canvasRef.current, {
-      text: name ? transformedCore : 'NameForge',
-      prefix: name ? prefix : '',
-      suffix: name ? suffix : '',
-      fontSize: canvasFontSize,
-      fontFamily: fontOption.family,
-      letterSpacing,
-      effectId: effect ? effect.id : '',
-      textureId,
-      isTransparentBg,
-      scale: exportScale,
-      colors: studioColorConfig,
-      isLightTheme: light,
-    });
-  }, [
-    tool,
-    inspectorTab,
-    name,
-    transformedCore,
-    prefix,
-    suffix,
-    canvasFontSize,
-    fontOption.family,
-    letterSpacing,
-    effect,
-    textureId,
-    isTransparentBg,
-    exportScale,
-    studioColorConfig,
-    light,
-  ]);
-
-  const applyNick = (value: string) => {
-    setName(value);
-    setPrefix('');
-    setSuffix('');
-    setStyleId('bold-sans');
-    setEffectId('');
-    selectTool('type');
+  const handleRandomSample = () => {
+    const candidates = SAMPLE_NAMES.filter((n) => n.toLowerCase() !== rawName.trim().toLowerCase());
+    const next = candidates[Math.floor(Math.random() * candidates.length)] || SAMPLE_NAMES[0];
+    setRawName(next);
   };
 
-  const saveDesign = () => {
-    const snapshot: SavedDesign = {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      name,
-      output: activeOutput,
-      tool,
-      styleId,
-      effectId,
+  const handleEmojiClick = (symbol: string) => {
+    if (emojiTarget === 'left') {
+      setPrefix((p) => (p ? `${p}${symbol}` : symbol));
+    } else if (emojiTarget === 'right') {
+      setSuffix((s) => (s ? `${symbol}${s}` : symbol));
+    } else {
+      setPrefix((p) => (p ? `${p}${symbol}` : symbol));
+      setSuffix((s) => (s ? `${symbol}${s}` : symbol));
+    }
+  };
+
+  const handleCopyText = async () => {
+    if (!finalOutput) return;
+    if (await copyToClipboard(finalOutput)) {
+      setCopiedId('main');
+      showToast(t.copied);
+      window.setTimeout(() => setCopiedId((prev) => (prev === 'main' ? null : prev)), 1400);
+    }
+  };
+
+  const handleSaveDesign = () => {
+    if (!finalOutput) return;
+    const entry: SavedNameDesign = {
+      id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+      rawName: rawName.trim(),
+      output: finalOutput,
+      unicodeStyleId,
+      fontId,
+      colorMode,
+      textColor: safeTextHex,
+      gradientEnd: safeEndHex,
+      bgColor: safeBgHex,
+      borderStyle,
+      effectStyle,
       prefix,
       suffix,
-      bio,
-      bioKind,
-      nickStyle,
-      fontId,
-      textureId,
-      colorMode,
-      textColor,
-      secondaryColor,
-      accentColor,
-      backgroundColor,
-      useCustomBg,
-      useGradient,
+      caseMode,
+      separator,
+      fontSize,
+      letterSpacing,
+      padding,
+      savedAt: Date.now(),
     };
-    setSaved((prev) => [snapshot, ...prev].slice(0, MAX_STUDIO_DESIGNS));
-    notify(ui.designSaved);
+    const next = [entry, ...savedDesigns].slice(0, MAX_STUDIO_DESIGNS);
+    setSavedDesigns(next);
+    writeSavedDesigns(next);
+    showToast(t.savedDesignToast);
   };
 
-  const saveToMyNames = (targetText: string, styleLabel?: string) => {
-    const clean = targetText.trim();
-    if (!clean) return;
-    const res = upsertSavedName({
-      name: clean,
-      generator: 'style-studio',
-      style: styleLabel || style.id,
+  const handleSaveToMyNames = () => {
+    if (!finalOutput) return;
+    upsertSavedName({
+      name: finalOutput,
+      generator: 'brand',
+      style: initialContext?.sourceCategoryLabel || activeUnicode?.name || 'Style Studio',
       saved: true,
+      note: rawName.trim() !== finalOutput ? `Original: ${rawName.trim()}` : undefined,
     });
-    if (res.status === 'limit_reached') {
-      notify(ui.limitReachedNames, { showMyNamesLink: true });
-      return;
-    }
-    if (res.status !== 'invalid') {
-      setSavedToMyNamesFlash(true);
-      window.setTimeout(() => setSavedToMyNamesFlash(false), 1800);
-      notify(ui.savedToMyNames, { showMyNamesLink: true });
-    }
+    showToast(t.pinnedToast);
   };
 
-  const restoreDesign = (snapshot: SavedDesign) => {
-    setName(snapshot.name);
-    selectTool(snapshot.tool || 'type');
-    setStyleId(snapshot.styleId || 'bold-sans');
-    setEffectId(snapshot.effectId || '');
-    setPrefix(snapshot.prefix || '');
-    setSuffix(snapshot.suffix || '');
-    setBio(snapshot.bio || '');
-    setBioKind(snapshot.bioKind || 'bio');
-    setNickStyle(snapshot.nickStyle || 'gaming');
-    if (snapshot.fontId) setFontId(snapshot.fontId);
-    if (snapshot.textureId) setTextureId(snapshot.textureId);
-    setColorMode(snapshot.colorMode || 'auto');
-    if (snapshot.textColor && isValidHexColor(snapshot.textColor)) setTextColor(snapshot.textColor);
-    if (snapshot.secondaryColor && isValidHexColor(snapshot.secondaryColor)) setSecondaryColor(snapshot.secondaryColor);
-    if (snapshot.accentColor && isValidHexColor(snapshot.accentColor)) setAccentColor(snapshot.accentColor);
-    if (snapshot.backgroundColor && isValidHexColor(snapshot.backgroundColor)) setBackgroundColor(snapshot.backgroundColor);
-    setUseCustomBg(Boolean(snapshot.useCustomBg));
-    setUseGradient(snapshot.useGradient ?? true);
+  const handleLoadDesign = (design: SavedNameDesign) => {
+    setRawName(design.rawName);
+    setUnicodeStyleId(design.unicodeStyleId);
+    setFontId(design.fontId);
+    setColorMode(design.colorMode);
+    setTextColor(design.textColor);
+    setGradientEnd(design.gradientEnd);
+    setBgColor(design.bgColor);
+    setBorderStyle(design.borderStyle);
+    setEffectStyle(design.effectStyle);
+    setPrefix(design.prefix);
+    setSuffix(design.suffix);
+    setCaseMode(design.caseMode);
+    setSeparator(design.separator);
+    setFontSize(design.fontSize);
+    setLetterSpacing(design.letterSpacing);
+    setPadding(design.padding);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const resetColorsToAuto = () => {
-    setColorMode('auto');
-    setUseCustomBg(false);
-    setUseGradient(true);
-    setTextColor('#38bdf8');
-    setSecondaryColor('#8b5cf6');
-    setAccentColor('#fbbf24');
-    setBackgroundColor(light ? '#ffffff' : '#0b1220');
+  const handleDeleteDesign = (id: string) => {
+    const next = savedDesigns.filter((item) => item.id !== id);
+    setSavedDesigns(next);
+    writeSavedDesigns(next);
   };
 
-  const resetStudio = () => {
-    setName('');
+  const handleReset = () => {
+    setUnicodeStyleId('normal');
+    setStyleSearch('');
+    setStyleCategory('all');
+    setFontId('display');
+    setColorMode('solid');
+    setTextColor('#1f1a17');
+    setGradientEnd('#9c6239');
+    setBgColor('#faf6ef');
+    setBorderStyle('thin');
+    setEffectStyle('none');
     setPrefix('');
     setSuffix('');
-    setBio('');
-    setStyleId('bold-sans');
-    setEffectId('');
-    setFontId(FONT_OPTIONS[0].id);
-    setTextureId(TEXTURE_FILLS[0].id);
-    setSelectedBatchIds([]);
-    resetColorsToAuto();
+    setCaseMode('normal');
+    setSeparator('none');
+    setFontSize(52);
+    setLetterSpacing(1);
+    setPadding(44);
   };
 
-  const toggleFavorite = (id: string) => {
-    setFavorites((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  };
+  const handleDownloadPng = () => {
+    if (!finalOutput) return;
+    const width = 1200;
+    const height = Math.max(420, Math.round(padding * 4 + fontSize * 3.4));
+    const scale = 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = width * scale;
+    canvas.height = height * scale;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.scale(scale, scale);
 
-  const toggleBatchSelect = (id: string) => {
-    setSelectedBatchIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  };
+    ctx.fillStyle = safeBgHex;
+    ctx.fillRect(0, 0, width, height);
 
-  const insertSeparatorAtCursor = (separator: string) => {
-    const textarea = bioTextareaRef.current;
-    if (!textarea) {
-      setBio((prev) => prev + (prev ? '\n' : '') + separator);
-      return;
+    if (borderStyle === 'thin') {
+      ctx.strokeStyle = hexToRgba(safeTextHex, 0.35);
+      ctx.lineWidth = 2;
+      ctx.strokeRect(24, 24, width - 48, height - 48);
+    } else if (borderStyle === 'double') {
+      ctx.strokeStyle = hexToRgba(safeTextHex, 0.55);
+      ctx.lineWidth = 2;
+      ctx.strokeRect(24, 24, width - 48, height - 48);
+      ctx.strokeRect(34, 34, width - 68, height - 68);
+    } else if (borderStyle === 'editorial') {
+      ctx.strokeStyle = hexToRgba(safeTextHex, 0.65);
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(40, 32);
+      ctx.lineTo(width - 40, 32);
+      ctx.moveTo(40, height - 32);
+      ctx.lineTo(width - 40, height - 32);
+      ctx.stroke();
+    } else if (borderStyle === 'rounded') {
+      ctx.strokeStyle = hexToRgba(safeTextHex, 0.5);
+      ctx.lineWidth = 3;
+      const r = 36;
+      const x = 28;
+      const y = 28;
+      const w = width - 56;
+      const h = height - 56;
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+      ctx.stroke();
     }
-    const start = textarea.selectionStart ?? bio.length;
-    const end = textarea.selectionEnd ?? bio.length;
-    const prefixNewline = start > 0 && bio[start - 1] !== '\n' ? '\n' : '';
-    const next = insertAtTextSelection(bio, start, end, prefixNewline + separator + '\n');
-    setBio(next.value);
-    window.requestAnimationFrame(() => {
-      if (bioTextareaRef.current) {
-        bioTextareaRef.current.focus();
-        bioTextareaRef.current.setSelectionRange(next.cursor, next.cursor);
-      }
-    });
-  };
 
-  const exportTxt = () => {
-    const url = URL.createObjectURL(new Blob([activeOutput], { type: 'text/plain;charset=utf-8' }));
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = 'nameforge-design.txt';
-    anchor.click();
-    URL.revokeObjectURL(url);
-  };
+    const canvasFontFamily = selectedFont.cssFamily.replace(/var\(--nf-font-display\),?\s*/g, '');
+    const drawSize = Math.min(118, Math.max(40, Math.round(fontSize * 1.45)));
+    ctx.font = `700 ${drawSize}px ${canvasFontFamily}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
 
-  const buildCurrentSvg = () =>
-    generateSvgCode(
-      name ? transformedCore : 'NameForge',
-      canvasFontSize,
-      fontOption.family,
-      effect ? effect.id : '',
-      textureId,
-      isTransparentBg,
-      letterSpacing,
-      {
-        prefix: name ? prefix : '',
-        suffix: name ? suffix : '',
-        colors: studioColorConfig,
-        isLightTheme: light,
-      }
-    );
+    if (effectStyle === 'shadow') {
+      ctx.shadowColor = hexToRgba(safeTextHex, 0.35);
+      ctx.shadowBlur = 18;
+      ctx.shadowOffsetY = 8;
+    } else if (effectStyle === 'glow') {
+      ctx.shadowColor = hexToRgba(safeTextHex, 0.72);
+      ctx.shadowBlur = 28;
+    }
 
-  const downloadSvgFile = () => {
-    const svg = buildCurrentSvg();
-    const safeFile = (name || 'nameforge')
-      .trim()
+    const cx = width / 2;
+    const cy = height / 2;
+
+    if (colorMode === 'gradient') {
+      const grad = ctx.createLinearGradient(width * 0.2, 0, width * 0.8, height);
+      grad.addColorStop(0, safeTextHex);
+      grad.addColorStop(1, safeEndHex);
+      ctx.fillStyle = grad;
+      ctx.strokeStyle = grad;
+    } else {
+      ctx.fillStyle = safeTextHex;
+      ctx.strokeStyle = safeTextHex;
+    }
+
+    if (effectStyle === 'outline') {
+      ctx.lineWidth = 2.5;
+      ctx.strokeText(finalOutput, cx, cy, width - 120);
+    } else {
+      ctx.fillText(finalOutput, cx, cy, width - 120);
+    }
+
+    if (effectStyle === 'underline') {
+      const metrics = ctx.measureText(finalOutput);
+      const lineW = Math.min(width - 140, metrics.width);
+      ctx.shadowBlur = 0;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(cx - lineW / 2, cy + drawSize * 0.56);
+      ctx.lineTo(cx + lineW / 2, cy + drawSize * 0.56);
+      ctx.stroke();
+    }
+
+    const link = document.createElement('a');
+    const slug = (rawName.trim() || 'nameforge-design')
       .toLowerCase()
-      .replace(/[^a-z0-9-_]+/gi, '-')
-      .replace(/^-+|-+$/g, '') || 'nameforge';
-    const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `${safeFile}-design.svg`;
-    anchor.click();
-    URL.revokeObjectURL(url);
-    notify(ui.svgDownloaded);
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'nameforge-design';
+    link.download = `${slug}.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
   };
 
-  const tools: [Tool, string, React.ElementType][] = [
-    ['type', t.type, Type],
-    ['nickname', t.nick, Dices],
-    ['symbols', t.symbols, Shapes],
-    ['bio', t.bio, FileText],
-  ];
-
-  const bioCharCount = countBioCaptionCharacters(bio);
-  const bioLineCount = countBioCaptionLines(bio);
-  const bioCategories = ['all', 'personal', 'creator', 'business', 'minimal', 'aesthetic'];
-
-  const previewStageStyle: React.CSSProperties = {
-    backgroundColor: resolvedColors.stageBgColor,
+  const handleCopySvg = async () => {
+    if (!finalOutput) return;
+    const svgFontFamily = escapeXml(selectedFont.cssFamily.replace(/var\(--nf-font-display\),?\s*/g, '').replace(/"/g, ''));
+    const gradDef =
+      colorMode === 'gradient'
+        ? `<defs><linearGradient id="nfGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="${safeTextHex}"/><stop offset="100%" stop-color="${safeEndHex}"/></linearGradient></defs>`
+        : '';
+    const fillAttr = colorMode === 'gradient' ? 'url(#nfGrad)' : safeTextHex;
+    const borderRect =
+      borderStyle === 'thin'
+        ? `<rect x="20" y="20" width="860" height="240" rx="14" fill="none" stroke="${safeTextHex}" stroke-opacity="0.32" stroke-width="1.5"/>`
+        : borderStyle === 'double'
+          ? `<rect x="20" y="20" width="860" height="240" rx="14" fill="none" stroke="${safeTextHex}" stroke-opacity="0.55" stroke-width="2"/><rect x="28" y="28" width="844" height="224" rx="10" fill="none" stroke="${safeTextHex}" stroke-opacity="0.55" stroke-width="2"/>`
+          : borderStyle === 'rounded'
+            ? `<rect x="20" y="20" width="860" height="240" rx="34" fill="none" stroke="${safeTextHex}" stroke-opacity="0.45" stroke-width="2"/>`
+            : borderStyle === 'editorial'
+              ? `<line x1="36" y1="28" x2="864" y2="28" stroke="${safeTextHex}" stroke-opacity="0.65" stroke-width="2"/><line x1="36" y1="252" x2="864" y2="252" stroke="${safeTextHex}" stroke-opacity="0.65" stroke-width="2"/>`
+              : '';
+    const strokeAttr = effectStyle === 'outline' ? `fill="none" stroke="${fillAttr}" stroke-width="2"` : `fill="${fillAttr}"`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 280" width="900" height="280">${gradDef}<rect width="900" height="280" rx="16" fill="${safeBgHex}"/>${borderRect}<text x="50%" y="52%" dominant-baseline="middle" text-anchor="middle" font-family="${svgFontFamily}" font-size="${Math.min(82, fontSize + 8)}" font-weight="700" letter-spacing="${letterSpacing}" ${strokeAttr}>${escapeXml(finalOutput)}</text></svg>`;
+    if (await copyToClipboard(svg)) {
+      showToast(t.svgCopied);
+    }
   };
 
-  const previewContent = tool === 'bio' ? bio : name ? output : '';
-
-  const previewCoreTextStyle: React.CSSProperties =
-    tool === 'bio'
-      ? {
-          color: colorMode === 'custom' ? resolvedColors.primaryTextColor : effect ? '#f8fafc' : light ? '#0f172a' : '#f8fafc',
-        }
-      : {
-          fontFamily: fontOption.family,
-          letterSpacing: `${letterSpacing}px`,
-          textShadow: resolvedColors.textShadowCSS,
-          ...(resolvedColors.usesGradient
-            ? {
-                backgroundImage: `linear-gradient(135deg, ${resolvedColors.gradientStops.join(', ')})`,
-                WebkitBackgroundClip: 'text',
-                backgroundClip: 'text',
-                color: 'transparent',
-                WebkitTextFillColor: 'transparent',
-              }
-            : {
-                color: resolvedColors.primaryTextColor,
-                WebkitTextFillColor: resolvedColors.primaryTextColor,
-              }),
-        };
+  const activeEmojiItems = EMOJI_GROUPS.find((g) => g.id === emojiGroup)?.items || EMOJI_GROUPS[0].items;
 
   return (
-    <section dir={dir} className="nf-page nf-page-layout nf-creative-studio py-7 sm:py-9">
-      <div className="nf-container">
-        <header className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-[var(--nf-border)] pb-5">
-          <div className="nf-studio-title-block min-w-0">
-            <h1
-              className="text-3xl font-bold tracking-tight text-[var(--nf-ink)] sm:text-4xl"
-              style={{ fontFamily: 'var(--nf-font-display)' }}
-            >
-              {t.title}
-            </h1>
-            <p className="mt-1.5 max-w-2xl text-sm text-[var(--nf-muted)] leading-relaxed">{t.subtitle}</p>
+    <div dir={dir} lang={settings.language} className="pb-16 sm:pb-24 pt-6 sm:pt-8 animate-fade-in">
+      <div className="nf-container space-y-8">
+        {/* Focused Name Header */}
+        <header className="nf-surface p-5 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="space-y-1">
+              <h1
+                className="text-2xl sm:text-3xl font-bold text-[var(--nf-ink)] tracking-tight"
+                style={{ fontFamily: 'var(--nf-font-display)' }}
+              >
+                {t.title}
+              </h1>
+              <p className="text-xs sm:text-sm text-[var(--nf-muted)] max-w-2xl">
+                {t.subtitle}
+              </p>
+            </div>
+            {feedback && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--nf-radius-sm)] border border-[var(--nf-success-border)] bg-[var(--nf-success-bg)] text-[var(--nf-success)] text-xs font-semibold"
+              >
+                <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{feedback}</span>
+              </div>
+            )}
           </div>
 
-          <div className="nf-studio-header-actions flex flex-wrap items-center gap-2">
+          <div className="flex flex-col sm:flex-row gap-2.5">
+            <div className="relative flex-1 min-w-0">
+              <label htmlFor="nf-studio-name-input" className="sr-only">
+                {t.nameLabel}
+              </label>
+              <input
+                id="nf-studio-name-input"
+                data-testid="studio-name-input"
+                type="text"
+                dir="auto"
+                value={rawName}
+                onChange={(e) => setRawName(e.target.value)}
+                placeholder={t.namePlaceholder}
+                className="nf-input w-full h-12 px-4 pe-10 text-base sm:text-lg font-semibold"
+              />
+              {rawName && (
+                <button
+                  type="button"
+                  onClick={() => setRawName('')}
+                  aria-label={t.clearBtn}
+                  className="absolute inset-y-0 end-2 my-auto h-8 w-8 rounded-[var(--nf-radius-sm)] inline-flex items-center justify-center text-[var(--nf-subtle)] hover:text-[var(--nf-ink)] hover:bg-[var(--nf-surface-muted)] transition cursor-pointer"
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </button>
+              )}
+            </div>
             <button
               type="button"
-              onClick={() => saveAppSettings({ theme: light ? 'dark' : 'light' })}
-              aria-label={light ? t.dark : t.light}
-              className="nf-btn-secondary inline-flex h-10 w-10 items-center justify-center p-0 cursor-pointer"
+              onClick={handleRandomSample}
+              className="nf-btn-secondary h-12 px-4 text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer whitespace-nowrap"
             >
-              {light ? <Moon size={17} /> : <Sun size={17} />}
+              <Dices className="w-4 h-4 text-[var(--nf-accent-ink)]" aria-hidden="true" />
+              <span>{t.randomBtn}</span>
             </button>
-            <button
-              type="button"
-              onClick={resetStudio}
-              className="nf-btn-secondary inline-flex h-10 items-center gap-2 px-3.5 text-sm cursor-pointer"
-            >
-              <RotateCcw size={15} />
-              <span>{t.reset}</span>
-            </button>
-            <button
-              type="button"
-              onClick={saveDesign}
-              className="nf-btn-primary inline-flex h-10 items-center gap-2 px-4 text-sm cursor-pointer"
-            >
-              <Save size={15} />
-              <span>{t.save}</span>
-            </button>
+          </div>
+
+          {/* 6 One-Click Signature Presets */}
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--nf-subtle)] me-1">
+              {t.presets}
+            </span>
+            {STUDIO_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => applyPreset(preset)}
+                className="px-3 py-1.5 rounded-[var(--nf-radius-sm)] border border-[var(--nf-border)] bg-[var(--nf-surface-muted)] hover:border-[var(--nf-border-strong)] text-xs font-medium text-[var(--nf-ink)] transition cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
+              >
+                <span
+                  aria-hidden="true"
+                  className="w-2.5 h-2.5 rounded-full border border-black/15 shrink-0"
+                  style={{
+                    background:
+                      preset.colorMode === 'gradient'
+                        ? `linear-gradient(135deg, ${preset.textColor}, ${preset.gradientEnd})`
+                        : preset.textColor,
+                  }}
+                />
+                <span>{isFr ? preset.label.fr : preset.label.en}</span>
+              </button>
+            ))}
           </div>
         </header>
 
-        {/* Shared Primary Name Input */}
-        <div className="nf-surface nf-studio-input-card mb-5 p-4 sm:p-5 rounded-[var(--nf-radius-card)]">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <label
-              htmlFor="designer-name"
-              className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] rtl:tracking-normal text-[var(--nf-accent-ink)]"
-            >
-              {t.name}
-            </label>
-            <span className="font-mono text-[11px] tabular-nums text-[var(--nf-subtle)]">
-              {name.length}/80
-            </span>
-          </div>
-          <div className="flex flex-col gap-2.5 sm:flex-row">
-            <div className="relative min-w-0 flex-1">
-              <input
-                id="designer-name"
-                data-testid="unified-name-input"
-                value={name}
-                maxLength={80}
-                onChange={(e) => setName(e.target.value)}
-                placeholder={t.placeholder}
-                className={`nf-input w-full ps-4 ${name ? 'pe-10' : 'pe-4'} py-2.5 text-lg font-semibold`}
-                style={{ fontFamily: 'var(--nf-font-display)' }}
-              />
-              {name && (
-                <button
-                  type="button"
-                  onClick={() => setName('')}
-                  aria-label={ui.clearName}
-                  className="absolute end-2.5 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-[var(--nf-subtle)] hover:bg-[var(--nf-surface-muted)] hover:text-[var(--nf-ink)] cursor-pointer"
-                >
-                  <X size={16} aria-hidden="true" />
-                </button>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                const candidates = SAMPLE_NAMES.filter((sample) => sample !== name);
-                const pool = candidates.length > 0 ? candidates : SAMPLE_NAMES;
-                setName(pool[Math.floor(Math.random() * pool.length)]);
-              }}
-              className="nf-btn-random inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm cursor-pointer"
-            >
-              <Dices size={16} aria-hidden="true" />
-              <span>{t.random}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Transferred Brand Visual Brief from Name Insight */}
-        {activeStudioContext && (
-          <div
-            data-testid="studio-transferred-context"
-            className="nf-surface mb-5 p-4 rounded-[var(--nf-radius-card)] border-s-4 border-s-[var(--nf-accent)]"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--nf-border)] pb-3">
-              <div className="min-w-0">
-                <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--nf-accent-ink)]">
-                  {insightLabels.studioContext.transferredTitle}
-                </p>
-                <p className="mt-0.5 text-xs text-[var(--nf-muted)]">
-                  {[
-                    activeStudioContext.sourceCategoryLabel,
-                    activeStudioContext.visualDirectionLabel ||
-                      (activeStudioContext.archetype ? insightLabels.archetypeLabels[activeStudioContext.archetype] : null),
-                    activeStudioContext.personality?.length
-                      ? activeStudioContext.personality
-                          .map((trait) => insightLabels.personalityLabels[trait])
-                          .join(' · ')
-                      : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setActiveStudioContext(undefined)}
-                aria-label={insightLabels.studioContext.dismiss}
-                className="rounded-lg p-1.5 text-[var(--nf-muted)] hover:bg-[var(--nf-surface-muted)] hover:text-[var(--nf-ink)] cursor-pointer"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-semibold text-[var(--nf-muted)]">
-                  {insightLabels.studioContext.paletteLabel}:
-                </span>
-                {activeStudioContext.palette.map((hex, index) => (
-                  <button
-                    key={`${hex}-${index}`}
-                    type="button"
-                    onClick={() => {
-                      setColorMode('custom');
-                      if (index === 0) setTextColor(normalizeHexColor(hex));
-                      else if (index === 1) {
-                        setSecondaryColor(normalizeHexColor(hex));
-                        setUseGradient(true);
-                      } else if (index === 2) {
-                        setBackgroundColor(normalizeHexColor(hex));
-                        setUseCustomBg(true);
-                      } else {
-                        setAccentColor(normalizeHexColor(hex));
-                      }
-                      void handleCopy(hex, `${hex} · ${t.paletteAppliedNotice}`);
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--nf-border)] bg-[var(--nf-surface-muted)] px-2.5 py-1 text-xs font-mono font-semibold text-[var(--nf-ink)] hover:border-[var(--nf-primary)] cursor-pointer"
-                    title={`${insightLabels.copyHex}: ${hex}`}
-                  >
-                    <span
-                      className="inline-block h-3.5 w-3.5 rounded-sm border border-black/15 dark:border-white/15"
-                      style={{ backgroundColor: hex }}
-                    />
-                    <span>{hex}</span>
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => {
-                    applyPaletteColors(activeStudioContext.palette);
-                    notify(t.paletteAppliedNotice);
-                  }}
-                  className="nf-btn-secondary px-2.5 py-1 text-xs cursor-pointer"
-                >
-                  {t.applyFullPalette}
-                </button>
-              </div>
-
-              {activeStudioContext.slogan && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setBio(activeStudioContext.slogan || '');
-                    selectTool('bio');
-                    notify(insightLabels.studioContext.sloganApplied);
-                  }}
-                  className="nf-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer"
-                >
-                  <FileText size={13} />
-                  <span>{insightLabels.studioContext.applySlogan}</span>
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-
-        <div className="nf-studio-workspace">
-          {/* Left Navigation & Quick Presets */}
-          <aside className="nf-surface nf-studio-tools p-3.5 rounded-[var(--nf-radius-card)]" aria-label={t.tools}>
-            <p className="px-2.5 pb-2 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] rtl:tracking-normal text-[var(--nf-subtle)]">
-              {t.tools}
-            </p>
-            <nav aria-label={t.tools} className="grid grid-cols-2 gap-1.5 md:grid-cols-1">
-              {tools.map(([id, label, Icon]) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => selectTool(id)}
-                  data-testid={`creative-studio-tool-${id}`}
-                  aria-pressed={tool === id}
-                  className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-start text-sm font-semibold transition-colors cursor-pointer ${
-                    tool === id
-                      ? 'nf-btn-primary border-transparent'
-                      : 'text-[var(--nf-muted)] hover:bg-[var(--nf-surface-muted)] hover:text-[var(--nf-ink)]'
-                  }`}
-                >
-                  <Icon size={17} className="shrink-0" />
-                  <span className="truncate">{label}</span>
-                </button>
-              ))}
-            </nav>
-
-            <div className="mt-5 border-t border-[var(--nf-border)] pt-4">
-              <p className="px-1 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] rtl:tracking-normal text-[var(--nf-subtle)]">
-                {t.presetsHeading}
-              </p>
-              <div className="mt-2 grid grid-cols-2 gap-1.5">
-                {PRESETS.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => {
-                      setStyleId(preset.style);
-                      setEffectId(preset.effect);
-                      setPrefix(preset.prefix);
-                      setSuffix(preset.suffix);
-                      selectTool('type');
-                    }}
-                    className="nf-btn-secondary px-2 py-2 text-xs cursor-pointer"
-                  >
-                    {catalogLabels.presets[preset.id]}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </aside>
-
-          {/* Center Canvas & Active Tool Workspace */}
-          <div className="nf-studio-canvas space-y-4">
-            {/* Live Preview Specimen Stage */}
-            <section className="nf-surface nf-studio-preview overflow-hidden rounded-[var(--nf-radius-card)]">
-              <div className="flex items-center justify-between border-b border-[var(--nf-border)] bg-[var(--nf-surface-muted)] px-4 py-2.5">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] rtl:tracking-normal text-[var(--nf-accent-ink)]">
-                  {t.preview}
-                </p>
-                {tool !== 'bio' && effect && (
-                  <span className="font-mono text-[11px] font-medium text-[var(--nf-muted)]">
-                    {getLocalizedVisualEffectName(effect.id, canonicalLanguage, effect.name)}
-                  </span>
-                )}
-              </div>
-
+        {/* Main 2-Column Editorial Studio */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left Sticky Live Preview Stage */}
+          <section className="lg:col-span-6 lg:sticky lg:top-24 space-y-4">
+            <div className="nf-surface p-4 sm:p-5 space-y-4">
               <div
-                data-testid="designer-live-preview"
-                role="region"
-                aria-label={t.preview}
-                aria-live="polite"
-                aria-atomic="true"
-                className="nf-studio-preview-stage flex items-center justify-center break-words p-6 text-center text-3xl font-black sm:p-10 sm:text-5xl"
-                style={previewStageStyle}
+                data-testid="studio-live-preview"
+                className="w-full min-h-[240px] flex items-center justify-center text-center overflow-hidden transition-all duration-150"
+                style={{
+                  backgroundColor: safeBgHex,
+                  padding: `${padding}px 24px`,
+                  ...stageBorderStyle,
+                }}
               >
-                {previewContent ? (
-                  tool === 'bio' ? (
-                    <span className="whitespace-pre-wrap" style={previewCoreTextStyle}>
-                      {bio}
-                    </span>
-                  ) : (
-                    <span
-                      className="whitespace-pre-wrap"
-                      style={{ fontFamily: fontOption.family, letterSpacing: `${letterSpacing}px` }}
-                    >
-                      {prefix && (
-                        <span
-                          data-testid="preview-prefix"
-                          style={{ color: resolvedColors.accentColor }}
-                        >
-                          {prefix}
-                        </span>
-                      )}
-                      <span data-testid="preview-core" style={previewCoreTextStyle}>
-                        {transformedCore}
-                      </span>
-                      {suffix && (
-                        <span
-                          data-testid="preview-suffix"
-                          style={{ color: resolvedColors.accentColor }}
-                        >
-                          {suffix}
-                        </span>
-                      )}
-                    </span>
-                  )
-                ) : (
-                  <span className="text-base font-normal text-[var(--nf-muted)]">{t.empty}</span>
-                )}
+                <div dir="auto" className="max-w-full font-bold select-all" style={stageTextStyle}>
+                  {finalOutput || t.namePlaceholder}
+                </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 border-t border-[var(--nf-border)] p-3.5 sm:flex sm:flex-wrap sm:gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => void handleCopy(activeOutput, undefined, 'main-output')}
-                  className="nf-btn-primary col-span-2 inline-flex sm:flex-1 items-center justify-center gap-2 px-4 py-2.5 text-sm cursor-pointer"
-                >
-                  {copiedKey === 'main-output' ? <Check size={15} /> : <Copy size={15} />}
-                  <span>{copiedKey === 'main-output' ? t.copied : t.copy}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => saveToMyNames(tool === 'bio' ? bio : name || activeOutput, tool === 'bio' ? bioKind : style.id)}
-                  className={`nf-btn-secondary inline-flex items-center justify-center gap-2 px-3.5 py-2.5 text-xs sm:text-sm cursor-pointer ${
-                    savedToMyNamesFlash ? 'border-[var(--nf-primary)] text-[var(--nf-accent-ink)]' : ''
-                  }`}
-                >
-                  {savedToMyNamesFlash ? <Check size={15} /> : <Bookmark size={15} />}
-                  <span className="truncate">{savedToMyNamesFlash ? ui.savedToMyNames : ui.saveToMyNames}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={exportTxt}
-                  className="nf-btn-secondary inline-flex items-center justify-center gap-2 px-3.5 py-2.5 text-xs sm:text-sm cursor-pointer"
-                >
-                  <Download size={15} />
-                  <span>{t.export}</span>
-                </button>
-              </div>
-            </section>
-
-            {/* Unified 2-Tab Typography Inspector: Appearance (Colors + Fonts + Textures) & Export (HD PNG/SVG/TXT/CSS) */}
-            {tool === 'type' && (
-              <section
-                className="nf-surface overflow-hidden rounded-[var(--nf-radius-card)]"
-                aria-label={`${ui.tabAppearance} · ${ui.tabExport}`}
-              >
-                <div
-                  role="tablist"
-                  className="flex items-center border-b border-[var(--nf-border)] bg-[var(--nf-surface-muted)] p-1.5 gap-1.5"
-                >
+              {/* Clean Action Row */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    role="tab"
-                    aria-selected={inspectorTab === 'appearance'}
-                    onClick={() => setInspectorTab('appearance')}
-                    className={`flex-1 inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
-                      inspectorTab === 'appearance'
-                        ? 'bg-[var(--nf-surface)] text-[var(--nf-ink)] shadow-sm border border-[var(--nf-border)]'
-                        : 'text-[var(--nf-muted)] hover:text-[var(--nf-ink)] border border-transparent'
-                    }`}
+                    data-testid="studio-copy-button"
+                    onClick={() => void handleCopyText()}
+                    disabled={!finalOutput}
+                    className="nf-btn-primary px-4 py-2 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45 whitespace-nowrap"
                   >
-                    <Palette size={15} className={inspectorTab === 'appearance' ? 'text-[var(--nf-accent-ink)]' : ''} aria-hidden="true" />
-                    <span>{ui.tabAppearance}</span>
+                    {copiedId === 'main' ? (
+                      <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Copy className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>{copiedId === 'main' ? t.copied : t.copy}</span>
                   </button>
+
                   <button
                     type="button"
-                    role="tab"
-                    aria-selected={inspectorTab === 'export'}
-                    onClick={() => setInspectorTab('export')}
-                    className={`flex-1 inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
-                      inspectorTab === 'export'
-                        ? 'bg-[var(--nf-surface)] text-[var(--nf-ink)] shadow-sm border border-[var(--nf-border)]'
-                        : 'text-[var(--nf-muted)] hover:text-[var(--nf-ink)] border border-transparent'
-                    }`}
+                    data-testid="studio-save-design-button"
+                    onClick={handleSaveDesign}
+                    disabled={!finalOutput}
+                    className="nf-btn-secondary px-3.5 py-2 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45 whitespace-nowrap"
                   >
-                    <Layers size={15} className={inspectorTab === 'export' ? 'text-[var(--nf-accent-ink)]' : ''} aria-hidden="true" />
-                    <span>{ui.tabExport}</span>
+                    <Save className="w-3.5 h-3.5 text-[var(--nf-accent-ink)]" aria-hidden="true" />
+                    <span>{t.saveDesign}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleSaveToMyNames}
+                    disabled={!finalOutput}
+                    className="nf-btn-secondary px-3 py-2 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45 whitespace-nowrap"
+                  >
+                    <Bookmark className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{t.pinMyNames}</span>
                   </button>
                 </div>
 
-                {inspectorTab === 'appearance' && (
-                  <div className="p-4 sm:p-5 space-y-5">
-                    {/* Colors & Palette */}
-                    <div>
-                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    data-testid="studio-expand-button"
+                    onClick={() => {
+                      setExpandedZoom(1.35);
+                      setShowExpanded(true);
+                    }}
+                    disabled={!finalOutput}
+                    className="nf-btn-secondary px-2.5 py-2 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-45 whitespace-nowrap"
+                    title={expandCopy.expand}
+                    aria-label={expandCopy.expand}
+                  >
+                    <Maximize2 className="w-3.5 h-3.5 text-[var(--nf-accent-ink)]" aria-hidden="true" />
+                    <span>{expandCopy.expand}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadPng}
+                    disabled={!finalOutput}
+                    className="nf-btn-secondary px-2.5 py-2 text-xs font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-45 whitespace-nowrap"
+                    title="PNG"
+                  >
+                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{t.exportPng}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopySvg()}
+                    disabled={!finalOutput}
+                    className="nf-btn-secondary px-2.5 py-2 text-xs font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-45 whitespace-nowrap"
+                    title="SVG"
+                  >
+                    <Code className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{t.copySvg}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleReset}
+                    className="p-2 rounded-[var(--nf-radius-sm)] border border-[var(--nf-border)] text-[var(--nf-muted)] hover:text-[var(--nf-ink)] hover:bg-[var(--nf-surface-muted)] transition cursor-pointer"
+                    title={t.reset}
+                    aria-label={t.reset}
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Compact Contrast Readout */}
+              <div className="pt-2 border-t border-[var(--nf-border)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--nf-subtle)]">
+                <div className="inline-flex items-center gap-2">
+                  <span>{t.contrast}</span>
+                  <span className="font-mono text-[var(--nf-ink)] tabular-nums">{contrast.ratio}:1</span>
+                  <span
+                    className={`font-semibold ${
+                      contrast.level === 'low' ? 'text-[var(--nf-danger)]' : 'text-[var(--nf-success)]'
+                    }`}
+                  >
+                    {t.contrastLevels[contrast.level]}
+                  </span>
+                </div>
+                <span className="font-mono text-[11px] tabular-nums">
+                  {splitGraphemes(finalOutput).length} chars
+                </span>
+              </div>
+            </div>
+          </section>
+
+          {/* Right Focused 4-Tab Inspector */}
+          <section className="lg:col-span-6 nf-surface overflow-hidden">
+            <div role="tablist" className="grid grid-cols-4 border-b border-[var(--nf-border)] bg-[var(--nf-surface-muted)]/60">
+              {(
+                [
+                  { id: 'style', icon: Type },
+                  { id: 'colors', icon: Palette },
+                  { id: 'emojis', icon: Sparkles },
+                  { id: 'methods', icon: SlidersHorizontal },
+                ] as const
+              ).map(({ id, icon: Icon }) => {
+                const isActive = activeTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    data-testid={`studio-tab-${id}`}
+                    onClick={() => setActiveTab(id)}
+                    className={`py-3 px-2 text-xs font-semibold inline-flex items-center justify-center gap-1.5 border-b-2 transition cursor-pointer whitespace-nowrap ${
+                      isActive
+                        ? 'border-[var(--nf-primary)] text-[var(--nf-ink)] bg-[var(--nf-surface)]'
+                        : 'border-transparent text-[var(--nf-muted)] hover:text-[var(--nf-ink)]'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>{t.tabs[id]}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="p-5 space-y-6">
+              {/* TAB 1: STYLE (Unicode + Visual Fonts) */}
+              {activeTab === 'style' && (
+                <>
+                  <div className="space-y-3">
+                    <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--nf-subtle)]">
+                      {t.fontTitle}
+                    </h2>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {FONT_OPTIONS.map((font) => {
+                        const active = fontId === font.id;
+                        return (
                           <button
+                            key={font.id}
                             type="button"
-                            aria-pressed={colorMode === 'auto'}
-                            onClick={() => setColorMode('auto')}
-                            className={`px-3 py-1.5 text-xs cursor-pointer ${
-                              colorMode === 'auto' ? 'nf-btn-primary' : 'nf-btn-secondary'
+                            onClick={() => setFontId(font.id)}
+                            className={`p-2.5 rounded-[var(--nf-radius-sm)] border text-center transition cursor-pointer ${
+                              active
+                                ? 'border-[var(--nf-primary)] bg-[var(--nf-primary-soft)] text-[var(--nf-accent-ink)]'
+                                : 'border-[var(--nf-border)] bg-[var(--nf-surface)] text-[var(--nf-ink)] hover:border-[var(--nf-border-strong)]'
                             }`}
                           >
-                            {t.colorModeAuto}
+                            <div className="text-lg font-bold leading-none mb-1" style={{ fontFamily: font.cssFamily }}>
+                              {font.sample}
+                            </div>
+                            <div className="text-[11px] text-[var(--nf-muted)] truncate">{font.label}</div>
                           </button>
-                          <button
-                            type="button"
-                            aria-pressed={colorMode === 'custom'}
-                            onClick={() => setColorMode('custom')}
-                            className={`px-3 py-1.5 text-xs cursor-pointer ${
-                              colorMode === 'custom' ? 'nf-btn-primary' : 'nf-btn-secondary'
-                            }`}
-                          >
-                            {t.colorModeCustom}
-                          </button>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span
-                            className="rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums"
-                            style={
-                              contrastInfo.level === 'low'
-                                ? {
-                                    backgroundColor: 'var(--nf-warning-bg)',
-                                    borderColor: 'var(--nf-warning-border)',
-                                    color: 'var(--nf-warning)',
-                                  }
-                                : {
-                                    backgroundColor: 'var(--nf-success-bg)',
-                                    borderColor: 'var(--nf-success-border)',
-                                    color: 'var(--nf-success)',
-                                  }
-                            }
-                          >
-                            {t.contrastLabel}: {contrastInfo.ratio}:1
-                          </span>
-                          <button
-                            type="button"
-                            onClick={resetColorsToAuto}
-                            className="nf-btn-secondary px-2.5 py-1 text-xs cursor-pointer"
-                          >
-                            {t.resetColors}
-                          </button>
-                        </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="space-y-3 pt-4 border-t border-[var(--nf-border)]">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--nf-subtle)]">
+                        {t.unicodeTitle}
+                      </h2>
+                      <div className="relative w-full sm:w-48">
+                        <Search
+                          className="w-3.5 h-3.5 text-[var(--nf-subtle)] absolute start-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                          aria-hidden="true"
+                        />
+                        <input
+                          type="text"
+                          value={styleSearch}
+                          onChange={(e) => setStyleSearch(e.target.value)}
+                          placeholder={t.searchStyle}
+                          className="nf-input w-full h-8 min-h-0 ps-8 pe-2 text-xs"
+                        />
                       </div>
+                    </div>
 
-                      <div className="grid gap-2.5 sm:grid-cols-2">
-                        <label className="nf-panel flex items-center justify-between gap-2.5 px-3 py-2.5 text-xs font-semibold text-[var(--nf-ink)]">
-                          <span className="truncate">{t.primaryTextColorLabel}</span>
-                          <span className="flex shrink-0 items-center gap-2">
-                            <span className="font-mono text-[11px] whitespace-nowrap text-[var(--nf-muted)]">{textColor}</span>
-                            <input
-                              type="color"
-                              aria-label={t.primaryTextColorLabel}
-                              value={textColor}
-                              onChange={(e) => {
-                                setColorMode('custom');
-                                setTextColor(e.target.value);
-                              }}
-                              className="h-7 w-9 shrink-0 cursor-pointer rounded border border-[var(--nf-border)] bg-transparent p-0"
-                            />
-                          </span>
-                        </label>
-
-                        <label className="nf-panel flex items-center justify-between gap-2.5 px-3 py-2.5 text-xs font-semibold text-[var(--nf-ink)]">
-                          <span className="truncate">{t.secondaryColorLabel}</span>
-                          <span className="flex shrink-0 items-center gap-2">
-                            <span className="font-mono text-[11px] whitespace-nowrap text-[var(--nf-muted)]">{secondaryColor}</span>
-                            <input
-                              type="color"
-                              aria-label={t.secondaryColorLabel}
-                              value={secondaryColor}
-                              onChange={(e) => {
-                                setColorMode('custom');
-                                setSecondaryColor(e.target.value);
-                                setUseGradient(true);
-                              }}
-                              className="h-7 w-9 shrink-0 cursor-pointer rounded border border-[var(--nf-border)] bg-transparent p-0"
-                            />
-                          </span>
-                        </label>
-
-                        <label className="nf-panel flex items-center justify-between gap-2.5 px-3 py-2.5 text-xs font-semibold text-[var(--nf-ink)]">
-                          <span className="truncate">{t.accentColorLabel}</span>
-                          <span className="flex shrink-0 items-center gap-2">
-                            <span className="font-mono text-[11px] whitespace-nowrap text-[var(--nf-muted)]">{accentColor}</span>
-                            <input
-                              type="color"
-                              aria-label={t.accentColorLabel}
-                              value={accentColor}
-                              onChange={(e) => {
-                                setColorMode('custom');
-                                setAccentColor(e.target.value);
-                              }}
-                              className="h-7 w-9 shrink-0 cursor-pointer rounded border border-[var(--nf-border)] bg-transparent p-0"
-                            />
-                          </span>
-                        </label>
-
-                        <label className="nf-panel flex items-center justify-between gap-2.5 px-3 py-2.5 text-xs font-semibold text-[var(--nf-ink)]">
-                          <span className="truncate">{t.backgroundColorLabel}</span>
-                          <span className="flex shrink-0 items-center gap-2">
-                            <span className="font-mono text-[11px] whitespace-nowrap text-[var(--nf-muted)]">{backgroundColor}</span>
-                            <input
-                              type="color"
-                              aria-label={t.backgroundColorLabel}
-                              value={backgroundColor}
-                              onChange={(e) => {
-                                setUseCustomBg(true);
-                                setBackgroundColor(e.target.value);
-                              }}
-                              className="h-7 w-9 shrink-0 cursor-pointer rounded border border-[var(--nf-border)] bg-transparent p-0"
-                            />
-                          </span>
-                        </label>
-                      </div>
-
-                      <div className="mt-3 flex flex-wrap items-center gap-4">
-                        <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--nf-ink)] cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={useGradient}
-                            onChange={(e) => {
-                              setColorMode('custom');
-                              setUseGradient(e.target.checked);
-                            }}
-                            className="h-4 w-4 accent-[var(--nf-primary)]"
-                          />
-                          <span>{t.gradientToggleLabel}</span>
-                        </label>
-                        <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--nf-ink)] cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={useCustomBg}
-                            onChange={(e) => setUseCustomBg(e.target.checked)}
-                            className="h-4 w-4 accent-[var(--nf-primary)]"
-                          />
-                          <span>{t.customBgToggleLabel}</span>
-                        </label>
-                      </div>
-
-                      {contrastInfo.level === 'low' && (
-                        <p
-                          role="note"
-                          className="mt-2.5 text-xs font-medium"
-                          style={{ color: 'var(--nf-warning)' }}
+                    <div className="flex flex-wrap gap-1.5">
+                      {(['all', 'formal', 'creative', 'gothic', 'symbols', 'fun'] as const).map((cat) => (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => setStyleCategory(cat)}
+                          className={`px-2.5 py-1 rounded-[var(--nf-radius-sm)] border text-xs font-medium transition cursor-pointer ${
+                            styleCategory === cat
+                              ? 'border-[var(--nf-primary)] bg-[var(--nf-primary-soft)] text-[var(--nf-accent-ink)]'
+                              : 'border-[var(--nf-border)] text-[var(--nf-muted)] hover:text-[var(--nf-ink)]'
+                          }`}
                         >
-                          {t.contrastLowTip}
-                        </p>
-                      )}
+                          {cat === 'all' ? t.allCategories : t.categories[cat]}
+                        </button>
+                      ))}
+                    </div>
 
-                      <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                        <span className="text-[11px] font-bold uppercase tracking-wider rtl:tracking-normal text-[var(--nf-subtle)] me-1">
-                          {t.palettePresetsLabel}:
-                        </span>
-                        {STUDIO_COLOR_PRESETS.map((preset) => (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[340px] overflow-y-auto pe-1">
+                      <button
+                        type="button"
+                        onClick={() => setUnicodeStyleId('normal')}
+                        className={`p-3 rounded-[var(--nf-radius-sm)] border text-start transition cursor-pointer ${
+                          unicodeStyleId === 'normal'
+                            ? 'border-[var(--nf-primary)] bg-[var(--nf-primary-soft)]'
+                            : 'border-[var(--nf-border)] bg-[var(--nf-surface)] hover:border-[var(--nf-border-strong)]'
+                        }`}
+                      >
+                        <div className="text-[11px] text-[var(--nf-subtle)] mb-0.5">{t.normalStyle}</div>
+                        <div dir="auto" className="text-base font-semibold text-[var(--nf-ink)] truncate">
+                          {rawName.trim() || 'Aurelion'}
+                        </div>
+                      </button>
+
+                      {filteredStyles.map((styleOpt) => {
+                        const active = unicodeStyleId === styleOpt.id;
+                        const preview = styleOpt.transform(rawName.trim() || 'Aurelion');
+                        return (
                           <button
-                            key={preset.id}
+                            key={styleOpt.id}
                             type="button"
-                            onClick={() => {
-                              setColorMode('custom');
-                              setTextColor(preset.textColor);
-                              setSecondaryColor(preset.secondaryColor);
-                              setAccentColor(preset.accentColor);
-                              setBackgroundColor(preset.backgroundColor);
-                              setUseCustomBg(true);
-                              setUseGradient(preset.useGradient);
-                            }}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--nf-border)] bg-[var(--nf-surface-muted)] px-2.5 py-1 text-xs font-semibold text-[var(--nf-ink)] hover:border-[var(--nf-primary)] cursor-pointer"
+                            onClick={() => setUnicodeStyleId(styleOpt.id)}
+                            className={`p-3 rounded-[var(--nf-radius-sm)] border text-start transition cursor-pointer ${
+                              active
+                                ? 'border-[var(--nf-primary)] bg-[var(--nf-primary-soft)]'
+                                : 'border-[var(--nf-border)] bg-[var(--nf-surface)] hover:border-[var(--nf-border-strong)]'
+                            }`}
                           >
-                            <span
-                              className="inline-block h-3 w-3 rounded-sm border border-black/20"
-                              style={{
-                                background: preset.useGradient
-                                  ? `linear-gradient(135deg, ${preset.textColor}, ${preset.secondaryColor})`
-                                  : preset.textColor,
-                              }}
-                            />
-                            <span>{getLocalizedColorPresetName(preset.id, canonicalLanguage, preset.name)}</span>
+                            <div className="text-[11px] text-[var(--nf-subtle)] mb-0.5 truncate">{styleOpt.name}</div>
+                            <div dir="auto" className="text-base text-[var(--nf-ink)] truncate">
+                              {preview}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {filteredStyles.length === 0 && (
+                      <p className="text-xs text-[var(--nf-subtle)] text-center py-4">{t.noStylesFound}</p>
+                    )}
+                  </div>
+                </>
+              )}
+
+              {/* TAB 2: COLORS (Solid/Gradient + Bg + Swatches + Border + Effect) */}
+              {activeTab === 'colors' && (
+                <>
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--nf-subtle)]">
+                        {t.colorMode}
+                      </h2>
+                      <div className="inline-flex border border-[var(--nf-border)] rounded-[var(--nf-radius-sm)] overflow-hidden">
+                        {(['solid', 'gradient'] as const).map((mode) => (
+                          <button
+                            key={mode}
+                            type="button"
+                            onClick={() => setColorMode(mode)}
+                            className={`px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+                              colorMode === mode
+                                ? 'bg-[var(--nf-primary)] text-[var(--nf-primary-ink)]'
+                                : 'bg-[var(--nf-surface)] text-[var(--nf-muted)] hover:text-[var(--nf-ink)]'
+                            }`}
+                          >
+                            {mode === 'solid' ? t.solid : t.gradient}
                           </button>
                         ))}
                       </div>
                     </div>
 
-                    {/* Typography: Font Family, Texture Mask, Size & Spacing */}
-                    <div className="border-t border-[var(--nf-border)] pt-4 grid gap-3 sm:grid-cols-2">
-                      <label className="block text-xs font-semibold text-[var(--nf-muted)]">
-                        {t.fontStackLabel}
-                        <select
-                          value={fontId}
-                          onChange={(e) => setFontId(e.target.value)}
-                          className="nf-input mt-1.5 w-full px-3 text-sm"
-                        >
-                          {FONT_OPTIONS.map((font) => (
-                            <option key={font.id} value={font.id}>
-                              {getLocalizedFontOptionLabel(font.id, canonicalLanguage, font.name)}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-
-                      <label className="block text-xs font-semibold text-[var(--nf-muted)]">
-                        {getStudioLabel(language, 'textureMask')}
-                        <select
-                          value={textureId}
-                          onChange={(e) => setTextureId(e.target.value)}
-                          className="nf-input mt-1.5 w-full px-3 text-sm"
-                        >
-                          {TEXTURE_FILLS.map((tex) => (
-                            <option key={tex.id} value={tex.id}>
-                              {getLocalizedTextureFillName(tex.id, canonicalLanguage, tex.name)}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-
-                      <label className="block text-xs font-semibold text-[var(--nf-muted)]">
-                        {t.outlineSize}: {canvasFontSize}px
-                        <input
-                          type="range"
-                          min={24}
-                          max={84}
-                          value={canvasFontSize}
-                          onChange={(e) => setCanvasFontSize(Number(e.target.value))}
-                          className="mt-2 block w-full accent-[var(--nf-primary)]"
-                        />
-                      </label>
-
-                      <label className="block text-xs font-semibold text-[var(--nf-muted)]">
-                        {t.letterSpacingLabel}: {letterSpacing}px
-                        <input
-                          type="range"
-                          min={0}
-                          max={12}
-                          value={letterSpacing}
-                          onChange={(e) => setLetterSpacing(Number(e.target.value))}
-                          className="mt-2 block w-full accent-[var(--nf-primary)]"
-                        />
-                      </label>
-                    </div>
-                  </div>
-                )}
-
-                {inspectorTab === 'export' && (
-                  <div className="p-4 sm:p-5 space-y-4">
-                    <div className="nf-panel flex min-h-[152px] items-center justify-center overflow-hidden p-3">
-                      <canvas
-                        ref={canvasRef}
-                        className="max-h-44 w-auto object-contain"
-                        aria-label={t.canvasSectionTitle}
-                      />
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--nf-ink)] cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={isTransparentBg}
-                          onChange={(e) => setIsTransparentBg(e.target.checked)}
-                          className="h-4 w-4 accent-[var(--nf-primary)]"
-                        />
-                        <span>{getStudioLabel(language, 'transparentBg')}</span>
-                      </label>
-
-                      <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--nf-muted)]">
-                        <span>{getStudioLabel(language, 'exportQuality')}</span>
-                        <select
-                          value={exportScale}
-                          onChange={(e) => setExportScale(Number(e.target.value))}
-                          className="nf-input ps-3 pe-8 py-1 text-xs"
-                        >
-                          <option value={2}>{catalogLabels.exportScales.scale2x}</option>
-                          <option value={3}>{catalogLabels.exportScales.scale3x}</option>
-                        </select>
-                      </label>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (canvasRef.current) {
-                            downloadCanvasAsPng(canvasRef.current, activeOutput || 'nameforge');
-                          }
-                        }}
-                        className="nf-btn-primary col-span-2 inline-flex items-center justify-center gap-2 px-4 py-2 text-xs cursor-pointer"
-                      >
-                        <Download size={14} />
-                        <span>{getStudioLabel(language, 'exportPng')}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={downloadSvgFile}
-                        className="nf-btn-secondary inline-flex items-center justify-center gap-2 px-3.5 py-2 text-xs cursor-pointer"
-                      >
-                        <Download size={14} />
-                        <span>{ui.downloadSvg}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={exportTxt}
-                        className="nf-btn-secondary inline-flex items-center justify-center gap-2 px-3.5 py-2 text-xs cursor-pointer"
-                      >
-                        <Download size={14} />
-                        <span>{t.export}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleCopy(buildCurrentSvg(), getStudioLabel(language, 'svgCopied'), 'svg-copy')}
-                        className="nf-btn-secondary inline-flex items-center justify-center gap-2 px-3.5 py-2 text-xs cursor-pointer"
-                      >
-                        {copiedKey === 'svg-copy' ? <Check size={14} className="text-[var(--nf-success)]" /> : <Code size={14} />}
-                        <span>{getStudioLabel(language, 'copySvg')}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void handleCopy(
-                            generateCssCode(
-                              canvasFontSize,
-                              fontOption.family,
-                              letterSpacing,
-                              effect ? effect.id : '',
-                              textureId,
-                              studioColorConfig,
-                              light
-                            ),
-                            getStudioLabel(language, 'cssCopied'),
-                            'css-copy'
-                          )
-                        }
-                        className="nf-btn-secondary inline-flex items-center justify-center gap-2 px-3.5 py-2 text-xs cursor-pointer"
-                      >
-                        {copiedKey === 'css-copy' ? <Check size={14} className="text-[var(--nf-success)]" /> : <Code size={14} />}
-                        <span>{getStudioLabel(language, 'copyCss')}</span>
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </section>
-            )}
-
-            {/* Nicknames Generator */}
-            {tool === 'nickname' && (
-              <section className="nf-surface p-4 sm:p-5 rounded-[var(--nf-radius-card)]">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2
-                    className="text-lg font-bold text-[var(--nf-ink)]"
-                    style={{ fontFamily: 'var(--nf-font-display)' }}
-                  >
-                    {t.nick}
-                  </h2>
-                  {name && (
-                    <span className="font-mono text-xs font-medium text-[var(--nf-muted)]">
-                      {usernameValidation.valid
-                        ? `${t.validHandle} (${usernameValidation.length})`
-                        : `${usernameValidation.length} · ${getLocalizedUsernameValidationErrors(usernameValidation.errors, canonicalLanguage).join(', ')}`}
-                    </span>
-                  )}
-                </div>
-
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {(['gaming', 'fantasy', 'minimal', 'elegant'] as UsernameStyle[]).map((v) => (
-                    <button
-                      key={v}
-                      type="button"
-                      aria-pressed={nickStyle === v}
-                      onClick={() => setNickStyle(v)}
-                      className={`rounded-lg border px-3 py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
-                        nickStyle === v
-                          ? 'border-[var(--nf-primary)] bg-[var(--nf-primary-soft)] text-[var(--nf-primary)]'
-                          : 'border-[var(--nf-border)] bg-[var(--nf-surface)] text-[var(--nf-muted)] hover:text-[var(--nf-ink)]'
-                      }`}
-                    >
-                      {catalogLabels.usernameStyles[v]}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <label className="block text-xs font-medium text-[var(--nf-muted)]">
-                    {t.minLength}: {minLen}
-                    <input
-                      type="range"
-                      min={2}
-                      max={10}
-                      value={minLen}
-                      onChange={(e) => {
-                        const val = Number(e.target.value);
-                        setMinLen(val);
-                        if (maxLen < val) setMaxLen(val);
-                      }}
-                      className="mt-1.5 block w-full accent-[var(--nf-primary)]"
-                    />
-                  </label>
-                  <label className="block text-xs font-medium text-[var(--nf-muted)]">
-                    {t.maxLength}: {maxLen}
-                    <input
-                      type="range"
-                      min={6}
-                      max={30}
-                      value={maxLen}
-                      onChange={(e) => {
-                        const val = Number(e.target.value);
-                        setMaxLen(Math.max(val, minLen));
-                      }}
-                      className="mt-1.5 block w-full accent-[var(--nf-primary)]"
-                    />
-                  </label>
-                  <label className="block text-xs font-medium text-[var(--nf-muted)]">
-                    {t.before}
-                    <input
-                      type="text"
-                      value={nickPrefix}
-                      onChange={(e) => setNickPrefix(e.target.value)}
-                      className="nf-input mt-1 w-full px-2.5 text-xs"
-                    />
-                  </label>
-                  <label className="block text-xs font-medium text-[var(--nf-muted)]">
-                    {t.after}
-                    <input
-                      type="text"
-                      value={nickSuffix}
-                      onChange={(e) => setNickSuffix(e.target.value)}
-                      className="nf-input mt-1 w-full px-2.5 text-xs"
-                    />
-                  </label>
-                </div>
-
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setHasGeneratedNicks(true);
-                      setSuggestions(
-                        generateUsernameSuggestions({
-                          baseName: name,
-                          style: nickStyle,
-                          prefix: nickPrefix,
-                          suffix: nickSuffix,
-                          minLength: minLen,
-                          maxLength: maxLen,
-                          quantity: 16,
-                        })
-                      );
-                    }}
-                    className="nf-btn-primary px-4 py-2 text-sm cursor-pointer"
-                  >
-                    {t.generate}
-                  </button>
-                  {suggestions.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => void handleCopy(suggestions.join('\n'), undefined, 'all-nicks')}
-                      className="nf-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-sm cursor-pointer"
-                    >
-                      {copiedKey === 'all-nicks' ? <Check size={14} className="text-[var(--nf-success)]" /> : <Copy size={14} />}
-                      <span>{t.copyAll}</span>
-                    </button>
-                  )}
-                </div>
-
-                <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                  {suggestions.map((suggestion) => (
-                    <div
-                      key={suggestion}
-                      className="nf-panel flex items-center justify-between gap-2 p-3"
-                    >
-                      <span className="truncate font-semibold text-[var(--nf-ink)]">{suggestion}</span>
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => saveToMyNames(suggestion, nickStyle)}
-                          title={ui.saveNickname}
-                          aria-label={`${ui.saveNickname}: ${suggestion}`}
-                          className="nf-btn-secondary p-1.5 text-xs cursor-pointer"
-                        >
-                          <Bookmark size={13} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleCopy(suggestion, undefined, `nick-${suggestion}`)}
-                          aria-label={`${t.copy} ${suggestion}`}
-                          className="nf-btn-secondary p-1.5 text-xs cursor-pointer"
-                        >
-                          {copiedKey === `nick-${suggestion}` ? <Check size={13} className="text-[var(--nf-success)]" /> : <Copy size={13} />}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => applyNick(suggestion)}
-                          className="nf-btn-primary px-3 py-1.5 text-xs cursor-pointer"
-                        >
-                          {t.apply}
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                {suggestions.length === 0 && (
-                  <p className="mt-3 text-sm text-[var(--nf-muted)]">
-                    {hasGeneratedNicks ? t.noResults : ui.nicknameHint}
-                  </p>
-                )}
-              </section>
-            )}
-
-            {/* Bio & Captions Composer */}
-            {tool === 'bio' && (
-              <section className="nf-surface p-4 sm:p-5 rounded-[var(--nf-radius-card)]">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      aria-pressed={bioKind === 'bio'}
-                      onClick={() => setBioKind('bio')}
-                      className={`rounded-lg px-3.5 py-2 text-sm font-semibold cursor-pointer ${
-                        bioKind === 'bio' ? 'nf-btn-primary' : 'nf-btn-secondary'
-                      }`}
-                    >
-                      {t.bioMode}
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={bioKind === 'caption'}
-                      onClick={() => setBioKind('caption')}
-                      className={`rounded-lg px-3.5 py-2 text-sm font-semibold cursor-pointer ${
-                        bioKind === 'caption' ? 'nf-btn-primary' : 'nf-btn-secondary'
-                      }`}
-                    >
-                      {t.captionMode}
-                    </button>
-                  </div>
-
-                  <div className="flex flex-wrap gap-1.5">
-                    {bioCategories.map((cat) => (
-                      <button
-                        key={cat}
-                        type="button"
-                        aria-pressed={bioCategory === cat}
-                        onClick={() => setBioCategory(cat)}
-                        className={`rounded-lg border px-2.5 py-1 text-xs cursor-pointer ${
-                          bioCategory === cat
-                            ? 'border-[var(--nf-primary)] bg-[var(--nf-primary-soft)] text-[var(--nf-primary)]'
-                            : 'border-[var(--nf-border)] text-[var(--nf-muted)]'
-                        }`}
-                      >
-                        {cat === 'all'
-                          ? t.allCategories
-                          : catalogLabels.bioCategories[cat as keyof typeof catalogLabels.bioCategories] ?? cat}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <h2 className="mt-4 text-base font-bold text-[var(--nf-ink)]">{t.templates}</h2>
-                <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                  {templates.map((tpl) => (
-                    <button
-                      key={tpl.id}
-                      type="button"
-                      onClick={() => setBio(applyNameToBioTemplateContent(tpl.content, name || 'NameForge'))}
-                      className="nf-panel p-3 text-start transition-colors hover:border-[var(--nf-primary)] cursor-pointer"
-                    >
-                      <b className="block text-sm text-[var(--nf-ink)]">{tpl.title}</b>
-                      <span className="mt-1 block text-xs text-[var(--nf-muted)]">
-                        {tpl.description}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-
-                <textarea
-                  ref={bioTextareaRef}
-                  value={bio}
-                  onChange={(e) => setBio(e.target.value)}
-                  rows={5}
-                  placeholder={t.write}
-                  className="nf-input mt-3 w-full p-3 text-sm"
-                />
-
-                <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                  <span className="text-xs font-medium text-[var(--nf-subtle)] me-1">
-                    {t.separator}:
-                  </span>
-                  {DECORATIVE_SEPARATORS.map((sep) => (
-                    <button
-                      key={sep}
-                      type="button"
-                      onClick={() => insertSeparatorAtCursor(sep)}
-                      className="nf-btn-secondary px-2.5 py-1 text-xs cursor-pointer"
-                    >
-                      {sep}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs text-[var(--nf-muted)] tabular-nums">
-                    {bioCharCount} {t.characters} · {bioLineCount} {t.lines}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {([
-                      ['TikTok', 80],
-                      ['Instagram', 150],
-                      ['X', 160],
-                      ['YouTube', 1000],
-                    ] as const).map(([platform, limit]) => {
-                      const over = bioCharCount > limit;
-                      return (
-                        <span
-                          key={platform}
-                          className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
-                            over
-                              ? 'border-[var(--nf-danger-border)] bg-[var(--nf-danger-bg)] text-[var(--nf-danger)]'
-                              : bioCharCount > 0
-                                ? 'border-[var(--nf-success-border)] bg-[var(--nf-success-bg)] text-[var(--nf-success)]'
-                                : 'border-[var(--nf-border)] text-[var(--nf-subtle)]'
-                          }`}
-                        >
-                          {platform} {bioCharCount}/{limit}
-                        </span>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => void handleCopy(bio, undefined, 'bio-copy')}
-                    className="nf-btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm cursor-pointer"
-                  >
-                    {copiedKey === 'bio-copy' ? <Check size={14} /> : <Copy size={14} />}
-                    <span>{copiedKey === 'bio-copy' ? t.copied : t.copy}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => saveToMyNames(bio, bioKind)}
-                    disabled={!bio.trim()}
-                    className="nf-btn-secondary inline-flex items-center gap-2 px-3.5 py-2 text-sm cursor-pointer disabled:opacity-50"
-                  >
-                    <Bookmark size={14} />
-                    <span>{ui.saveBio}</span>
-                  </button>
-                  {bio && (
-                    <button
-                      type="button"
-                      onClick={() => setBio('')}
-                      className="nf-btn-secondary inline-flex items-center gap-1.5 px-3 py-2 text-sm cursor-pointer"
-                    >
-                      <X size={14} />
-                      <span>{ui.clearBio}</span>
-                    </button>
-                  )}
-                </div>
-              </section>
-            )}
-          </div>
-
-          {/* Right Settings Sidebar (preserving deterministic QA locator order for Effect select and Prefix/Suffix inputs) */}
-          <aside className="nf-surface nf-studio-settings p-4 rounded-[var(--nf-radius-card)]" aria-label={t.style}>
-            {tool === 'type' && (
-              <>
-                <h2
-                  className="text-lg font-bold text-[var(--nf-ink)]"
-                  style={{ fontFamily: 'var(--nf-font-display)' }}
-                >
-                  {ui.stylesAndFraming}
-                </h2>
-
-                <label className="mt-3 block text-xs font-semibold text-[var(--nf-muted)]">
-                  {t.effect}
-                  <select
-                    value={effectId}
-                    onChange={(e) => setEffectId(e.target.value)}
-                    className="nf-input mt-1.5 w-full px-3 text-sm"
-                  >
-                    <option value="">{t.none}</option>
-                    {VISUAL_EFFECTS.map((v) => (
-                      <option key={v.id} value={v.id}>
-                        {getLocalizedVisualEffectName(v.id, canonicalLanguage, v.name)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <div className="mt-3 grid grid-cols-2 gap-2">
-                  <label className="text-xs font-semibold text-[var(--nf-muted)]">
-                    {t.before}
-                    <input
-                      value={prefix}
-                      onChange={(e) => setPrefix(e.target.value)}
-                      className="nf-input mt-1 w-full px-2.5 text-sm"
-                    />
-                  </label>
-                  <label className="text-xs font-semibold text-[var(--nf-muted)]">
-                    {t.after}
-                    <input
-                      value={suffix}
-                      onChange={(e) => setSuffix(e.target.value)}
-                      className="nf-input mt-1 w-full px-2.5 text-sm"
-                    />
-                  </label>
-                </div>
-
-                <div className="mt-4 flex items-center justify-between gap-2">
-                  <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] rtl:tracking-normal text-[var(--nf-subtle)]">
-                    {t.style} ({visibleBatchStyles.length})
-                  </span>
-                  <button
-                    type="button"
-                    aria-pressed={batchMode}
-                    onClick={() => {
-                      setBatchMode((prev) => {
-                        if (prev) setSelectedBatchIds([]);
-                        return !prev;
-                      });
-                    }}
-                    className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold cursor-pointer ${
-                      batchMode
-                        ? 'border-[var(--nf-primary)] bg-[var(--nf-primary-soft)] text-[var(--nf-accent-ink)]'
-                        : 'border-[var(--nf-border)] bg-[var(--nf-surface)] text-[var(--nf-muted)] hover:text-[var(--nf-ink)]'
-                    }`}
-                  >
-                    <CheckSquare size={12} aria-hidden="true" />
-                    <span>{ui.batchMode}</span>
-                  </button>
-                </div>
-
-                <div className="mt-2 space-y-2">
-                  <div className="nf-input flex items-center gap-2 px-2.5">
-                    <Search size={14} className="shrink-0 text-[var(--nf-subtle)]" aria-hidden="true" />
-                    <input
-                      type="text"
-                      value={batchQuery}
-                      onChange={(e) => setBatchQuery(e.target.value)}
-                      placeholder={ui.filterStylesPlaceholder}
-                      aria-label={getStudioLabel(language, 'styleSearchLabel')}
-                      className="min-w-0 flex-1 bg-transparent py-1.5 text-xs text-[var(--nf-ink)] outline-none placeholder:text-[var(--nf-subtle)]"
-                    />
-                    {batchQuery && (
-                      <button
-                        type="button"
-                        onClick={() => setBatchQuery('')}
-                        aria-label={getStudioLabel(language, 'clearInput')}
-                        className="shrink-0 rounded p-0.5 text-[var(--nf-subtle)] hover:text-[var(--nf-ink)] cursor-pointer"
-                      >
-                        <X size={13} aria-hidden="true" />
-                      </button>
-                    )}
-                  </div>
-
-                  <select
-                    value={batchCategory}
-                    onChange={(e) => setBatchCategory(e.target.value as UnicodeStyleFilterCategory)}
-                    aria-label={getStudioLabel(language, 'filterCategory')}
-                    className="nf-input w-full px-2.5 py-1.5 text-xs font-semibold"
-                  >
-                    <option value="all">{getStudioLabel(language, 'allCategories')}</option>
-                    <option value="formal">{catalogLabels.unicodeCategories.formal}</option>
-                    <option value="creative">{catalogLabels.unicodeCategories.creative}</option>
-                    <option value="gothic">{catalogLabels.unicodeCategories.gothic}</option>
-                    <option value="symbols">{catalogLabels.unicodeCategories.symbols}</option>
-                    <option value="fun">{catalogLabels.unicodeCategories.fun}</option>
-                  </select>
-                </div>
-
-                {batchMode && selectedBatchIds.length > 0 && (
-                  <div className="mt-2 flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const joined = UNICODE_STYLES.filter((s) => selectedBatchIds.includes(s.id))
-                          .map((s) => `${prefix}${s.transform(name || 'NameForge')}${suffix}`)
-                          .join('\n');
-                        void handleCopy(joined, undefined, 'batch-copy');
-                      }}
-                      className="nf-btn-primary flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-[11px] cursor-pointer"
-                    >
-                      <Copy size={12} />
-                      <span>
-                        {getStudioLabel(language, 'copySelected')} ({selectedBatchIds.length})
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedBatchIds([])}
-                      className="nf-btn-secondary px-2 py-1.5 text-[11px] cursor-pointer"
-                    >
-                      {getStudioLabel(language, 'clearSelection')}
-                    </button>
-                  </div>
-                )}
-
-                <div className="mt-2.5 max-h-[380px] space-y-1.5 overflow-y-auto pe-1">
-                  {visibleBatchStyles.map((v) => {
-                    const localizedStyleName = getLocalizedUnicodeStyleName(v.id, canonicalLanguage, v.name);
-                    const transformed = prefix + v.transform(name || 'NameForge') + suffix;
-                    const isSelected = styleId === v.id;
-                    const isChecked = selectedBatchIds.includes(v.id);
-                    const copyKey = `style-${v.id}`;
-                    return (
-                      <div
-                        key={v.id}
-                        className={`flex items-center gap-1.5 rounded-lg border p-2 transition-colors ${
-                          isSelected
-                            ? 'border-[var(--nf-primary)] bg-[var(--nf-primary-soft)] text-[var(--nf-ink)]'
-                            : 'border-[var(--nf-border)] bg-[var(--nf-surface)] text-[var(--nf-ink)] hover:border-[var(--nf-primary)]'
-                        }`}
-                      >
-                        {batchMode && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <label className="space-y-1.5 text-xs">
+                        <span className="font-medium text-[var(--nf-muted)]">{t.textColor}</span>
+                        <div className="flex items-center gap-2">
                           <input
-                            type="checkbox"
-                            checked={isChecked}
-                            onChange={() => toggleBatchSelect(v.id)}
-                            aria-label={localizedStyleName}
-                            className="h-4 w-4 shrink-0 accent-[var(--nf-primary)] cursor-pointer"
+                            type="color"
+                            value={safeTextHex}
+                            onChange={(e) => setTextColor(e.target.value)}
+                            className="w-9 h-9 rounded-[var(--nf-radius-sm)] border border-[var(--nf-border)] bg-transparent cursor-pointer shrink-0"
                           />
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setStyleId(v.id)}
-                          aria-pressed={isSelected}
-                          className="min-w-0 flex-1 text-start cursor-pointer"
-                        >
-                          <b className="block truncate text-xs font-semibold">{localizedStyleName}</b>
-                          <span className="mt-0.5 block truncate text-xs text-[var(--nf-muted)]">
-                            {transformed}
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleCopy(transformed, undefined, copyKey)}
-                          aria-label={`${t.copy}: ${localizedStyleName}`}
-                          title={`${t.copy}: ${localizedStyleName}`}
-                          className="shrink-0 rounded-md p-1.5 text-[var(--nf-subtle)] hover:bg-[var(--nf-surface-muted)] hover:text-[var(--nf-ink)] cursor-pointer"
-                        >
-                          {copiedKey === copyKey ? (
-                            <Check size={13} className="text-[var(--nf-success)]" />
-                          ) : (
-                            <Copy size={13} />
-                          )}
-                        </button>
-                      </div>
-                    );
-                  })}
-                  {visibleBatchStyles.length === 0 && (
-                    <p className="py-4 text-center text-xs text-[var(--nf-muted)]">{ui.noStylesMatch}</p>
-                  )}
-                </div>
-              </>
-            )}
+                          <input
+                            type="text"
+                            value={textColor}
+                            onChange={(e) => setTextColor(e.target.value)}
+                            onBlur={() => {
+                              if (!isValidHexColor(textColor)) setTextColor(safeTextHex);
+                            }}
+                            className="nf-input w-full h-9 min-h-0 px-2 font-mono text-xs"
+                          />
+                        </div>
+                      </label>
 
-            {tool === 'symbols' && (
-              <>
-                <h2
-                  className="text-lg font-bold text-[var(--nf-ink)]"
-                  style={{ fontFamily: 'var(--nf-font-display)' }}
-                >
-                  {t.symbols}
-                </h2>
-                <div className="nf-input mt-3 flex items-center gap-2 px-3">
-                  <Search size={15} className="shrink-0 text-[var(--nf-subtle)]" />
-                  <input
-                    aria-label={t.search}
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder={t.search}
-                    className="min-w-0 flex-1 bg-transparent py-2 text-sm text-[var(--nf-ink)] outline-none placeholder:text-[var(--nf-subtle)]"
-                  />
-                  {query && (
-                    <button
-                      type="button"
-                      onClick={() => setQuery('')}
-                      aria-label={getStudioLabel(language, 'clearInput')}
-                      className="shrink-0 p-1 rounded-md text-[var(--nf-subtle)] hover:text-[var(--nf-ink)] cursor-pointer"
-                    >
-                      <X size={14} aria-hidden="true" />
-                    </button>
-                  )}
-                </div>
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  aria-label={t.category}
-                  className="nf-input mt-2 w-full px-3 text-sm"
-                >
-                  <option value="all">{t.allCategories}</option>
-                  {SYMBOL_CATEGORIES.map((v) => (
-                    <option key={v} value={v}>
-                      {getLocalizedSymbolCategoryLabel(v, canonicalLanguage)}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  aria-pressed={favoritesOnly}
-                  onClick={() => setFavoritesOnly((v) => !v)}
-                  className={`mt-2 inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold cursor-pointer ${
-                    favoritesOnly
-                      ? 'border-[var(--nf-warning-border)] bg-[var(--nf-warning-bg)] text-[var(--nf-warning)]'
-                      : 'border-[var(--nf-border)] bg-[var(--nf-surface)] text-[var(--nf-muted)] hover:text-[var(--nf-ink)]'
-                  }`}
-                >
-                  <Star size={14} />
-                  <span>
-                    {t.favorites} ({favorites.length})
-                  </span>
-                </button>
-                <div className="mt-3 grid max-h-[420px] grid-cols-2 gap-2 overflow-y-auto">
-                  {symbols.map((v) => {
-                    const isFav = favorites.includes(v.id);
-                    const symCopyKey = `sym-${v.id}`;
-                    return (
-                      <div
-                        key={v.id}
-                        className="nf-panel flex min-w-0 items-center gap-0.5 p-1"
-                      >
+                      {colorMode === 'gradient' && (
+                        <label className="space-y-1.5 text-xs">
+                          <span className="font-medium text-[var(--nf-muted)]">{t.gradientEnd}</span>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="color"
+                              value={safeEndHex}
+                              onChange={(e) => setGradientEnd(e.target.value)}
+                              className="w-9 h-9 rounded-[var(--nf-radius-sm)] border border-[var(--nf-border)] bg-transparent cursor-pointer shrink-0"
+                            />
+                            <input
+                              type="text"
+                              value={gradientEnd}
+                              onChange={(e) => setGradientEnd(e.target.value)}
+                              onBlur={() => {
+                                if (!isValidHexColor(gradientEnd)) setGradientEnd(safeEndHex);
+                              }}
+                              className="nf-input w-full h-9 min-h-0 px-2 font-mono text-xs"
+                            />
+                          </div>
+                        </label>
+                      )}
+
+                      <label className="space-y-1.5 text-xs">
+                        <span className="font-medium text-[var(--nf-muted)]">{t.bgColor}</span>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="color"
+                            value={safeBgHex}
+                            onChange={(e) => setBgColor(e.target.value)}
+                            className="w-9 h-9 rounded-[var(--nf-radius-sm)] border border-[var(--nf-border)] bg-transparent cursor-pointer shrink-0"
+                          />
+                          <input
+                            type="text"
+                            value={bgColor}
+                            onChange={(e) => setBgColor(e.target.value)}
+                            onBlur={() => {
+                              if (!isValidHexColor(bgColor)) setBgColor(safeBgHex);
+                            }}
+                            className="nf-input w-full h-9 min-h-0 px-2 font-mono text-xs"
+                          />
+                        </div>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3 pt-4 border-t border-[var(--nf-border)]">
+                    <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--nf-subtle)]">
+                      {t.palettes}
+                    </h2>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {COLOR_SWATCHES.map((sw) => (
                         <button
+                          key={sw.id}
                           type="button"
-                          title={`${t.appendSymbol}: ${v.label}`}
-                          onClick={() => setSuffix((s) => s + v.value)}
-                          className="min-w-0 flex-1 rounded-lg py-1.5 px-1 text-center text-lg text-[var(--nf-ink)] hover:bg-[var(--nf-primary-soft)] cursor-pointer"
+                          onClick={() => {
+                            setColorMode(sw.colorMode);
+                            setTextColor(sw.textColor);
+                            setGradientEnd(sw.gradientEnd);
+                            setBgColor(sw.bgColor);
+                          }}
+                          className="p-2 rounded-[var(--nf-radius-sm)] border border-[var(--nf-border)] hover:border-[var(--nf-border-strong)] transition cursor-pointer text-start space-y-1.5"
+                          style={{ backgroundColor: sw.bgColor }}
                         >
-                          {v.value}
+                          <div
+                            className="h-3 rounded-[2px]"
+                            style={{
+                              background:
+                                sw.colorMode === 'gradient'
+                                  ? `linear-gradient(90deg, ${sw.textColor}, ${sw.gradientEnd})`
+                                  : sw.textColor,
+                            }}
+                          />
+                          <div className="text-[11px] font-semibold truncate" style={{ color: sw.textColor }}>
+                            {sw.label}
+                          </div>
                         </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-3 pt-4 border-t border-[var(--nf-border)]">
+                    <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--nf-subtle)]">
+                      {t.frameStyle}
+                    </h2>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(['none', 'thin', 'double', 'editorial', 'rounded'] as const).map((frame) => (
                         <button
+                          key={frame}
                           type="button"
-                          aria-label={`${ui.copySymbol}: ${v.label}`}
-                          title={ui.copySymbol}
-                          onClick={() => void handleCopy(v.value, undefined, symCopyKey)}
-                          className="rounded-lg p-1 text-[var(--nf-subtle)] hover:text-[var(--nf-ink)] cursor-pointer"
-                        >
-                          {copiedKey === symCopyKey ? (
-                            <Check size={13} className="text-[var(--nf-success)]" />
-                          ) : (
-                            <Copy size={13} />
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={isFav ? t.unfavorite : t.favorite}
-                          aria-pressed={isFav}
-                          onClick={() => toggleFavorite(v.id)}
-                          className={`rounded-lg p-1 cursor-pointer ${
-                            isFav
-                              ? 'text-[var(--nf-warning)]'
-                              : 'text-[var(--nf-subtle)] hover:text-[var(--nf-warning)]'
+                          onClick={() => setBorderStyle(frame)}
+                          className={`px-3 py-1.5 rounded-[var(--nf-radius-sm)] border text-xs font-medium transition cursor-pointer ${
+                            borderStyle === frame
+                              ? 'border-[var(--nf-primary)] bg-[var(--nf-primary-soft)] text-[var(--nf-accent-ink)]'
+                              : 'border-[var(--nf-border)] text-[var(--nf-muted)] hover:text-[var(--nf-ink)]'
                           }`}
                         >
-                          <Star size={13} fill={isFav ? 'currentColor' : 'none'} />
+                          {t.frames[frame]}
                         </button>
-                      </div>
-                    );
-                  })}
-                </div>
-                <p className="mt-2 font-mono text-xs text-[var(--nf-muted)] tabular-nums">
-                  {symbols.length} {t.symbolCount}
-                </p>
-                {symbols.length === 0 && (
-                  <p className="mt-3 text-sm text-[var(--nf-muted)]">{t.noSymbols}</p>
-                )}
-              </>
-            )}
-
-            {tool === 'nickname' && (
-              <p className="text-sm leading-relaxed text-[var(--nf-muted)]">{t.nicknameHelp}</p>
-            )}
-
-            {tool === 'bio' && (
-              <p className="text-sm leading-relaxed text-[var(--nf-muted)]">{t.bioHelp}</p>
-            )}
-
-            <div className="mt-5 border-t border-[var(--nf-border)] pt-4">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] rtl:tracking-normal text-[var(--nf-subtle)] tabular-nums">
-                  {t.saved} ({saved.length}/{MAX_STUDIO_DESIGNS})
-                </h3>
-                {saved.length > 0 && !confirmClearDesigns && (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmClearDesigns(true)}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--nf-danger)] hover:underline cursor-pointer"
-                  >
-                    <Trash2 size={12} />
-                    <span>{ui.clearDesigns}</span>
-                  </button>
-                )}
-              </div>
-
-              {confirmClearDesigns && (
-                <div className="mt-2 rounded-lg border border-[var(--nf-danger-border)] bg-[var(--nf-danger-bg)] p-2.5 space-y-2">
-                  <p className="text-xs font-semibold text-[var(--nf-danger)]">{ui.confirmClearDesigns}</p>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSaved([]);
-                        setDesignSearch('');
-                        setConfirmClearDesigns(false);
-                      }}
-                      className="rounded-md bg-[#b42338] px-2.5 py-1 text-xs font-bold text-white cursor-pointer"
-                    >
-                      {ui.clearDesigns}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmClearDesigns(false)}
-                      className="nf-btn-secondary px-2.5 py-1 text-xs cursor-pointer"
-                    >
-                      {ui.cancel}
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {saved.length > 6 && (
-                <div className="nf-input mt-2 flex items-center gap-2 px-2.5">
-                  <Search size={13} className="shrink-0 text-[var(--nf-subtle)]" aria-hidden="true" />
-                  <input
-                    type="text"
-                    value={designSearch}
-                    onChange={(e) => setDesignSearch(e.target.value)}
-                    placeholder={ui.searchDesignsPlaceholder}
-                    aria-label={ui.searchDesignsPlaceholder}
-                    className="min-w-0 flex-1 bg-transparent py-1 text-xs text-[var(--nf-ink)] outline-none placeholder:text-[var(--nf-subtle)]"
-                  />
-                  {designSearch && (
-                    <button
-                      type="button"
-                      onClick={() => setDesignSearch('')}
-                      aria-label={ui.clearName}
-                      className="shrink-0 rounded p-0.5 text-[var(--nf-subtle)] hover:text-[var(--nf-ink)] cursor-pointer"
-                    >
-                      <X size={12} aria-hidden="true" />
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {saved.length === 0 ? (
-                <p className="mt-2 text-xs text-[var(--nf-muted)]">{t.noSaved}</p>
-              ) : (
-                <div className="mt-2 max-h-[340px] space-y-2 overflow-y-auto pe-0.5">
-                  {(showAllSavedDesigns || designSearch.trim()
-                    ? filteredSavedDesigns.slice(0, 200)
-                    : filteredSavedDesigns.slice(0, 6)
-                  ).map((v) => (
-                    <div
-                      key={v.id}
-                      className="nf-panel flex items-center gap-2 p-2"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => restoreDesign(v)}
-                        title={t.restore}
-                        className="min-w-0 flex-1 truncate text-start text-xs font-medium text-[var(--nf-ink)] cursor-pointer"
-                      >
-                        {v.output || v.name}
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={t.deleteDesign}
-                        onClick={() => setSaved((s) => s.filter((x) => x.id !== v.id))}
-                        className="shrink-0 rounded p-1 text-[var(--nf-subtle)] hover:text-[var(--nf-danger)] cursor-pointer"
-                      >
-                        <X size={14} />
-                      </button>
+                      ))}
                     </div>
-                  ))}
-                  {filteredSavedDesigns.length === 0 && designSearch.trim() && (
-                    <p className="py-2 text-center text-xs text-[var(--nf-muted)]">{ui.noStylesMatch}</p>
-                  )}
-                  {!designSearch.trim() && saved.length > 6 && (
-                    <button
-                      type="button"
-                      onClick={() => setShowAllSavedDesigns((v) => !v)}
-                      className="w-full rounded-lg border border-[var(--nf-border)] py-1.5 text-xs font-semibold text-[var(--nf-accent-ink)] hover:bg-[var(--nf-surface-muted)] cursor-pointer"
-                    >
-                      {showAllSavedDesigns ? ui.showFewerDesigns : `${ui.showAllDesigns} (${saved.length})`}
-                    </button>
-                  )}
-                </div>
+                  </div>
+
+                  <div className="space-y-3 pt-4 border-t border-[var(--nf-border)]">
+                    <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--nf-subtle)]">
+                      {t.effectStyle}
+                    </h2>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(['none', 'shadow', 'glow', 'outline', 'underline'] as const).map((eff) => (
+                        <button
+                          key={eff}
+                          type="button"
+                          onClick={() => setEffectStyle(eff)}
+                          className={`px-3 py-1.5 rounded-[var(--nf-radius-sm)] border text-xs font-medium transition cursor-pointer ${
+                            effectStyle === eff
+                              ? 'border-[var(--nf-primary)] bg-[var(--nf-primary-soft)] text-[var(--nf-accent-ink)]'
+                              : 'border-[var(--nf-border)] text-[var(--nf-muted)] hover:text-[var(--nf-ink)]'
+                          }`}
+                        >
+                          {t.effects[eff]}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </>
               )}
 
-              <button
-                type="button"
-                onClick={() => onNavigate('my-names')}
-                className="nf-btn-secondary mt-3 inline-flex w-full items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold cursor-pointer"
-              >
-                <Bookmark size={13} />
-                <span>{ui.openMyNames}</span>
-                <ArrowUpRight size={13} className="rtl:-scale-x-100" />
-              </button>
+              {/* TAB 3: EMOJIS & FRAMES */}
+              {activeTab === 'emojis' && (
+                <>
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--nf-subtle)]">
+                        {t.targetMode}
+                      </h2>
+                      <div className="inline-flex border border-[var(--nf-border)] rounded-[var(--nf-radius-sm)] overflow-hidden">
+                        {(['left', 'both', 'right'] as const).map((pos) => (
+                          <button
+                            key={pos}
+                            type="button"
+                            onClick={() => setEmojiTarget(pos)}
+                            className={`px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+                              emojiTarget === pos
+                                ? 'bg-[var(--nf-primary)] text-[var(--nf-primary-ink)]'
+                                : 'bg-[var(--nf-surface)] text-[var(--nf-muted)] hover:text-[var(--nf-ink)]'
+                            }`}
+                          >
+                            {t.targets[pos]}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      {EMOJI_GROUPS.map((group) => (
+                        <button
+                          key={group.id}
+                          type="button"
+                          onClick={() => setEmojiGroup(group.id)}
+                          className={`px-2.5 py-1 rounded-[var(--nf-radius-sm)] border text-xs font-medium transition cursor-pointer ${
+                            emojiGroup === group.id
+                              ? 'border-[var(--nf-primary)] bg-[var(--nf-primary-soft)] text-[var(--nf-accent-ink)]'
+                              : 'border-[var(--nf-border)] text-[var(--nf-muted)] hover:text-[var(--nf-ink)]'
+                          }`}
+                        >
+                          {isFr ? group.label.fr : group.label.en}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="grid grid-cols-6 gap-2">
+                      {activeEmojiItems.map((sym, idx) => (
+                        <button
+                          key={`${emojiGroup}-${idx}`}
+                          type="button"
+                          onClick={() => handleEmojiClick(sym)}
+                          className="h-11 rounded-[var(--nf-radius-sm)] border border-[var(--nf-border)] bg-[var(--nf-surface)] hover:border-[var(--nf-primary)] hover:bg-[var(--nf-surface-muted)] text-lg inline-flex items-center justify-center transition cursor-pointer"
+                        >
+                          {sym}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-3 pt-4 border-t border-[var(--nf-border)]">
+                    <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--nf-subtle)]">
+                      {t.quickFrames}
+                    </h2>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {SYMMETRIC_FRAMES.map((frame) => {
+                        const active = prefix === frame.prefix && suffix === frame.suffix;
+                        return (
+                          <button
+                            key={frame.id}
+                            type="button"
+                            onClick={() => {
+                              setPrefix(frame.prefix);
+                              setSuffix(frame.suffix);
+                            }}
+                            className={`px-2.5 py-2 rounded-[var(--nf-radius-sm)] border text-xs font-medium transition cursor-pointer truncate ${
+                              active
+                                ? 'border-[var(--nf-primary)] bg-[var(--nf-primary-soft)] text-[var(--nf-accent-ink)]'
+                                : 'border-[var(--nf-border)] bg-[var(--nf-surface)] text-[var(--nf-ink)] hover:border-[var(--nf-border-strong)]'
+                            }`}
+                          >
+                            {frame.id === 'none' ? t.frames.none : `${frame.prefix} Abc ${frame.suffix}`}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-4 border-t border-[var(--nf-border)]">
+                    <div className="space-y-1.5">
+                      <label htmlFor="nf-prefix-input" className="text-xs font-medium text-[var(--nf-muted)]">
+                        {t.manualPrefix}
+                      </label>
+                      <div className="relative">
+                        <input
+                          id="nf-prefix-input"
+                          type="text"
+                          value={prefix}
+                          onChange={(e) => setPrefix(e.target.value)}
+                          className="nf-input w-full h-9 min-h-0 px-3 pe-8 text-xs"
+                        />
+                        {prefix && (
+                          <button
+                            type="button"
+                            onClick={() => setPrefix('')}
+                            aria-label={t.clearPrefix}
+                            className="absolute inset-y-0 end-1.5 my-auto h-6 w-6 inline-flex items-center justify-center text-[var(--nf-subtle)] hover:text-[var(--nf-ink)] cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label htmlFor="nf-suffix-input" className="text-xs font-medium text-[var(--nf-muted)]">
+                        {t.manualSuffix}
+                      </label>
+                      <div className="relative">
+                        <input
+                          id="nf-suffix-input"
+                          type="text"
+                          value={suffix}
+                          onChange={(e) => setSuffix(e.target.value)}
+                          className="nf-input w-full h-9 min-h-0 px-3 pe-8 text-xs"
+                        />
+                        {suffix && (
+                          <button
+                            type="button"
+                            onClick={() => setSuffix('')}
+                            aria-label={t.clearSuffix}
+                            className="absolute inset-y-0 end-1.5 my-auto h-6 w-6 inline-flex items-center justify-center text-[var(--nf-subtle)] hover:text-[var(--nf-ink)] cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* TAB 4: METHODS (Casing, Separators, Sliders) */}
+              {activeTab === 'methods' && (
+                <>
+                  <div className="space-y-3">
+                    <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--nf-subtle)]">
+                      {t.caseTitle}
+                    </h2>
+                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+                      {(['normal', 'upper', 'lower', 'title', 'alternating', 'reverse'] as const).map((mode) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          onClick={() => setCaseMode(mode)}
+                          className={`px-2 py-2 rounded-[var(--nf-radius-sm)] border text-xs font-semibold transition cursor-pointer ${
+                            caseMode === mode
+                              ? 'border-[var(--nf-primary)] bg-[var(--nf-primary-soft)] text-[var(--nf-accent-ink)]'
+                              : 'border-[var(--nf-border)] text-[var(--nf-muted)] hover:text-[var(--nf-ink)]'
+                          }`}
+                        >
+                          {t.cases[mode]}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-3 pt-4 border-t border-[var(--nf-border)]">
+                    <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--nf-subtle)]">
+                      {t.separatorTitle}
+                    </h2>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(['none', 'space', 'double', 'dot', 'bullet', 'dash', 'underscore'] as const).map((sep) => (
+                        <button
+                          key={sep}
+                          type="button"
+                          onClick={() => setSeparator(sep)}
+                          className={`px-3 py-1.5 rounded-[var(--nf-radius-sm)] border text-xs font-semibold transition cursor-pointer min-w-[44px] ${
+                            separator === sep
+                              ? 'border-[var(--nf-primary)] bg-[var(--nf-primary-soft)] text-[var(--nf-accent-ink)]'
+                              : 'border-[var(--nf-border)] text-[var(--nf-muted)] hover:text-[var(--nf-ink)]'
+                          }`}
+                        >
+                          {t.separators[sep]}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-5 pt-4 border-t border-[var(--nf-border)]">
+                    <label className="block space-y-2">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-medium text-[var(--nf-muted)]">{t.fontSize}</span>
+                        <span className="font-mono text-[var(--nf-ink)] tabular-nums">{fontSize}px</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={24}
+                        max={88}
+                        value={fontSize}
+                        onChange={(e) => setFontSize(Number(e.target.value))}
+                        className="w-full accent-[var(--nf-primary)] cursor-pointer"
+                      />
+                    </label>
+
+                    <label className="block space-y-2">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-medium text-[var(--nf-muted)]">{t.letterSpacing}</span>
+                        <span className="font-mono text-[var(--nf-ink)] tabular-nums">{letterSpacing}px</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={-2}
+                        max={16}
+                        value={letterSpacing}
+                        onChange={(e) => setLetterSpacing(Number(e.target.value))}
+                        className="w-full accent-[var(--nf-primary)] cursor-pointer"
+                      />
+                    </label>
+
+                    <label className="block space-y-2">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-medium text-[var(--nf-muted)]">{t.padding}</span>
+                        <span className="font-mono text-[var(--nf-ink)] tabular-nums">{padding}px</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={20}
+                        max={72}
+                        value={padding}
+                        onChange={(e) => setPadding(Number(e.target.value))}
+                        className="w-full accent-[var(--nf-primary)] cursor-pointer"
+                      />
+                    </label>
+                  </div>
+                </>
+              )}
             </div>
-          </aside>
+          </section>
         </div>
 
-        {notice && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-[var(--nf-radius-card)] border border-[var(--nf-border-strong)] bg-[var(--nf-ink)] px-4 py-2 text-sm font-semibold text-[var(--nf-page-bg)] shadow-xl max-w-[92vw]"
-          >
-            <span className="truncate">{notice}</span>
-            {showMyNamesLinkInNotice && (
-              <button
-                type="button"
-                onClick={() => {
-                  setNotice('');
-                  setShowMyNamesLinkInNotice(false);
-                  onNavigate('my-names');
-                }}
-                className="shrink-0 underline underline-offset-2 text-xs font-bold opacity-95 hover:opacity-100 cursor-pointer"
-              >
-                {ui.openMyNames}
-              </button>
-            )}
+        {/* Saved Name Designs Shelf */}
+        <section data-testid="studio-saved-shelf" className="pt-8 border-t border-[var(--nf-border)] space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2
+              className="text-lg sm:text-xl font-bold text-[var(--nf-ink)]"
+              style={{ fontFamily: 'var(--nf-font-display)' }}
+            >
+              {t.savedSectionTitle}{' '}
+              <span className="font-mono text-sm font-normal text-[var(--nf-subtle)] tabular-nums">
+                ({savedDesigns.length})
+              </span>
+            </h2>
           </div>
-        )}
+
+          {savedDesigns.length === 0 ? (
+            <div className="nf-surface p-6 text-center text-xs sm:text-sm text-[var(--nf-muted)]">
+              {t.savedEmpty}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {savedDesigns.map((design) => {
+                const miniFont = FONT_OPTIONS.find((f) => f.id === design.fontId)?.cssFamily || FONT_OPTIONS[0].cssFamily;
+                const miniBorder =
+                  design.borderStyle === 'none'
+                    ? '1px solid transparent'
+                    : design.borderStyle === 'double'
+                      ? `3px double ${hexToRgba(design.textColor, 0.55)}`
+                      : `1px solid ${hexToRgba(design.textColor, 0.35)}`;
+                const miniTextStyle: React.CSSProperties =
+                  design.colorMode === 'gradient'
+                    ? {
+                        fontFamily: miniFont,
+                        backgroundImage: `linear-gradient(125deg, ${design.textColor}, ${design.gradientEnd})`,
+                        WebkitBackgroundClip: 'text',
+                        backgroundClip: 'text',
+                        color: 'transparent',
+                      }
+                    : { fontFamily: miniFont, color: design.textColor };
+
+                return (
+                  <article key={design.id} data-testid="studio-saved-card" className="nf-surface p-3.5 space-y-3 flex flex-col">
+                    <div
+                      className="min-h-[84px] px-4 py-5 flex items-center justify-center text-center overflow-hidden"
+                      style={{
+                        backgroundColor: design.bgColor,
+                        border: miniBorder,
+                        borderRadius: design.borderStyle === 'rounded' ? '18px' : '8px',
+                      }}
+                    >
+                      <div dir="auto" className="text-lg font-bold break-words max-w-full" style={miniTextStyle}>
+                        {design.output}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 mt-auto">
+                      <button
+                        type="button"
+                        onClick={() => handleLoadDesign(design)}
+                        className="nf-btn-secondary px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                      >
+                        {t.loadBtn}
+                      </button>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (await copyToClipboard(design.output)) {
+                              setCopiedId(design.id);
+                              showToast(t.copied);
+                              window.setTimeout(() => setCopiedId((prev) => (prev === design.id ? null : prev)), 1300);
+                            }
+                          }}
+                          className="h-8 w-8 rounded-[var(--nf-radius-sm)] border border-[var(--nf-border)] inline-flex items-center justify-center text-[var(--nf-muted)] hover:text-[var(--nf-ink)] hover:bg-[var(--nf-surface-muted)] transition cursor-pointer"
+                          title={t.copy}
+                          aria-label={t.copy}
+                        >
+                          {copiedId === design.id ? (
+                            <Check className="w-3.5 h-3.5 text-[var(--nf-success)]" aria-hidden="true" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteDesign(design.id)}
+                          className="h-8 w-8 rounded-[var(--nf-radius-sm)] border border-[var(--nf-border)] inline-flex items-center justify-center text-[var(--nf-muted)] hover:text-[var(--nf-danger)] hover:border-[var(--nf-danger-border)] hover:bg-[var(--nf-danger-bg)] transition cursor-pointer"
+                          title={t.deleteBtn}
+                          aria-label={t.deleteBtn}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
       </div>
-    </section>
+
+      {showExpanded &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            data-modal-layer="top"
+            data-testid="studio-fullscreen-modal"
+            className="fixed inset-0 z-[120] flex items-center justify-center p-4 sm:p-8 bg-black/75 backdrop-blur-sm"
+            onClick={() => setShowExpanded(false)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={expandCopy.title}
+              className="w-full max-w-5xl max-h-[90vh] overflow-y-auto bg-[var(--nf-surface)] border border-[var(--nf-border-strong)] rounded-2xl p-4 sm:p-6 shadow-2xl space-y-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2
+                  className="text-base sm:text-lg font-bold text-[var(--nf-ink)]"
+                  style={{ fontFamily: 'var(--nf-font-display)' }}
+                >
+                  {expandCopy.title}
+                </h2>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setExpandedZoom((z) => Math.max(0.7, Number((z - 0.15).toFixed(2))))}
+                    aria-label={expandCopy.zoomOut}
+                    className="h-8 w-8 rounded-[var(--nf-radius-sm)] border border-[var(--nf-border)] inline-flex items-center justify-center text-[var(--nf-ink)] hover:bg-[var(--nf-surface-muted)] cursor-pointer"
+                  >
+                    <ZoomOut className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                  <span className="font-mono text-xs text-[var(--nf-muted)] w-12 text-center tabular-nums">
+                    {Math.round(expandedZoom * 100)}%
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setExpandedZoom((z) => Math.min(2.0, Number((z + 0.15).toFixed(2))))}
+                    aria-label={expandCopy.zoomIn}
+                    className="h-8 w-8 rounded-[var(--nf-radius-sm)] border border-[var(--nf-border)] inline-flex items-center justify-center text-[var(--nf-ink)] hover:bg-[var(--nf-surface-muted)] cursor-pointer"
+                  >
+                    <ZoomIn className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowExpanded(false)}
+                    aria-label={expandCopy.close}
+                    className="h-8 w-8 rounded-[var(--nf-radius-sm)] border border-[var(--nf-border)] inline-flex items-center justify-center text-[var(--nf-muted)] hover:text-[var(--nf-ink)] hover:bg-[var(--nf-surface-muted)] cursor-pointer ms-1"
+                  >
+                    <X className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+
+              <div
+                className="w-full min-h-[280px] sm:min-h-[380px] flex items-center justify-center text-center overflow-auto px-6 sm:px-12 py-12"
+                style={{
+                  backgroundColor: safeBgHex,
+                  ...stageBorderStyle,
+                }}
+              >
+                <div
+                  dir="auto"
+                  className="font-bold select-all"
+                  style={{
+                    ...stageTextStyle,
+                    fontSize: `clamp(24px, ${Math.round(Math.max(5.5, (unicodeStyleId === 'wide-aesthetic' ? fontSize * 0.65 : fontSize) / 6.5) * expandedZoom)}vw, ${Math.round((unicodeStyleId === 'wide-aesthetic' ? fontSize * 0.7 : fontSize) * expandedZoom)}px)`,
+                  }}
+                >
+                  {finalOutput}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <div className="flex items-center gap-2 text-xs text-[var(--nf-subtle)]">
+                  <span>{t.contrast}</span>
+                  <span className="font-mono text-[var(--nf-ink)] tabular-nums">{contrast.ratio}:1</span>
+                  <span className={contrast.level === 'low' ? 'text-[var(--nf-danger)] font-semibold' : 'text-[var(--nf-success)] font-semibold'}>
+                    {t.contrastLevels[contrast.level]}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyText()}
+                    className="nf-btn-primary px-4 py-2 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {copiedId === 'main' ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />}
+                    <span>{copiedId === 'main' ? t.copied : t.copy}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadPng}
+                    className="nf-btn-secondary px-3.5 py-2 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{t.exportPng}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+    </div>
   );
 };
 

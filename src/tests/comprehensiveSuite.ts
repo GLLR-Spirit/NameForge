@@ -55,7 +55,7 @@ assert(
   normalizedInvalidSettings.language === 'en' &&
   normalizedInvalidSettings.theme === 'light' &&
   normalizedInvalidSettings.textSize === 'normal' &&
-  normalizedInvalidSettings.reduceMotion === false &&
+  normalizedInvalidSettings.reduceMotion === true &&
   normalizedInvalidSettings.defaultGenLanguage === 'auto',
   'Invalid persisted settings fall back to safe defaults'
 );

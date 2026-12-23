@@ -195,8 +195,8 @@ for (const bad of ['not json', '42', 'null', '{"names": "oops"}', '{"names": [],
 }
 check('Rejected imports leave saved data untouched', JSON.stringify(storage.getSavedNames()) === snapshot);
 resetStorage();
-for (let i = 0; i < 120; i++) storage.addGenerationHistory([{ name: `Name${i}`, description: '', style: 'default', icon: '', bestFor: '', tone: '', generatorId: 'fantasy' } as any]);
-check('Generation history is capped at 50 entries', storage.getGenerationHistory().length <= 50, String(storage.getGenerationHistory().length));
+for (let i = 0; i < storage.MAX_HISTORY_ENTRIES + 20; i++) storage.addGenerationHistory([{ name: `Name${i}`, description: '', style: 'default', icon: '', bestFor: '', tone: '', generatorId: 'fantasy' } as any]);
+check(`Generation history is capped at ${storage.MAX_HISTORY_ENTRIES} entries`, storage.getGenerationHistory().length === storage.MAX_HISTORY_ENTRIES, String(storage.getGenerationHistory().length));
 storage.clearGenerationHistory();
 check('Clearing history empties it', storage.getGenerationHistory().length === 0);
 check('Ratings are clamped to 0–5', (() => { storage.setStoredRating('Aeldor', 99); const hi = storage.getStoredRating('Aeldor'); storage.setStoredRating('Aeldor', -3); return hi <= 5 && storage.getStoredRating('Aeldor') >= 0; })());

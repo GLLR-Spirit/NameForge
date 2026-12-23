@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Menu, X, Settings, Globe, Dices, Info, Download } from 'lucide-react';
-import { ALL_GENERATORS_LIST } from '../data/generators';
+import { pickRandomCatalogCategory } from '../data/catalog/catalogDataLoader';
 import { GeneratorId } from '../types';
 import { getSavedNames, subscribeToStorage } from '../services/storage';
 import { Logo } from './Logo';
@@ -53,8 +53,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   const navText = navCopy[canonicalLanguage(canonicalLang)] || navCopy.en;
   const isCatalogActive =
     currentView === 'categories' ||
-    currentView === 'generators' ||
-    currentView === 'generator-detail';
+    currentView === 'generator-detail' ||
+    currentView === 'catalog-generator';
 
   const updateCount = () => {
     const list = getSavedNames();
@@ -205,11 +205,12 @@ export const Navbar: React.FC<NavbarProps> = ({
           <div className="nf-header-tools hidden lg:flex items-center gap-2 shrink-0">
             <button
               onClick={() => {
-                const randomGen = ALL_GENERATORS_LIST[Math.floor(Math.random() * ALL_GENERATORS_LIST.length)];
-                onNavigate('generator-detail', randomGen.id);
+                void pickRandomCatalogCategory().then((picked) => {
+                  onNavigate('generator-detail', picked.linkedGeneratorId || picked.id);
+                });
               }}
               className="h-9 px-3 rounded-[var(--nf-radius-md)] bg-[var(--nf-surface)] hover:bg-[var(--nf-surface-muted)] border border-[var(--nf-border)] hover:border-[var(--nf-border-strong)] text-xs font-semibold text-[var(--nf-ink)] transition flex items-center gap-1.5 cursor-pointer"
-              title={`${navText.randomTitle} · ${ALL_GENERATORS_LIST.length}`}
+              title={navText.randomTitle}
             >
               <Dices className="w-3.5 h-3.5 text-[var(--nf-accent-ink)]" aria-hidden="true" />
               <span>{navText.random}</span>
@@ -350,9 +351,10 @@ export const Navbar: React.FC<NavbarProps> = ({
             <div className="pt-2 mt-2 border-t border-[var(--nf-border)] space-y-1">
               <button
                 onClick={() => {
-                  const randomGen = ALL_GENERATORS_LIST[Math.floor(Math.random() * ALL_GENERATORS_LIST.length)];
-                  onNavigate('generator-detail', randomGen.id);
                   setMobileMenuOpen(false);
+                  void pickRandomCatalogCategory().then((picked) => {
+                    onNavigate('generator-detail', picked.linkedGeneratorId || picked.id);
+                  });
                 }}
                 className="w-full text-start py-2.5 px-3 rounded-[var(--nf-radius-md)] text-sm font-semibold text-[var(--nf-accent-ink)] hover:bg-[var(--nf-surface-muted)] flex items-center gap-2 cursor-pointer"
               >

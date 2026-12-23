@@ -1,19 +1,317 @@
 import React, { useEffect, useState } from 'react';
+import { ArrowRight, Dices, Facebook, Globe, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { useGeneratorLocalization } from '../hooks/useGeneratorLocalization';
-import { ALL_GENERATORS_LIST } from '../data/generators';
+import { GENERATORS_METADATA } from '../data/generators';
+import { CATALOG_FAMILIES_BY_ID } from '../data/catalog/families/familiesData';
+import { pickRandomCatalogCategory } from '../data/catalog/catalogDataLoader';
+import { CATALOG_MANIFEST } from '../data/catalog/catalogManifest';
+import { CatalogFamilyId } from '../data/catalog/catalogTypes';
 import { GeneratorId } from '../types';
 import { Logo } from './Logo';
-import { getAppSettings, subscribeToSettings, SUPPORTED_LANGUAGES } from '../services/settings';
+import { getAppSettings, subscribeToSettings } from '../services/settings';
 import { getTranslations } from '../i18n';
-import { ShieldAlert, Facebook, Globe } from 'lucide-react';
 import { getEnhancementsLabels } from '../i18n/enhancementsLabels';
 import { canonicalLanguage, resolveCanonicalLocale } from '../i18n/localeRegistry';
-import { CATALOG_MANIFEST } from '../data/catalog/catalogManifest';
+import { getTextDirection } from '../utils/locale';
 
 interface FooterProps {
-  onNavigate: (view: string, generatorId?: GeneratorId) => void;
+  onNavigate: (view: string, generatorId?: GeneratorId | string) => void;
   currentView: string;
 }
+
+interface FooterCopy {
+  exploreFamilies: string;
+  allFamilies: string;
+  popularStudios: string;
+  workspace: string;
+  home: string;
+  catalog: string;
+  studio: string;
+  myNames: string;
+  randomGen: string;
+  privacyNote: string;
+  familiesWord: string;
+  languagesWord: string;
+  generatorsWord: string;
+  freeLocal: string;
+}
+
+const FOOTER_COPY: Record<string, FooterCopy> = {
+  fr: {
+    exploreFamilies: 'Familles du catalogue',
+    allFamilies: 'Voir les 40 familles',
+    popularStudios: 'Studios populaires',
+    workspace: 'Outils & espace',
+    home: 'Accueil',
+    catalog: 'Catalogue complet',
+    studio: 'Atelier de style',
+    myNames: 'Mes noms & notes',
+    randomGen: 'Générateur aléatoire',
+    privacyNote: 'Sans compte ni serveur : vos favoris, notes et créations restent enregistrés uniquement dans votre navigateur.',
+    familiesWord: 'familles',
+    languagesWord: 'langues',
+    generatorsWord: 'générateurs',
+    freeLocal: '100 % gratuit & local',
+  },
+  en: {
+    exploreFamilies: 'Catalog families',
+    allFamilies: 'Browse all 40 families',
+    popularStudios: 'Popular studios',
+    workspace: 'Tools & workspace',
+    home: 'Home',
+    catalog: 'Full catalog',
+    studio: 'Style Studio',
+    myNames: 'My Names & notes',
+    randomGen: 'Random generator',
+    privacyNote: 'No account or tracking: your favorites, notes, and saved designs stay strictly inside your browser.',
+    familiesWord: 'families',
+    languagesWord: 'languages',
+    generatorsWord: 'generators',
+    freeLocal: '100% free & local',
+  },
+  es: {
+    exploreFamilies: 'Familias del catálogo',
+    allFamilies: 'Ver las 40 familias',
+    popularStudios: 'Estudios populares',
+    workspace: 'Herramientas y espacio',
+    home: 'Inicio',
+    catalog: 'Catálogo completo',
+    studio: 'Taller de estilo',
+    myNames: 'Mis nombres y notas',
+    randomGen: 'Generador aleatorio',
+    privacyNote: 'Sin cuenta ni servidores: tus favoritos, notas y diseños se guardan solo en tu navegador.',
+    familiesWord: 'familias',
+    languagesWord: 'idiomas',
+    generatorsWord: 'generadores',
+    freeLocal: '100 % gratis y local',
+  },
+  de: {
+    exploreFamilies: 'Katalog-Familien',
+    allFamilies: 'Alle 40 Familien ansehen',
+    popularStudios: 'Beliebte Studios',
+    workspace: 'Werkzeuge & Bereich',
+    home: 'Startseite',
+    catalog: 'Gesamter Katalog',
+    studio: 'Stil-Atelier',
+    myNames: 'Meine Namen & Notizen',
+    randomGen: 'Zufallsgenerator',
+    privacyNote: 'Ohne Konto oder Tracking: Favoriten, Notizen und Designs bleiben ausschließlich in deinem Browser.',
+    familiesWord: 'Familien',
+    languagesWord: 'Sprachen',
+    generatorsWord: 'Generatoren',
+    freeLocal: '100 % kostenlos & lokal',
+  },
+  ar: {
+    exploreFamilies: 'عائلات الفهرس',
+    allFamilies: 'استعراض العائلات الـ 40',
+    popularStudios: 'أشهر الاستوديوهات',
+    workspace: 'الأدوات والمساحة',
+    home: 'الرئيسية',
+    catalog: 'الفهرس الكامل',
+    studio: 'استوديو التصميم',
+    myNames: 'أسمائي وملاحظاتي',
+    randomGen: 'مولّد عشوائي',
+    privacyNote: 'بدون حساب أو تتبّع: تُحفظ المفضلات والملاحظات والتصاميم محليًا داخل متصفحك فقط.',
+    familiesWord: 'عائلة',
+    languagesWord: 'لغة',
+    generatorsWord: 'مولّد',
+    freeLocal: 'مجاني ومحلي 100٪',
+  },
+  it: {
+    exploreFamilies: 'Famiglie del catalogo',
+    allFamilies: 'Vedi tutte le 40 famiglie',
+    popularStudios: 'Studio popolari',
+    workspace: 'Strumenti e spazio',
+    home: 'Home',
+    catalog: 'Catalogo completo',
+    studio: 'Atelier di stile',
+    myNames: 'I miei nomi e note',
+    randomGen: 'Generatore casuale',
+    privacyNote: 'Senza account né tracciamento: preferiti, note e design restano solo nel tuo browser.',
+    familiesWord: 'famiglie',
+    languagesWord: 'lingue',
+    generatorsWord: 'generatori',
+    freeLocal: '100% gratuito e locale',
+  },
+  pt: {
+    exploreFamilies: 'Famílias do catálogo',
+    allFamilies: 'Ver todas as 40 famílias',
+    popularStudios: 'Estúdios populares',
+    workspace: 'Ferramentas e espaço',
+    home: 'Início',
+    catalog: 'Catálogo completo',
+    studio: 'Ateliê de estilo',
+    myNames: 'Meus nomes e notas',
+    randomGen: 'Gerador aleatório',
+    privacyNote: 'Sem conta nem rastreamento: favoritos, notas e designs ficam apenas no seu navegador.',
+    familiesWord: 'famílias',
+    languagesWord: 'idiomas',
+    generatorsWord: 'geradores',
+    freeLocal: '100% gratuito e local',
+  },
+  tr: {
+    exploreFamilies: 'Katalog aileleri',
+    allFamilies: '40 ailenin tümünü gör',
+    popularStudios: 'Popüler stüdyolar',
+    workspace: 'Araçlar ve alan',
+    home: 'Ana sayfa',
+    catalog: 'Tüm katalog',
+    studio: 'Stil Atölyesi',
+    myNames: 'İsimlerim ve notlar',
+    randomGen: 'Rastgele oluşturucu',
+    privacyNote: 'Hesap veya takip yok: favoriler, notlar ve tasarımlar yalnızca tarayıcınızda saklanır.',
+    familiesWord: 'aile',
+    languagesWord: 'dil',
+    generatorsWord: 'oluşturucu',
+    freeLocal: '%100 ücretsiz ve yerel',
+  },
+  ja: {
+    exploreFamilies: 'カタログ分類',
+    allFamilies: '全40分類を見る',
+    popularStudios: '人気スタジオ',
+    workspace: 'ツール・管理',
+    home: 'ホーム',
+    catalog: '全カタログ',
+    studio: 'スタイル工房',
+    myNames: 'マイネーム・メモ',
+    randomGen: 'ランダム生成',
+    privacyNote: 'アカウント不要：お気に入り・メモ・デザインはブラウザ内にのみ保存されます。',
+    familiesWord: '分類',
+    languagesWord: '言語',
+    generatorsWord: 'ジェネレーター',
+    freeLocal: '完全無料・ローカル',
+  },
+  ko: {
+    exploreFamilies: '카탈로그 분류',
+    allFamilies: '40개 분류 모두 보기',
+    popularStudios: '인기 스튜디오',
+    workspace: '도구 및 작업 공간',
+    home: '홈',
+    catalog: '전체 카탈로그',
+    studio: '스타일 스튜디오',
+    myNames: '내 이름 및 메모',
+    randomGen: '무작위 생성기',
+    privacyNote: '계정 없이 안전하게: 즐겨찾기, 메모, 디자인은 브라우저에만 저장됩니다.',
+    familiesWord: '개 분류',
+    languagesWord: '개 언어',
+    generatorsWord: '개 생성기',
+    freeLocal: '100% 무료 및 로컬',
+  },
+  zh: {
+    exploreFamilies: '目录分类',
+    allFamilies: '浏览全部 40 个分类',
+    popularStudios: '热门工作室',
+    workspace: '工具与空间',
+    home: '首页',
+    catalog: '完整目录',
+    studio: '样式工坊',
+    myNames: '我的名称与备注',
+    randomGen: '随机生成器',
+    privacyNote: '无需账号与追踪：收藏、备注与设计均仅保存在您的浏览器本地。',
+    familiesWord: '个分类',
+    languagesWord: '种语言',
+    generatorsWord: '个生成器',
+    freeLocal: '100% 免费且本地运行',
+  },
+  ru: {
+    exploreFamilies: 'Разделы каталога',
+    allFamilies: 'Все 40 разделов',
+    popularStudios: 'Популярные студии',
+    workspace: 'Инструменты',
+    home: 'Главная',
+    catalog: 'Полный каталог',
+    studio: 'Студия стиля',
+    myNames: 'Мои имена и заметки',
+    randomGen: 'Случайный генератор',
+    privacyNote: 'Без аккаунта и слежки: избранное, заметки и дизайны хранятся только в вашем браузере.',
+    familiesWord: 'разделов',
+    languagesWord: 'языков',
+    generatorsWord: 'генераторов',
+    freeLocal: 'Бесплатно и локально',
+  },
+  hi: {
+    exploreFamilies: 'कैटलॉग परिवार',
+    allFamilies: 'सभी 40 परिवार देखें',
+    popularStudios: 'लोकप्रिय स्टूडियो',
+    workspace: 'टूल और स्पेस',
+    home: 'होम',
+    catalog: 'पूरा कैटलॉग',
+    studio: 'स्टाइल स्टूडियो',
+    myNames: 'मेरे नाम और नोट्स',
+    randomGen: 'रैंडम जनरेटर',
+    privacyNote: 'बिना खाते के सुरक्षित: आपके पसंदीदा, नोट्स और डिज़ाइन केवल आपके ब्राउज़र में सहेजे जाते हैं।',
+    familiesWord: 'परिवार',
+    languagesWord: 'भाषाएँ',
+    generatorsWord: 'जनरेटर',
+    freeLocal: '100% मुफ़्त व स्थानीय',
+  },
+  nl: {
+    exploreFamilies: 'Catalogusfamilies',
+    allFamilies: 'Bekijk alle 40 families',
+    popularStudios: 'Populaire studio’s',
+    workspace: 'Tools & werkruimte',
+    home: 'Home',
+    catalog: 'Volledige catalogus',
+    studio: 'Stijlatelier',
+    myNames: 'Mijn namen & notities',
+    randomGen: 'Willekeurige generator',
+    privacyNote: 'Zonder account of tracking: favorieten, notities en ontwerpen blijven lokaal in je browser.',
+    familiesWord: 'families',
+    languagesWord: 'talen',
+    generatorsWord: 'generatoren',
+    freeLocal: '100% gratis & lokaal',
+  },
+  pl: {
+    exploreFamilies: 'Rodziny katalogu',
+    allFamilies: 'Zobacz wszystkie 40 rodzin',
+    popularStudios: 'Popularne studia',
+    workspace: 'Narzędzia',
+    home: 'Strona główna',
+    catalog: 'Pełny katalog',
+    studio: 'Atelier stylu',
+    myNames: 'Moje nazwy i notatki',
+    randomGen: 'Losowy generator',
+    privacyNote: 'Bez konta i śledzenia: ulubione, notatki i projekty zapisywane są wyłącznie w przeglądarce.',
+    familiesWord: 'rodzin',
+    languagesWord: 'języków',
+    generatorsWord: 'generatorów',
+    freeLocal: '100% za darmo i lokalnie',
+  },
+  id: {
+    exploreFamilies: 'Keluarga katalog',
+    allFamilies: 'Lihat semua 40 keluarga',
+    popularStudios: 'Studio populer',
+    workspace: 'Alat & ruang kerja',
+    home: 'Beranda',
+    catalog: 'Katalog lengkap',
+    studio: 'Studio Gaya',
+    myNames: 'Nama saya & catatan',
+    randomGen: 'Generator acak',
+    privacyNote: 'Tanpa akun atau pelacakan: favorit, catatan, dan desain hanya disimpan di browser Anda.',
+    familiesWord: 'keluarga',
+    languagesWord: 'bahasa',
+    generatorsWord: 'generator',
+    freeLocal: '100% gratis & lokal',
+  },
+};
+
+const TOP_FAMILIES: CatalogFamilyId[] = [
+  'fantasy-high',
+  'dragons',
+  'gaming-esport',
+  'scifi-punk',
+  'business-brands',
+  'human-identities',
+];
+
+const TOP_STUDIO_IDS: GeneratorId[] = [
+  'brand',
+  'fantasy',
+  'character',
+  'gamertag',
+  'startup',
+  'restaurant',
+];
 
 export const Footer: React.FC<FooterProps> = ({ onNavigate, currentView }) => {
   const { shortTitle: getLocalizedGeneratorShortTitle } = useGeneratorLocalization();
@@ -22,235 +320,215 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, currentView }) => {
   useEffect(() => subscribeToSettings(setSettings), []);
 
   const t = getTranslations(settings.language).footer;
-  const footerLabels: Record<string, { studio: string; favorites: string; catalog: string; home: string; all: string; names: string; generators: string; styles: string; free: string }> = {
-    fr: { studio: 'Studio de style (Unicode & Canvas)', favorites: 'Favoris et notes', catalog: 'Catalogue', home: 'Accueil', all: 'Tous les générateurs', names: 'Mes noms', generators: 'Générateurs', styles: 'Styles', free: '100 % gratuit et local' },
-    en: { studio: 'Style Studio (Unicode & Canvas)', favorites: 'Favorites & Notes', catalog: 'Catalog', home: 'Home', all: 'All generators', names: 'My names', generators: 'Generators', styles: 'Styles', free: '100% free & local' },
-    ar: { studio: 'استوديو الأنماط (Unicode وCanvas)', favorites: 'المفضلة والملاحظات', catalog: 'الفهرس', home: 'الرئيسية', all: 'جميع المولدات', names: 'أسمائي', generators: 'مولدات الأسماء', styles: 'الأنماط', free: 'مجاني ومحلي 100٪' },
-    es: { studio: 'Estudio de estilo (Unicode y Canvas)', favorites: 'Favoritos y notas', catalog: 'Catálogo', home: 'Inicio', all: 'Todos los generadores', names: 'Mis nombres', generators: 'Generadores', styles: 'Estilos', free: '100 % gratis y local' },
-    de: { studio: 'Style-Studio (Unicode & Canvas)', favorites: 'Favoriten & Notizen', catalog: 'Katalog', home: 'Startseite', all: 'Alle Generatoren', names: 'Meine Namen', generators: 'Generatoren', styles: 'Stile', free: '100 % kostenlos & lokal' },
-    it: { studio: 'Studio Stile (Unicode e Canvas)', favorites: 'Preferiti e note', catalog: 'Catalogo', home: 'Home', all: 'Tutti i generatori', names: 'I miei nomi', generators: 'Generatori', styles: 'Stili', free: '100% gratuito e locale' },
-    pt: { studio: 'Estúdio de estilo (Unicode & Canvas)', favorites: 'Favoritos e notas', catalog: 'Catálogo', home: 'Início', all: 'Todos os geradores', names: 'Meus nomes', generators: 'Geradores', styles: 'Estilos', free: '100% gratuito e local' },
-    tr: { studio: 'Stil Stüdyosu (Unicode & Canvas)', favorites: 'Favoriler ve Notlar', catalog: 'Katalog', home: 'Ana sayfa', all: 'Tüm oluşturucular', names: 'İsimlerim', generators: 'Oluşturucular', styles: 'Stiller', free: '%100 ücretsiz ve yerel' },
-    ja: { studio: 'スタイルスタジオ (Unicode & Canvas)', favorites: 'お気に入りとメモ', catalog: 'カタログ', home: 'ホーム', all: 'すべてのジェネレーター', names: 'マイネーム', generators: 'ジェネレーター', styles: 'スタイル', free: '完全無料・ローカル' },
-    ko: { studio: '스타일 스튜디오 (Unicode & Canvas)', favorites: '즐겨찾기 및 메모', catalog: '카탈로그', home: '홈', all: '모든 생성기', names: '내 이름', generators: '생성기', styles: '스타일', free: '100% 무료 및 로컬' },
-    nl: { studio: 'Stijlstudio (Unicode & Canvas)', favorites: 'Favorieten en notities', catalog: 'Catalogus', home: 'Home', all: 'Alle generatoren', names: 'Mijn namen', generators: 'Generatoren', styles: 'Stijlen', free: '100% gratis en lokaal' },
-    pl: { studio: 'Studio stylu (Unicode i Canvas)', favorites: 'Ulubione i notatki', catalog: 'Katalog', home: 'Strona główna', all: 'Wszystkie generatory', names: 'Moje nazwy', generators: 'Generatory', styles: 'Style', free: '100% bezpłatnie i lokalnie' },
-    id: { studio: 'Studio Gaya (Unicode & Canvas)', favorites: 'Favorit & Catatan', catalog: 'Katalog', home: 'Beranda', all: 'Semua generator', names: 'Nama saya', generators: 'Generator', styles: 'Gaya', free: '100% gratis dan lokal' },
-    zh: { studio: '样式工作室 (Unicode 与 Canvas)', favorites: '收藏与备注', catalog: '目录', home: '首页', all: '所有生成器', names: '我的名称', generators: '生成器', styles: '样式', free: '100% 免费且本地运行' },
-    ru: { studio: 'Студия стилей (Unicode и Canvas)', favorites: 'Избранное и заметки', catalog: 'Каталог', home: 'Главная', all: 'Все генераторы', names: 'Мои имена', generators: 'Генераторы', styles: 'Стили', free: 'Бесплатно и локально на 100%' },
-    hi: { studio: 'स्टाइल स्टूडियो (Unicode और Canvas)', favorites: 'पसंदीदा और नोट्स', catalog: 'कैटलॉग', home: 'होम', all: 'सभी जनरेटर', names: 'मेरे नाम', generators: 'जनरेटर', styles: 'शैलियाँ', free: '100% मुफ़्त और स्थानीय' },
-  };
   const canonicalLang = resolveCanonicalLocale(settings.language);
-  const labels = footerLabels[canonicalLanguage(canonicalLang)] || footerLabels.en;
-  const currentLangMeta = SUPPORTED_LANGUAGES.find((language) => language.code === settings.language) || SUPPORTED_LANGUAGES[0];
+  const langKey = canonicalLanguage(canonicalLang);
+  const labels = FOOTER_COPY[langKey] || FOOTER_COPY.en;
+  const isFr = langKey === 'fr';
+  const countLocale = isFr ? 'fr-FR' : 'en-US';
+  const totalCount = CATALOG_MANIFEST.totalCategories.toLocaleString(countLocale);
 
-  const fantasyGens = ALL_GENERATORS_LIST.filter((g) => g.category === 'fantasy').slice(0, 5);
-  const businessGens = ALL_GENERATORS_LIST.filter((g) => g.category === 'business').slice(0, 5);
-  const creativeGens = ALL_GENERATORS_LIST.filter((g) => g.category === 'creative').slice(0, 5);
+  const dir = getTextDirection(settings.language);
 
   return (
     <footer
       lang={settings.language}
-      dir={currentLangMeta.dir}
-      className="nf-site-footer nf-band-espresso border-t-2 border-[#ad7952]/45 py-16 mt-20 text-[#cbb99d]"
+      dir={dir}
+      className="nf-site-footer nf-band-espresso border-t border-[#c8a668]/30 py-14 sm:py-16 mt-20 text-[#c8bfae]"
     >
       <div className="nf-container">
-        <div className="nf-footer-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10 pb-12">
-          {/* Brand Column */}
-          <div className="sm:col-span-2 lg:col-span-1 space-y-4">
+        <div className="nf-footer-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-10 pb-10">
+          {/* Brand & Key Facts Column */}
+          <div className="sm:col-span-2 lg:col-span-4 space-y-4">
             <button
+              type="button"
               onClick={() => onNavigate('home')}
               className="cursor-pointer text-start focus:outline-none"
             >
               <Logo size="lg" variant="inverted" />
             </button>
-            <p className="text-xs text-[#cbb99d] leading-relaxed max-w-sm">
+            <p className="text-xs sm:text-[13px] text-[#d5cdbe] leading-relaxed max-w-sm">
               {t.tagline}
             </p>
 
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            <div className="font-mono text-[11px] text-[#dec087] leading-relaxed tabular-nums">
+              {totalCount} {labels.generatorsWord} · {CATALOG_MANIFEST.familyCount} {labels.familiesWord} · {CATALOG_MANIFEST.officialLanguagesCount} {labels.languagesWord}
+            </div>
+
+            <div className="flex items-start gap-2 text-[11px] text-[#b8af9e] leading-relaxed max-w-sm pt-1">
+              <ShieldCheck className="w-4 h-4 text-[#93c5a6] shrink-0 mt-0.5" aria-hidden="true" />
+              <span>{labels.privacyNote}</span>
+            </div>
+
+            <div className="pt-1">
               <a
                 href="https://web.facebook.com/profile.php?id=61593116982219"
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Facebook — NameForge"
-                className="nf-footer-social-link inline-flex items-center gap-2 rounded-[var(--nf-radius-md)] border border-[#e9ddc9]/22 bg-[#301f17] px-3 py-1.5 text-xs font-semibold text-[#f5efe5] transition hover:border-[#c99364]"
+                className="nf-footer-social-link inline-flex items-center gap-2 rounded-[var(--nf-radius-md)] border border-[#ebe3d5]/20 bg-[#2b241f] px-3 py-1.5 text-xs font-semibold text-[#f5f0e6] transition hover:border-[#c8a668]"
               >
-                <Facebook className="h-3.5 w-3.5 text-[#dfa978]" aria-hidden="true" />
+                <Facebook className="h-3.5 w-3.5 text-[#dec087]" aria-hidden="true" />
                 <span>Facebook</span>
                 <span className="sr-only"> — NameForge</span>
               </a>
             </div>
-
-            <div className="font-mono text-[11px] text-[#dfa978] font-medium pt-1">
-              {CATALOG_MANIFEST.totalCategories.toLocaleString(settings.language === 'fr' ? 'fr-FR' : 'en-US')} {labels.generators} · {getTranslations(settings.language).hero.fastStatStyles} · {labels.free}
-            </div>
-
-            {/* Legal Notice */}
-            <div className="pt-3.5 border-t border-[#e9ddc9]/14 text-[11px] text-[#b7a387] leading-relaxed flex items-start gap-2 max-w-md">
-              <ShieldAlert className="w-4 h-4 text-[#9fad8d] shrink-0 mt-0.5" aria-hidden="true" />
-              <span>{t.legalNote}</span>
-            </div>
           </div>
 
-          {/* Fantasy Column */}
-          <div>
-            <h2 className="nf-footer-heading nf-stamp-kicker text-[11px] text-[#f5efe5] mb-4 pb-2 border-b border-[#e9ddc9]/18">
-              {t.exploreTitle}
+          {/* Catalog Families Column */}
+          <div className="lg:col-span-3">
+            <h2 className="nf-footer-heading nf-stamp-kicker text-[11px] text-[#f5f0e6] mb-4 pb-2 border-b border-[#ebe3d5]/18">
+              {labels.exploreFamilies}
             </h2>
             <ul className="space-y-2.5 text-xs">
-              {fantasyGens.map((gen) => (
-                <li key={gen.id}>
-                  <button
-                    onClick={() => onNavigate('generator-detail', gen.id)}
-                    className="text-[#cbb99d] hover:text-[#f5efe5] transition cursor-pointer text-start"
-                  >
-                    {getLocalizedGeneratorShortTitle(gen.id, settings.language, gen.shortTitle)}
-                  </button>
-                </li>
-              ))}
+              {TOP_FAMILIES.map((familyId) => {
+                const family = CATALOG_FAMILIES_BY_ID[familyId];
+                if (!family) return null;
+                return (
+                  <li key={familyId}>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('categories', familyId)}
+                      className="text-[#c8bfae] hover:text-[#f5f0e6] transition cursor-pointer text-start"
+                    >
+                      {isFr ? family.name : family.name_en}
+                    </button>
+                  </li>
+                );
+              })}
+              <li className="pt-1">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('categories')}
+                  className="inline-flex items-center gap-1.5 text-[#dec087] hover:underline font-semibold cursor-pointer"
+                >
+                  <span>{labels.allFamilies}</span>
+                  <ArrowRight className="w-3 h-3 rtl:rotate-180" aria-hidden="true" />
+                </button>
+              </li>
             </ul>
           </div>
 
-          {/* Business Column */}
-          <div>
-            <h2 className="nf-footer-heading nf-stamp-kicker text-[11px] text-[#f5efe5] mb-4 pb-2 border-b border-[#e9ddc9]/18">
-              {t.businessTitle}
+          {/* Popular Dedicated Studios Column */}
+          <div className="lg:col-span-2">
+            <h2 className="nf-footer-heading nf-stamp-kicker text-[11px] text-[#f5f0e6] mb-4 pb-2 border-b border-[#ebe3d5]/18">
+              {labels.popularStudios}
             </h2>
             <ul className="space-y-2.5 text-xs">
-              {businessGens.map((gen) => (
-                <li key={gen.id}>
-                  <button
-                    onClick={() => onNavigate('generator-detail', gen.id)}
-                    className="text-[#cbb99d] hover:text-[#f5efe5] transition cursor-pointer text-start"
-                  >
-                    {getLocalizedGeneratorShortTitle(gen.id, settings.language, gen.shortTitle)}
-                  </button>
-                </li>
-              ))}
+              {TOP_STUDIO_IDS.map((genId) => {
+                const meta = GENERATORS_METADATA[genId];
+                if (!meta) return null;
+                return (
+                  <li key={genId}>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('generator-detail', genId)}
+                      className="text-[#c8bfae] hover:text-[#f5f0e6] transition cursor-pointer text-start capitalize"
+                    >
+                      {getLocalizedGeneratorShortTitle(genId, settings.language, meta.shortTitle)}
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           </div>
 
-          {/* Creative & Tools Column */}
-          <div>
-            <h2 className="nf-footer-heading nf-stamp-kicker text-[11px] text-[#f5efe5] mb-4 pb-2 border-b border-[#e9ddc9]/18">
-              {t.creativeTitle}
-            </h2>
-            <ul className="space-y-2.5 text-xs mb-6">
-              {creativeGens.map((gen) => (
-                <li key={gen.id}>
-                  <button
-                    onClick={() => onNavigate('generator-detail', gen.id)}
-                    className="text-[#cbb99d] hover:text-[#f5efe5] transition cursor-pointer text-start"
-                  >
-                    {getLocalizedGeneratorShortTitle(gen.id, settings.language, gen.shortTitle)}
-                  </button>
-                </li>
-              ))}
-            </ul>
-
-            <h2 className="nf-footer-heading nf-stamp-kicker text-[11px] text-[#f5efe5] mb-3 pb-1.5 border-b border-[#e9ddc9]/18">
-              {t.toolsTitle}
+          {/* Tools & Workspace Column */}
+          <div className="lg:col-span-3">
+            <h2 className="nf-footer-heading nf-stamp-kicker text-[11px] text-[#f5f0e6] mb-4 pb-2 border-b border-[#ebe3d5]/18">
+              {labels.workspace}
             </h2>
             <ul className="space-y-2.5 text-xs">
               <li>
                 <button
+                  type="button"
+                  onClick={() => onNavigate('home')}
+                  aria-current={currentView === 'home' ? 'page' : undefined}
+                  className={`transition cursor-pointer text-start ${
+                    currentView === 'home'
+                      ? 'text-[#dec087] font-semibold'
+                      : 'text-[#c8bfae] hover:text-[#f5f0e6]'
+                  }`}
+                >
+                  {labels.home}
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('categories')}
+                  aria-current={currentView === 'categories' ? 'page' : undefined}
+                  className={`transition cursor-pointer text-start ${
+                    currentView === 'categories'
+                      ? 'text-[#dec087] font-semibold'
+                      : 'text-[#c8bfae] hover:text-[#f5f0e6]'
+                  }`}
+                >
+                  {labels.catalog} ({totalCount})
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
                   onClick={() => onNavigate('style-studio')}
-                  className="hover:underline transition cursor-pointer text-[#dfa978] font-semibold"
+                  aria-current={currentView === 'creative-studio' ? 'page' : undefined}
+                  className={`transition cursor-pointer text-start ${
+                    currentView === 'creative-studio'
+                      ? 'text-[#dec087] font-semibold'
+                      : 'text-[#c8bfae] hover:text-[#f5f0e6]'
+                  }`}
                 >
                   {labels.studio}
                 </button>
               </li>
               <li>
                 <button
+                  type="button"
                   onClick={() => onNavigate('my-names')}
-                  className="text-[#cbb99d] hover:text-[#f5efe5] transition cursor-pointer"
+                  aria-current={currentView === 'my-names' ? 'page' : undefined}
+                  className={`transition cursor-pointer text-start ${
+                    currentView === 'my-names'
+                      ? 'text-[#dec087] font-semibold'
+                      : 'text-[#c8bfae] hover:text-[#f5f0e6]'
+                  }`}
                 >
-                  {labels.favorites}
+                  {labels.myNames}
                 </button>
               </li>
-              <li>
+              <li className="pt-1">
                 <button
-                  onClick={() => onNavigate('categories')}
-                  className="text-[#cbb99d] hover:text-[#f5efe5] transition cursor-pointer"
+                  type="button"
+                  data-testid="footer-random-generator"
+                  onClick={() => {
+                    void pickRandomCatalogCategory().then((picked) => {
+                      onNavigate('generator-detail', picked.linkedGeneratorId || picked.id);
+                    });
+                  }}
+                  className="inline-flex items-center gap-1.5 text-[#dec087] hover:underline font-semibold cursor-pointer"
                 >
-                  {labels.all} ({CATALOG_MANIFEST.totalCategories.toLocaleString(settings.language === 'fr' ? 'fr-FR' : 'en-US')})
-                </button>
-              </li>
-              <li>
-                <button
-                  onClick={() => onNavigate('categories')}
-                  className="text-[#cbb99d] hover:text-[#f5efe5] transition cursor-pointer"
-                >
-                  {settings.language === 'fr'
-                    ? `Catégories (${CATALOG_MANIFEST.totalCategories.toLocaleString('fr-FR')})`
-                    : `Categories (${CATALOG_MANIFEST.totalCategories.toLocaleString('en-US')})`}
+                  <Dices className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>{labels.randomGen} ({totalCount})</span>
                 </button>
               </li>
             </ul>
           </div>
         </div>
 
-        {/* Language & Generator Compatibility Notice */}
-        <div
-          data-testid="footer-language-notice"
-          className="py-4 mb-6 border-y border-[#e9ddc9]/14 text-xs text-[#cbb99d] flex items-start gap-2.5 leading-relaxed"
-        >
-          <Globe className="w-4 h-4 text-[#9fad8d] shrink-0 mt-0.5" aria-hidden="true" />
-          <span>{getEnhancementsLabels(settings.language).compatibility.footerNotice}</span>
+        {/* Balanced Info Strip: Language Compatibility & Legal Notice */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-5 border-y border-[#ebe3d5]/14 text-[11px] text-[#b8af9e] leading-relaxed">
+          <div data-testid="footer-language-notice" className="flex items-start gap-2.5">
+            <Globe className="w-4 h-4 text-[#a6b5a8] shrink-0 mt-0.5" aria-hidden="true" />
+            <span>{getEnhancementsLabels(settings.language).compatibility.footerNotice}</span>
+          </div>
+          <div className="flex items-start gap-2.5">
+            <ShieldAlert className="w-4 h-4 text-[#dec087] shrink-0 mt-0.5" aria-hidden="true" />
+            <span>{t.legalNote}</span>
+          </div>
         </div>
 
-        {/* Bottom Colophon Bar */}
-        <div className="flex flex-col sm:flex-row items-center justify-between text-xs text-[#b7a387] gap-4">
-          <div className="font-mono text-[11px]">
-            © {new Date().getFullYear()} NameForge · {t.rights}
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-6">
-            <button
-              onClick={() => onNavigate('home')}
-              aria-current={currentView === 'home' ? 'page' : undefined}
-              className={`nf-footer-link transition cursor-pointer ${
-                currentView === 'home'
-                  ? 'text-[#dfa978] font-bold'
-                  : 'text-[#cbb99d] hover:text-[#f5efe5]'
-              }`}
-            >
-              {labels.home}
-            </button>
-            <button
-              onClick={() => onNavigate('categories')}
-              aria-current={currentView === 'categories' ? 'page' : undefined}
-              className={`nf-footer-link transition cursor-pointer ${
-                currentView === 'categories'
-                  ? 'text-[#dfa978] font-bold'
-                  : 'text-[#cbb99d] hover:text-[#f5efe5]'
-              }`}
-            >
-              {labels.all}
-            </button>
-            <button
-              onClick={() => onNavigate('categories')}
-              aria-current={currentView === 'categories' ? 'page' : undefined}
-              className={`nf-footer-link transition cursor-pointer ${
-                currentView === 'categories'
-                  ? 'text-[#dfa978] font-bold'
-                  : 'text-[#cbb99d] hover:text-[#f5efe5]'
-              }`}
-            >
-              {settings.language === 'fr' ? 'Catégories' : 'Categories'}
-            </button>
-            <button
-              onClick={() => onNavigate('my-names')}
-              aria-current={currentView === 'my-names' ? 'page' : undefined}
-              className={`nf-footer-link transition cursor-pointer ${
-                currentView === 'my-names'
-                  ? 'text-[#dfa978] font-bold'
-                  : 'text-[#cbb99d] hover:text-[#f5efe5]'
-              }`}
-            >
-              {labels.names}
-            </button>
-          </div>
+        {/* Clean Colophon */}
+        <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-[#a99f90]">
+          <div className="font-mono">© {new Date().getFullYear()} NameForge · {t.rights}</div>
+          <div className="font-mono text-[#dec087]/90">{labels.freeLocal}</div>
         </div>
       </div>
     </footer>

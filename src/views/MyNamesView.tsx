@@ -54,6 +54,11 @@ import { CollectionModal } from '../components/CollectionModal';
 import { ProjectWorkspace } from '../components/ProjectWorkspace';
 import { CompareModal } from '../components/CompareModal';
 import { GENERATORS_METADATA } from '../data/generators';
+import { loadAllCatalogCategories } from '../data/catalog/catalogDataLoader';
+import { getCategoryDisplayDescription, getCategoryDisplayName } from '../data/catalog/catalogIndex';
+import type { CatalogCategory } from '../data/catalog/catalogTypes';
+import { normalizeCatalogLocale, type CatalogToneStyle } from '../engine/catalogEngine';
+import { CATALOG_GENERATOR_UI } from '../i18n/catalogGeneratorUi';
 import { getAppSettings, subscribeToSettings } from '../services/settings';
 import { getTranslations } from '../i18n';
 import { getMyNamesAuditLabels } from '../i18n/myNames';
@@ -261,6 +266,58 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
     setCollections(getCollections());
     setHistory(getGenerationHistory());
     setStats(getNameForgeStats());
+  };
+
+  const [catalogMetaMap, setCatalogMetaMap] = useState<Map<string, CatalogCategory>>(() => new Map());
+
+  useEffect(() => {
+    const hasCatalogId =
+      entries.some((e) => !(e.generator in GENERATORS_METADATA)) ||
+      history.some((h) => !(h.generator in GENERATORS_METADATA));
+    if (!hasCatalogId || catalogMetaMap.size > 0) return;
+    let cancelled = false;
+    loadAllCatalogCategories()
+      .then((items) => {
+        if (cancelled) return;
+        const map = new Map<string, CatalogCategory>();
+        for (const cat of items) map.set(cat.id, cat);
+        setCatalogMetaMap(map);
+      })
+      .catch(() => {
+        // Fallback helper below still humanizes raw catalog slugs gracefully.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [entries, history, catalogMetaMap.size]);
+
+  const catalogLangKey = canonicalLanguage === 'fr' ? 'fr' : 'en';
+  const ui16Catalog = CATALOG_GENERATOR_UI[normalizeCatalogLocale(currentLanguage)];
+
+  const resolveGeneratorLabel = (genId: string): string => {
+    if (genId in GENERATORS_METADATA) {
+      return getLocalizedGeneratorShortTitle(genId as GeneratorId, currentLanguage, genId);
+    }
+    const cat = catalogMetaMap.get(genId);
+    if (cat) return getCategoryDisplayName(cat, catalogLangKey);
+    const cleaned = genId.replace(/^[a-z]{2,4}-/, '').replace(/[-_]+/g, ' ').trim();
+    return cleaned ? cleaned.charAt(0).toUpperCase() + cleaned.slice(1) : genId;
+  };
+
+  const resolveGeneratorDescription = (genId: string): string => {
+    if (genId in GENERATORS_METADATA) {
+      return GENERATORS_METADATA[genId as GeneratorId].description;
+    }
+    const cat = catalogMetaMap.get(genId);
+    if (cat) return getCategoryDisplayDescription(cat, catalogLangKey);
+    return GENERATORS_METADATA.fantasy.description;
+  };
+
+  const resolveStyleLabel = (style: string, genId: string): string => {
+    if (!(genId in GENERATORS_METADATA) && style in ui16Catalog.styles) {
+      return ui16Catalog.styles[style as CatalogToneStyle];
+    }
+    return getLocalizedStyleLabel(style, currentLanguage, genId);
   };
 
   useEffect(() => {
@@ -1227,7 +1284,7 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
                   <option value="all">{controls.allGenerators}</option>
                   {availableGenerators.map((genId) => (
                     <option key={genId} value={genId}>
-                      {getLocalizedGeneratorShortTitle(genId as GeneratorId, currentLanguage, genId)}
+                      {resolveGeneratorLabel(genId)}
                     </option>
                   ))}
                 </select>
@@ -1506,11 +1563,7 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
                 const assignedCol = collections.find((c) => c.id === item.collectionId);
                 const isSelected = selectedForCompare.includes(item.name);
                 const isBulkSelected = selectedIds.includes(item.id);
-                const localizedGen = getLocalizedGeneratorShortTitle(
-                  item.generator as GeneratorId,
-                  currentLanguage,
-                  item.generator
-                );
+                const localizedGen = resolveGeneratorLabel(item.generator);
 
                 return (
                   <article
@@ -1569,7 +1622,7 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
                       </h3>
                       {item.style && (
                         <p className="text-xs text-[var(--nf-muted)] font-medium mt-0.5">
-                          {getLocalizedStyleLabel(item.style, currentLanguage, item.generator)}
+                          {resolveStyleLabel(item.style, item.generator)}
                         </p>
                       )}
 
@@ -1666,16 +1719,17 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
                           data-testid="name-insight-trigger"
                           onClick={() => {
                             const genId = item.generator as GeneratorId;
-                            const meta = GENERATORS_METADATA[genId] || GENERATORS_METADATA.fantasy;
+                            const studioMeta = GENERATORS_METADATA[genId];
+                            const resolvedLabel = resolveGeneratorLabel(item.generator);
                             setActiveAnalysisItem({
                               item: {
                                 name: item.name,
                                 generatorId: genId,
-                                style: item.style,
-                                description: meta.description,
-                                icon: meta.icon,
-                                bestFor: meta.shortTitle,
-                                tone: item.style,
+                                style: resolveStyleLabel(item.style, item.generator),
+                                description: resolveGeneratorDescription(item.generator),
+                                icon: studioMeta?.icon || GENERATORS_METADATA.fantasy.icon,
+                                bestFor: studioMeta?.shortTitle || resolvedLabel,
+                                tone: resolveStyleLabel(item.style, item.generator),
                               },
                               batchNames: filteredEntries.map((e) => e.name),
                             });
@@ -2025,7 +2079,7 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
                 <option value="all">{controls.allGenerators}</option>
                 {availableHistoryGenerators.map((genId) => (
                   <option key={genId} value={genId}>
-                    {getLocalizedGeneratorShortTitle(genId as GeneratorId, currentLanguage, genId)}
+                    {resolveGeneratorLabel(genId)}
                   </option>
                 ))}
               </select>
@@ -2067,11 +2121,7 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
                     <div>
                       <div className="flex items-center justify-between gap-2 mb-1.5">
                         <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] rtl:tracking-normal text-[var(--nf-accent-ink)] truncate">
-                          {getLocalizedGeneratorShortTitle(
-                            item.generator as GeneratorId,
-                            currentLanguage,
-                            item.generator
-                          )}
+                          {resolveGeneratorLabel(item.generator)}
                         </span>
                         <span className="font-mono text-[10px] tabular-nums text-[var(--nf-subtle)] whitespace-nowrap shrink-0">
                           {genDate.toLocaleDateString(canonicalLanguage, {
@@ -2094,7 +2144,7 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
                       </h4>
                       {item.style && (
                         <p className="text-xs text-[var(--nf-muted)] font-medium mt-0.5">
-                          {getLocalizedStyleLabel(item.style, currentLanguage, item.generator)}
+                          {resolveStyleLabel(item.style, item.generator)}
                         </p>
                       )}
                     </div>
@@ -2105,16 +2155,18 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
                           type="button"
                           onClick={() => {
                             const genId = item.generator as GeneratorId;
-                            const meta = GENERATORS_METADATA[genId] || GENERATORS_METADATA.fantasy;
+                            const studioMeta = GENERATORS_METADATA[genId];
+                            const resolvedLabel = resolveGeneratorLabel(item.generator);
+                            const resolvedStyle = resolveStyleLabel(item.style, item.generator);
                             setActiveAnalysisItem({
                               item: {
                                 name: item.name,
                                 generatorId: genId,
-                                style: item.style,
-                                description: item.description || meta.description,
-                                icon: meta.icon,
-                                bestFor: item.bestFor || meta.shortTitle,
-                                tone: item.tone || item.style,
+                                style: resolvedStyle,
+                                description: item.description || resolveGeneratorDescription(item.generator),
+                                icon: studioMeta?.icon || GENERATORS_METADATA.fantasy.icon,
+                                bestFor: item.bestFor || studioMeta?.shortTitle || resolvedLabel,
+                                tone: item.tone || resolvedStyle,
                               },
                               batchNames: history.map((h) => h.name),
                             });

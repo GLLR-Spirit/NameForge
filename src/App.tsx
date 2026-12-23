@@ -2,16 +2,23 @@ import React, { lazy, Suspense, useState, useEffect } from 'react';
 import { useGeneratorLocalization } from './hooks/useGeneratorLocalization';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
-const HomeView = lazy(() => import('./views/HomeView').then((module) => ({ default: module.HomeView })));
-const GeneratorsListView = lazy(() => import('./views/GeneratorsListView').then((module) => ({ default: module.GeneratorsListView })));
-const GeneratorDetailView = lazy(() => import('./views/GeneratorDetailView').then((module) => ({ default: module.GeneratorDetailView })));
-const MyNamesView = lazy(() => import('./views/MyNamesView').then((module) => ({ default: module.MyNamesView })));
-const CreativeStudioView = lazy(() => import('./views/CreativeStudioView').then((module) => ({ default: module.CreativeStudioView })));
-const CatalogExplorerView = lazy(() => import('./views/CatalogExplorerView').then((module) => ({ default: module.CatalogExplorerView })));
+const loadHomeView = () => import('./views/HomeView').then((module) => ({ default: module.HomeView }));
+const loadGeneratorDetailView = () => import('./views/GeneratorDetailView').then((module) => ({ default: module.GeneratorDetailView }));
+const loadMyNamesView = () => import('./views/MyNamesView').then((module) => ({ default: module.MyNamesView }));
+const loadCreativeStudioView = () => import('./views/CreativeStudioView').then((module) => ({ default: module.CreativeStudioView }));
+const loadCatalogExplorerView = () => import('./views/CatalogExplorerView').then((module) => ({ default: module.CatalogExplorerView }));
+const loadCatalogGeneratorPageView = () => import('./views/CatalogGeneratorPageView').then((module) => ({ default: module.CatalogGeneratorPageView }));
+
+const HomeView = lazy(loadHomeView);
+const GeneratorDetailView = lazy(loadGeneratorDetailView);
+const MyNamesView = lazy(loadMyNamesView);
+const CreativeStudioView = lazy(loadCreativeStudioView);
+const CatalogExplorerView = lazy(loadCatalogExplorerView);
+const CatalogGeneratorPageView = lazy(loadCatalogGeneratorPageView);
 import { GeneratorId } from './types';
 import { GENERATORS_METADATA, ALL_GENERATORS_LIST } from './data/generators';
 import { CATALOG_FAMILIES_BY_ID } from './data/catalog/families/familiesData';
-import { CatalogFamilyId } from './data/catalog/catalogTypes';
+import { CatalogCategory, CatalogFamilyId } from './data/catalog/catalogTypes';
 import { CATALOG_MANIFEST } from './data/catalog/catalogManifest';
 import { applySettingsToDOM, getAppSettings, subscribeToSettings } from './services/settings';
 import { resolveLocaleDirection } from './i18n/localeRegistry';
@@ -32,7 +39,8 @@ export const App: React.FC = () => {
   const { title: getLocalizedGeneratorTitle, shortTitle: getLocalizedGeneratorShortTitle, description: getLocalizedGeneratorDescription } = useGeneratorLocalization();
   const [currentView, setCurrentView] = useState<string>('home');
   const [currentGenerator, setCurrentGenerator] = useState<GeneratorId>('fantasy');
-  const [generatorsCategory, setGeneratorsCategory] = useState<string>('all');
+  const [currentCatalogId, setCurrentCatalogId] = useState<string | null>(null);
+  const [currentCatalogMeta, setCurrentCatalogMeta] = useState<CatalogCategory | null>(null);
   const [catalogFamily, setCatalogFamily] = useState<CatalogFamilyId | 'all'>('all');
   const [styleStudioText, setStyleStudioText] = useState<string>('NameForge');
   const [studioContext, setStudioContext] = useState<CreativeStudioTransferContext | undefined>(undefined);
@@ -92,9 +100,10 @@ export const App: React.FC = () => {
       const aliases: Record<string, string> = {
         '': '/',
         faq: '/',
-        catalog: '/generators',
-        catalogue: '/generators',
-        'all-name-generators': '/generators',
+        catalog: '/categories',
+        catalogue: '/categories',
+        generators: '/categories',
+        'all-name-generators': '/categories',
         'my-names': '/my-names',
         'style-studio': '/creative-studio/text-styles',
         'atelier-style': '/creative-studio/text-styles',
@@ -111,22 +120,16 @@ export const App: React.FC = () => {
         'creative-studio': '/creative-studio/text-styles',
       };
       let targetPath = aliases[normalized] || (normalized.startsWith('catalog/') || normalized.startsWith('catalogue/')
-        ? '/generators'
+        ? '/categories'
         : normalized ? '/' + normalized : '/');
       const params = new URLSearchParams(window.location.search);
       new URLSearchParams(rawQuery).forEach((value, key) => params.set(key, value));
-      if (normalized.startsWith('catalog/') || normalized.startsWith('catalogue/')) {
-        const family = normalized.split('/')[1] || '';
-        if (family) params.set('category', family);
-      }
       const query = params.toString();
       window.history.replaceState(null, '', withAppBasePath(targetPath) + (query ? '?' + query : ''));
     }
 
     const pathname = stripAppBasePath(window.location.pathname).replace(/\/+$/, '') || '/';
     const route = pathname.replace(/^\/+/, '');
-    const params = new URLSearchParams(window.location.search);
-    const validFamilies = new Set(['all', 'fantasy', 'business', 'creative', 'innovation']);
 
     if (!route) {
       setCurrentView('home');
@@ -136,11 +139,13 @@ export const App: React.FC = () => {
       route === 'generators' ||
       route === 'all-name-generators' ||
       route === 'catalog' ||
-      route === 'catalogue'
+      route === 'catalogue' ||
+      route.startsWith('catalog/') ||
+      route.startsWith('catalogue/')
     ) {
-      const requestedCategory = params.get('category') || params.get('family') || 'all';
-      setGeneratorsCategory(validFamilies.has(requestedCategory) ? requestedCategory : 'all');
-      setCurrentView('generators');
+      window.history.replaceState(null, '', withAppBasePath('/categories'));
+      setCatalogFamily('all');
+      setCurrentView('categories');
       return;
     }
     if (route === 'categories' || route.startsWith('categories/')) {
@@ -168,7 +173,14 @@ export const App: React.FC = () => {
       try { generatorId = decodeURIComponent(generatorId); } catch { /* Keep the original route segment. */ }
       if (GENERATORS_METADATA[generatorId as GeneratorId]) {
         setCurrentGenerator(generatorId as GeneratorId);
+        setCurrentCatalogId(null);
+        setCurrentCatalogMeta(null);
         setCurrentView('generator-detail');
+        return;
+      }
+      if (generatorId) {
+        setCurrentCatalogId(generatorId);
+        setCurrentView('catalog-generator');
         return;
       }
     }
@@ -205,23 +217,37 @@ export const App: React.FC = () => {
     };
   }, []);
 
+  // Preload core view chunks during browser idle time so route switching feels instantaneous and synchronized.
+  useEffect(() => {
+    const preload = () => {
+      void loadCatalogExplorerView();
+      void loadCatalogGeneratorPageView();
+      void loadCreativeStudioView();
+      void loadMyNamesView();
+      void loadGeneratorDetailView();
+    };
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      const idleId = w.requestIdleCallback(preload, { timeout: 1500 });
+      return () => w.cancelIdleCallback?.(idleId);
+    }
+    const timer = window.setTimeout(preload, 900);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   const handleNavigate = (
     view: string,
     generatorId?: GeneratorId | string,
     transferContext?: CreativeStudioTransferContext
   ) => {
-    const validFamilies = new Set(['all', 'fantasy', 'business', 'creative', 'innovation']);
     if (view === 'home') {
       window.history.pushState(null, '', withAppBasePath('/'));
       setCurrentView('home');
       scrollToTop();
-    } else if (view === 'generators' || view === 'catalog' || view === 'catalogue') {
-      const nextFamily = typeof generatorId === 'string' && validFamilies.has(generatorId) ? generatorId : 'all';
-      setGeneratorsCategory(nextFamily);
-      window.history.pushState(null, '', withAppBasePath(nextFamily === 'all' ? '/generators' : '/generators?category=' + encodeURIComponent(nextFamily)));
-      setCurrentView('generators');
-      scrollToTop();
-    } else if (view === 'categories') {
+    } else if (view === 'generators' || view === 'catalog' || view === 'catalogue' || view === 'categories') {
       const nextFam =
         typeof generatorId === 'string' && CATALOG_FAMILIES_BY_ID[generatorId as CatalogFamilyId]
           ? (generatorId as CatalogFamilyId)
@@ -254,10 +280,18 @@ export const App: React.FC = () => {
       setCurrentView('creative-studio');
       scrollToTop();
     } else if (view === 'generator-detail' && generatorId) {
-      const gId = generatorId as GeneratorId;
-      window.history.pushState(null, '', withAppBasePath('/generator/' + encodeURIComponent(gId)));
-      setCurrentGenerator(gId);
-      setCurrentView('generator-detail');
+      const targetId = String(generatorId);
+      window.history.pushState(null, '', withAppBasePath('/generator/' + encodeURIComponent(targetId)));
+      if (GENERATORS_METADATA[targetId as GeneratorId]) {
+        setCurrentGenerator(targetId as GeneratorId);
+        setCurrentCatalogId(null);
+        setCurrentCatalogMeta(null);
+        setCurrentView('generator-detail');
+      } else {
+        setCurrentCatalogId(targetId);
+        setCurrentCatalogMeta(null);
+        setCurrentView('catalog-generator');
+      }
       scrollToTop();
     }
   };
@@ -293,7 +327,6 @@ export const App: React.FC = () => {
     const catalogCountLabel = CATALOG_MANIFEST.totalCategories.toLocaleString(isFrUi ? 'fr-FR' : 'en-US');
     const titles: Record<string, string> = {
       home: `NameForge — ${catalogCountLabel} ${labels.pageTitles.home}`,
-      generators: `${labels.pageTitles.generators} (${catalogCountLabel}) — NameForge`,
       categories: activeCatalogFamilyMeta
         ? `${isFrUi ? activeCatalogFamilyMeta.name : activeCatalogFamilyMeta.name_en} — ${isFrUi ? 'Catégories' : 'Categories'} | NameForge`
         : `${catalogCountLabel} ${isFrUi ? `Catégories en ${CATALOG_MANIFEST.familyCount} familles` : `Categories across ${CATALOG_MANIFEST.familyCount} families`} — NameForge`,
@@ -304,27 +337,39 @@ export const App: React.FC = () => {
     const generatorTitle = generatorMeta
       ? getLocalizedGeneratorTitle(currentGenerator, settings.language, generatorMeta.title)
       : labels.pageTitles.generator;
+    const catalogGenTitle =
+      currentView === 'catalog-generator' && currentCatalogMeta
+        ? isFrUi
+          ? currentCatalogMeta.name
+          : currentCatalogMeta.name_en
+        : labels.pageTitles.generator;
     const title = currentView === 'generator-detail'
       ? `${generatorTitle} | NameForge`
+      : currentView === 'catalog-generator'
+      ? `${catalogGenTitle} | NameForge`
       : titles[currentView] || 'NameForge';
     const description =
-      currentView === 'categories'
+      currentView === 'catalog-generator' && currentCatalogMeta
+        ? isFrUi
+          ? currentCatalogMeta.description
+          : currentCatalogMeta.description_en
+        : currentView === 'categories'
         ? activeCatalogFamilyMeta
           ? isFrUi
             ? activeCatalogFamilyMeta.description
             : activeCatalogFamilyMeta.description_en
           : isFrUi
-          ? `Explorez les ${CATALOG_MANIFEST.totalCategories.toLocaleString('fr-FR')} catégories de générateurs de noms NameForge réparties en ${CATALOG_MANIFEST.familyCount} familles et ${CATALOG_MANIFEST.subfamilyCount} sous-familles, reliées aux ${ALL_GENERATORS_LIST.length} générateurs actifs.`
-          : `Explore NameForge's ${CATALOG_MANIFEST.totalCategories.toLocaleString('en-US')} name generator categories across ${CATALOG_MANIFEST.familyCount} families and ${CATALOG_MANIFEST.subfamilyCount} subfamilies, transparently mapped to ${ALL_GENERATORS_LIST.length} live generators.`
+          ? `Explorez les ${CATALOG_MANIFEST.activeTotal.toLocaleString('fr-FR')} générateurs de noms actifs NameForge répartis en ${CATALOG_MANIFEST.familyCount} familles et ${CATALOG_MANIFEST.subfamilyCount} sous-familles, disponibles dans 16 langues officielles (dont ${ALL_GENERATORS_LIST.length} studios complets dédiés).`
+          : `Explore NameForge's ${CATALOG_MANIFEST.activeTotal.toLocaleString('en-US')} live name generators across ${CATALOG_MANIFEST.familyCount} families and ${CATALOG_MANIFEST.subfamilyCount} subfamilies in 16 official languages (including ${ALL_GENERATORS_LIST.length} dedicated full studios).`
         : getSeoDescription(
-            (currentView === 'creative-studio' ? 'style-studio' : currentView) as
+            (currentView === 'creative-studio' ? 'style-studio' : currentView === 'catalog-generator' ? 'generator-detail' : currentView) as
               | 'home'
-              | 'generators'
+              | 'categories'
               | 'my-names'
               | 'style-studio'
               | 'generator-detail',
             settings.language,
-            currentView === 'creative-studio' ? labels.pageTitles.styleStudio : generatorTitle
+            currentView === 'creative-studio' ? labels.pageTitles.styleStudio : currentView === 'catalog-generator' ? catalogGenTitle : generatorTitle
           );
 
     document.title = title;
@@ -345,7 +390,7 @@ export const App: React.FC = () => {
       page_location: window.location.href,
       page_path: window.location.pathname + window.location.search,
     });
-  }, [currentView, currentGenerator, catalogFamily, settings.language, getLocalizedGeneratorTitle]);
+  }, [currentView, currentGenerator, currentCatalogMeta, catalogFamily, settings.language, getLocalizedGeneratorTitle]);
 
   return (
     <div className="nf-app-shell min-h-screen flex flex-col font-sans transition-colors duration-200">
@@ -372,24 +417,33 @@ export const App: React.FC = () => {
             </div>
           }
         >
-          {currentView === 'home' && <HomeView onNavigate={handleNavigate} />}
-          {currentView === 'generators' && (
-            <GeneratorsListView onNavigate={handleNavigate} initialCategory={generatorsCategory} />
-          )}
-          {currentView === 'categories' && (
-            <CatalogExplorerView onNavigate={handleNavigate} initialFamily={catalogFamily} />
-          )}
-          {currentView === 'generator-detail' && (
-            <GeneratorDetailView generatorId={currentGenerator} onNavigate={handleNavigate} />
-          )}
-          {currentView === 'my-names' && <MyNamesView onNavigate={handleNavigate} />}
-          {currentView === 'creative-studio' && (
-            <CreativeStudioView
-              onNavigate={handleNavigate}
-              initialText={styleStudioText}
-              initialContext={studioContext}
-            />
-          )}
+          <div
+            key={`${currentView}:${currentView === 'generator-detail' ? currentGenerator : currentView === 'catalog-generator' ? currentCatalogId || '' : currentView === 'categories' ? catalogFamily : ''}`}
+            className="nf-page-transition"
+          >
+            {currentView === 'home' && <HomeView onNavigate={handleNavigate} />}
+            {currentView === 'categories' && (
+              <CatalogExplorerView onNavigate={handleNavigate} initialFamily={catalogFamily} />
+            )}
+            {currentView === 'generator-detail' && (
+              <GeneratorDetailView generatorId={currentGenerator} onNavigate={handleNavigate} />
+            )}
+            {currentView === 'catalog-generator' && currentCatalogId && (
+              <CatalogGeneratorPageView
+                categoryId={currentCatalogId}
+                onNavigate={handleNavigate}
+                onMetaLoaded={setCurrentCatalogMeta}
+              />
+            )}
+            {currentView === 'my-names' && <MyNamesView onNavigate={handleNavigate} />}
+            {currentView === 'creative-studio' && (
+              <CreativeStudioView
+                onNavigate={handleNavigate}
+                initialText={styleStudioText}
+                initialContext={studioContext}
+              />
+            )}
+          </div>
         </Suspense>
       </main>
 

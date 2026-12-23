@@ -272,8 +272,8 @@ function renderFamilyHubPage(family: CatalogFamily, lang: 'fr' | 'en'): string {
           .join('\n')
       : `      <li>${escapeHtml(
           isFr
-            ? 'Aucun générateur dédié actif pour le moment — explorez les 234 générateurs actifs via le répertoire.'
-            : 'No dedicated live generator yet — browse all 234 live generators in the directory.'
+            ? 'Générateur natif instantané actif dans les 16 langues officielles — explorez aussi les 234 studios complets dédiés.'
+            : 'Live native instant generator across all 16 official languages — also explore all 234 dedicated full studios.'
         )}</li>`;
 
   return `<!doctype html>

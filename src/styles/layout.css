@@ -288,18 +288,18 @@
   box-shadow: 0 0 0 3px var(--nf-primary-soft);
 }
 
-/* Western Coffeehouse Editorial Primitives */
+/* Literary Café Atelier Editorial Primitives */
 .nf-menu-frame {
   position: relative;
   background-color: var(--nf-surface);
   border: 1px solid var(--nf-border-strong);
   border-radius: var(--nf-radius-card);
-  box-shadow: inset 0 0 0 4px var(--nf-surface), inset 0 0 0 5px var(--nf-border), var(--nf-shadow-soft);
+  box-shadow: var(--nf-shadow-soft);
 }
 
 .nf-stamp-kicker {
-  font-family: var(--nf-font-slab);
-  letter-spacing: 0.14em;
+  font-family: var(--nf-font-sans);
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   font-weight: 600;
 }
@@ -319,21 +319,21 @@
 }
 
 .nf-band-espresso {
-  background-color: #241711;
-  color: #f5efe5;
-  border-color: rgba(233, 221, 201, 0.18);
+  background-color: #1e1916;
+  color: #f5f0e6;
+  border-color: rgba(235, 227, 213, 0.16);
 }
 
 .nf-band-espresso .nf-muted-on-espresso {
-  color: #cbb99d;
+  color: #c8bfae;
 }
 
 .nf-band-espresso .nf-subtle-on-espresso {
-  color: #ad977b;
+  color: #9e9382;
 }
 
 .nf-band-espresso .nf-accent-on-espresso {
-  color: #dfa978;
+  color: #dec087;
 }
 
 .nf-band-cream {
@@ -507,11 +507,11 @@
   }
 }
 
-/* Animations */
+/* Animations (disabled by default via html.reduce-motion; active when user enables Animations in Settings) */
 @keyframes nf-fade-in {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -519,16 +519,73 @@
   }
 }
 
-.animate-fade-in {
-  animation: nf-fade-in 160ms var(--nf-ease) both;
+@keyframes nf-page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.994);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
-html.reduce-motion .animate-fade-in {
-  animation: none;
+@keyframes nf-modal-pop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+html.allow-motion .nf-page-transition {
+  animation: nf-page-enter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html.allow-motion .animate-fade-in {
+  animation: nf-fade-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html.allow-motion .nf-name-result-card {
+  animation: nf-fade-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, box-shadow 180ms ease;
+}
+
+html.allow-motion .nf-name-result-card:nth-child(2) { animation-delay: 25ms; }
+html.allow-motion .nf-name-result-card:nth-child(3) { animation-delay: 50ms; }
+html.allow-motion .nf-name-result-card:nth-child(4) { animation-delay: 75ms; }
+html.allow-motion .nf-name-result-card:nth-child(5) { animation-delay: 100ms; }
+html.allow-motion .nf-name-result-card:nth-child(6) { animation-delay: 125ms; }
+
+html.allow-motion .nf-name-result-card:hover {
+  transform: translateY(-2px);
+}
+
+html.allow-motion .nf-btn-primary:active,
+html.allow-motion .nf-btn-secondary:active {
+  transform: scale(0.97);
+}
+
+html.allow-motion [data-modal-layer="top"] > div {
+  animation: nf-modal-pop 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html.reduce-motion .nf-page-transition,
+html.reduce-motion .animate-fade-in,
+html.reduce-motion .nf-name-result-card,
+html.reduce-motion [data-modal-layer="top"] > div {
+  animation: none !important;
+  transform: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html:not(.allow-motion) .animate-fade-in {
+  html:not(.allow-motion) .nf-page-transition,
+  html:not(.allow-motion) .animate-fade-in,
+  html:not(.allow-motion) .nf-name-result-card,
+  html:not(.allow-motion) [data-modal-layer="top"] > div {
     animation: none;
   }
 }

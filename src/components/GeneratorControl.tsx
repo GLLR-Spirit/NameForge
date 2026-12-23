@@ -1,14 +1,7 @@
 import React from 'react';
 import {
-  Sparkles,
   RefreshCw,
-  Globe,
   X,
-  CheckCircle2,
-  Check,
-  Info,
-  AlertTriangle,
-  HelpCircle,
   SlidersHorizontal,
   ChevronDown,
 } from 'lucide-react';
@@ -19,10 +12,6 @@ import { getTranslations } from '../i18n';
 import { getLocalizedStyleLabel } from '../i18n/styleLabels';
 import { canonicalLanguage, getLocaleEntry, resolveCanonicalLocale } from '../i18n/localeRegistry';
 import { getAutoGenFallbackNotice } from '../i18n/generatedMetadata';
-import {
-  getGeneratorCompatibilityAssessment,
-  type CompatibilityLevel,
-} from '../services/languageCompatibility';
 import { getEngineUiLabels } from '../i18n/engineLabels';
 import {
   getSubcategoryProfiles,
@@ -58,6 +47,7 @@ interface GeneratorControlProps {
   onGenerationMethodChange?: (m: GenerationMethod | 'auto') => void;
   onGenerate: () => void;
   isGenerating?: boolean;
+  advancedExtra?: React.ReactNode;
 }
 
 const QUANTITY_WORD: Record<string, string> = {
@@ -69,34 +59,41 @@ const QUANTITY_WORD: Record<string, string> = {
 };
 
 const KEYWORD_COPY: Record<string, { label: string; placeholder: string; clear: string }> = {
-  en: { label: 'Inspiration keyword', placeholder: 'Optional inspiration keyword or root (e.g. Aero, Wolf, Luna, Zen, Nova)...', clear: 'Clear keyword' },
-  fr: { label: 'Mot-clé d’inspiration', placeholder: 'Mot-clé ou racine d’inspiration optionnel (ex. Aero, Loup, Luna, Zen, Nova)...', clear: 'Effacer le mot-clé' },
-  es: { label: 'Palabra clave de inspiración', placeholder: 'Palabra clave o raíz opcional para inspirarte (p. ej., Aero, Lobo, Luna, Zen, Nova)…', clear: 'Borrar palabra clave' },
-  de: { label: 'Inspirations-Stichwort', placeholder: 'Optionales Stichwort oder Wortwurzel (z. B. Aero, Wolf, Luna, Zen, Nova)…', clear: 'Stichwort löschen' },
-  it: { label: 'Parola chiave di ispirazione', placeholder: 'Parola chiave o radice facoltativa (es. Aero, Lupo, Luna, Zen, Nova)…', clear: 'Cancella parola chiave' },
-  pt: { label: 'Palavra-chave de inspiração', placeholder: 'Palavra-chave ou raiz opcional (ex.: Aero, Lobo, Luna, Zen, Nova)…', clear: 'Limpar palavra-chave' },
-  ar: { label: 'كلمة مفتاحية للإلهام', placeholder: 'كلمة مفتاحية أو جذر اختياري للإلهام (مثل Aero وLuna وZen وNova)…', clear: 'مسح الكلمة المفتاحية' },
-  tr: { label: 'İlham anahtar sözcüğü', placeholder: 'İsteğe bağlı ilham anahtar sözcüğü veya kökü (örn. Aero, Wolf, Luna, Nova)…', clear: 'Anahtar kelimeyi temizle' },
-  ja: { label: 'インスピレーションキーワード', placeholder: '任意のキーワードまたは語根（例：Aero、Luna、Zen、Nova）…', clear: 'キーワードをクリア' },
-  ko: { label: '영감 키워드', placeholder: '선택 사항 영감 키워드 또는 어근 (예: Aero, Luna, Zen, Nova)…', clear: '키워드 지우기' },
-  zh: { label: '灵感关键词', placeholder: '可选的灵感关键词或词根（例如 Aero、Luna、Zen、Nova）…', clear: '清除关键词' },
-  ru: { label: 'Ключевое слово', placeholder: 'Необязательное ключевое слово или корень (например, Aero, Luna, Zen, Nova)...', clear: 'Очистить ключевое слово' },
-  hi: { label: 'प्रेरणा कीवर्ड', placeholder: 'वैकल्पिक कीवर्ड या मूल शब्द (जैसे Aero, Luna, Zen, Nova)…', clear: 'कीवर्ड हटाएँ' },
-  nl: { label: 'Inspiratietrefwoord', placeholder: 'Optioneel trefwoord of woordstam (bijv. Aero, Wolf, Luna, Zen, Nova)…', clear: 'Zoekwoord wissen' },
-  pl: { label: 'Słowo kluczowe', placeholder: 'Opcjonalne słowo kluczowe lub rdzeń (np. Aero, Luna, Zen, Nova)…', clear: 'Wyczyść słowo kluczowe' },
-  sv: { label: 'Inspirationsord', placeholder: 'Valfritt inspirationsord eller ordstam (t.ex. Aero, Luna, Zen, Nova)…', clear: 'Rensa nyckelord' },
-  vi: { label: 'Từ khóa gợi ý', placeholder: 'Từ khóa hoặc gốc từ tùy chọn (ví dụ: Aero, Luna, Zen, Nova)…', clear: 'Xóa từ khóa' },
-  id: { label: 'Kata kunci inspirasi', placeholder: 'Kata kunci atau akar kata opsional (mis. Aero, Luna, Zen, Nova)…', clear: 'Hapus kata kunci' },
-  th: { label: 'คำหลักสร้างแรงบันดาลใจ', placeholder: 'คำหลักหรือรากศัพท์ (ไม่บังคับ) เช่น Aero, Luna, Zen, Nova…', clear: 'ล้างคำหลัก' },
-  el: { label: 'Λέξη-κλειδί έμπνευσης', placeholder: 'Προαιρετική λέξη-κλειδί ή ρίζα (π.χ. Aero, Luna, Zen, Nova)…', clear: 'Εκκαθάριση λέξης-κλειδιού' },
-  he: { label: 'מילת מפתח להשראה', placeholder: 'מילת מפתח או שורש אופציונליים (למשל Aero, Luna, Zen, Nova)…', clear: 'נקה מילת מפתח' },
-  cs: { label: 'Klíčové slovo', placeholder: 'Volitelné klíčové slovo nebo kořen (např. Aero, Luna, Zen, Nova)…', clear: 'Vymazat klíčové slovo' },
-  ro: { label: 'Cuvânt-cheie', placeholder: 'Cuvânt-cheie sau rădăcină opțională (de ex., Aero, Luna, Zen, Nova)…', clear: 'Șterge cuvântul-cheie' },
-  da: { label: 'Inspirationsord', placeholder: 'Valgfrit inspirationsord eller ordstamme (f.eks. Aero, Luna, Zen, Nova)…', clear: 'Ryd søgeord' },
-  fi: { label: 'Inspiraatiosana', placeholder: 'Valinnainen inspiraatiosana tai vartalo (esim. Aero, Luna, Zen, Nova)…', clear: 'Tyhjennä avainsana' },
-  uk: { label: 'Ключове слово', placeholder: 'Необов’язкове слово або корінь (напр. Aero, Wolf, Luna, Zen, Nova)...', clear: 'Очистити ключове слово' },
-  bn: { label: 'অনুপ্রেরণার শব্দ', placeholder: 'ঐচ্ছিক অনুপ্রেরণার শব্দ বা মূল (যেমন Aero, Wolf, Luna, Zen, Nova)...', clear: 'কীওয়ার্ড মুছুন' },
-  nb: { label: 'Inspirasjonsord', placeholder: 'Valgfritt inspirasjonsord eller stamme (f.eks. Aero, Wolf, Luna, Zen, Nova)...', clear: 'Fjern nøkkelord' },
+  en: { label: 'Keyword', placeholder: 'Optional keyword or root (e.g. Luna, Nova, Wolf)...', clear: 'Clear keyword' },
+  fr: { label: 'Mot-clé', placeholder: 'Mot-clé optionnel (ex. Luna, Nova, Loup)...', clear: 'Effacer le mot-clé' },
+  es: { label: 'Palabra clave', placeholder: 'Palabra clave opcional (p. ej., Luna, Nova)...', clear: 'Borrar palabra clave' },
+  de: { label: 'Stichwort', placeholder: 'Optionales Stichwort (z. B. Luna, Nova)...', clear: 'Stichwort löschen' },
+  it: { label: 'Parola chiave', placeholder: 'Parola chiave facoltativa (es. Luna, Nova)...', clear: 'Cancella parola chiave' },
+  pt: { label: 'Palavra-chave', placeholder: 'Palavra-chave opcional (ex.: Luna, Nova)...', clear: 'Limpar palavra-chave' },
+  ar: { label: 'كلمة مفتاحية', placeholder: 'كلمة مفتاحية اختيارية (مثل Luna، Nova)...', clear: 'مسح الكلمة المفتاحية' },
+  tr: { label: 'Anahtar kelime', placeholder: 'İsteğe bağlı anahtar kelime (örn. Luna, Nova)...', clear: 'Anahtar kelimeyi temizle' },
+  ja: { label: 'キーワード', placeholder: '任意のキーワード（例：Luna、Nova）…', clear: 'キーワードをクリア' },
+  ko: { label: '키워드', placeholder: '선택 사항 키워드 (예: Luna, Nova)…', clear: '키워드 지우기' },
+  zh: { label: '关键词', placeholder: '可选关键词（例如 Luna、Nova）…', clear: '清除关键词' },
+  ru: { label: 'Ключевое слово', placeholder: 'Необязательное слово (например, Luna, Nova)...', clear: 'Очистить слово' },
+  hi: { label: 'कीवर्ड', placeholder: 'वैकल्पिक कीवर्ड (जैसे Luna, Nova)…', clear: 'कीवर्ड हटाएँ' },
+  nl: { label: 'Trefwoord', placeholder: 'Optioneel trefwoord (bijv. Luna, Nova)...', clear: 'Zoekwoord wissen' },
+  pl: { label: 'Słowo kluczowe', placeholder: 'Opcjonalne słowo (np. Luna, Nova)...', clear: 'Wyczyść słowo' },
+  id: { label: 'Kata kunci', placeholder: 'Kata kunci opsional (mis. Luna, Nova)...', clear: 'Hapus kata kunci' },
+};
+
+const MORE_OPTIONS_COPY: Record<string, string> = {
+  en: 'More options',
+  fr: 'Plus d’options',
+  es: 'Más opciones',
+  de: 'Weitere Optionen',
+  it: 'Altre opzioni',
+  pt: 'Mais opções',
+  ar: 'خيارات إضافية',
+  tr: 'Daha fazla seçenek',
+  ja: '詳細オプション',
+  ko: '추가 옵션',
+  zh: '更多选项',
+  ru: 'Больше параметров',
+  hi: 'अधिक विकल्प',
+  nl: 'Meer opties',
+  pl: 'Więcej opcji',
+  id: 'Opsi lainnya',
 };
 
 const EXTRA_OPTIONS_COPY: Record<
@@ -118,62 +115,8 @@ const EXTRA_OPTIONS_COPY: Record<
   hi: { formatCompound: 'संयुक्त (दो भाग)', formatMinimal: 'न्यूनतम (संक्षिप्त)', genderNeutral: 'तटस्थ / यूनिसेक्स' },
   nl: { formatCompound: 'Samengesteld', formatMinimal: 'Minimaal (Kort)', genderNeutral: 'Neutraal / Unisex' },
   pl: { formatCompound: 'Złożony (dwuczłonowy)', formatMinimal: 'Minimalny (Krótki)', genderNeutral: 'Neutralny / Uniseks' },
-  sv: { formatCompound: 'Sammansatt', formatMinimal: 'Minimal (Kort)', genderNeutral: 'Neutral / Unisex' },
-  vi: { formatCompound: 'Tên ghép (Hai phần)', formatMinimal: 'Tối giản (Ngắn)', genderNeutral: 'Trung tính' },
   id: { formatCompound: 'Majemuk (Dua bagian)', formatMinimal: 'Minimalis (Singkat)', genderNeutral: 'Netral / Uniseks' },
-  th: { formatCompound: 'คำประสม (2 ส่วน)', formatMinimal: 'มินิมอล (กระชับ)', genderNeutral: 'เป็นกลาง / ไม่ระบุเพศ' },
-  el: { formatCompound: 'Σύνθετο (Διμερές)', formatMinimal: 'Μινιμαλιστικό (Σύντομο)', genderNeutral: 'Ουδέτερο' },
-  he: { formatCompound: 'מורכב (דו-שורשי)', formatMinimal: 'מינימלי (קצר)', genderNeutral: 'ניטרלי' },
-  cs: { formatCompound: 'Složené (dvoučlenné)', formatMinimal: 'Minimální (Krátké)', genderNeutral: 'Neutrální' },
-  ro: { formatCompound: 'Compus (Două părți)', formatMinimal: 'Minimalist (Scurt)', genderNeutral: 'Neutru / Unisex' },
-  da: { formatCompound: 'Sammensat', formatMinimal: 'Minimal (Kort)', genderNeutral: 'Neutral / Unisex' },
-  fi: { formatCompound: 'Yhdistetty', formatMinimal: 'Minimalistinen (Lyhyt)', genderNeutral: 'Neutraali' },
-  uk: { formatCompound: 'Складене (два корені)', formatMinimal: 'Мінімалістичне', genderNeutral: 'Нейтральний / Унісекс' },
-  bn: { formatCompound: 'যৌগিক (দ্বি-অংশ)', formatMinimal: 'সংক্ষিপ্ত (মিনিমাল)', genderNeutral: 'নিরপেক্ষ' },
-  nb: { formatCompound: 'Sammensatt', formatMinimal: 'Minimal (Kort)', genderNeutral: 'Nøytral / Unisex' },
 };
-
-function getCompatibilityIndicatorMeta(level: CompatibilityLevel) {
-  switch (level) {
-    case 'highly-compatible':
-      return {
-        Icon: CheckCircle2,
-        classes:
-          'bg-[var(--nf-success-bg)] text-[var(--nf-success)] border-[var(--nf-success-border)]',
-      };
-    case 'compatible':
-      return {
-        Icon: Check,
-        classes:
-          'bg-[var(--nf-primary-soft)] text-[var(--nf-ink)] border-[var(--nf-border-strong)]',
-      };
-    case 'alternative-style':
-      return {
-        Icon: Sparkles,
-        classes:
-          'bg-[var(--nf-primary-soft)] text-[var(--nf-accent-ink)] border-[var(--nf-border-strong)]',
-      };
-    case 'limited-resources':
-      return {
-        Icon: Info,
-        classes:
-          'bg-[var(--nf-warning-bg)] text-[var(--nf-warning)] border-[var(--nf-warning-border)]',
-      };
-    case 'requires-review':
-      return {
-        Icon: AlertTriangle,
-        classes:
-          'bg-[var(--nf-danger-bg)] text-[var(--nf-danger)] border-[var(--nf-danger-border)]',
-      };
-    case 'not-evaluated':
-    default:
-      return {
-        Icon: HelpCircle,
-        classes:
-          'bg-[var(--nf-surface-muted)] text-[var(--nf-muted)] border-[var(--nf-border)]',
-      };
-  }
-}
 
 export const GeneratorControl: React.FC<GeneratorControlProps> = ({
   generatorId,
@@ -201,6 +144,7 @@ export const GeneratorControl: React.FC<GeneratorControlProps> = ({
   onGenerationMethodChange,
   onGenerate,
   isGenerating = false,
+  advancedExtra,
 }) => {
   const settings = getAppSettings();
   const lang = resolveCanonicalLocale(settings.language);
@@ -210,6 +154,7 @@ export const GeneratorControl: React.FC<GeneratorControlProps> = ({
   const dataLang = canonicalLanguage(lang);
   const namesLabel = QUANTITY_WORD[dataLang] || 'names';
   const keywordLabels = KEYWORD_COPY[dataLang] || KEYWORD_COPY.en;
+  const moreOptionsLabel = MORE_OPTIONS_COPY[dataLang] || MORE_OPTIONS_COPY.en;
   const extraOptions = EXTRA_OPTIONS_COPY[dataLang] || EXTRA_OPTIONS_COPY.en;
   const genLanguages = React.useMemo(() => getLocalizedGenLanguages(lang), [lang]);
   const showAutoFallbackNotice = genLanguage === 'auto' && !getLocaleEntry(lang).genLanguageReady;
@@ -228,17 +173,14 @@ export const GeneratorControl: React.FC<GeneratorControlProps> = ({
     () => (generatorId ? getContextualParamSchemaForGenerator(generatorId) : null),
     [generatorId]
   );
-  const hasContextControls = Boolean(
-    onGenerationMethodChange || (contextSchema && contextSchema.params.length > 0 && onContextualParamsChange)
-  );
-  const activeContextCount =
+
+  const activeAdvancedCount =
+    (subcategoryId ? 1 : 0) +
+    (n4ArchetypeId ? 1 : 0) +
+    (format !== 'title' ? 1 : 0) +
+    (gender !== 'any' ? 1 : 0) +
     Object.values(contextualParams).filter((v) => v && v !== 'any').length +
     (generationMethod && generationMethod !== 'auto' ? 1 : 0);
-
-  const assessment = generatorId
-    ? getGeneratorCompatibilityAssessment(generatorId, genLanguage, lang)
-    : null;
-  const badgeMeta = assessment ? getCompatibilityIndicatorMeta(assessment.level) : null;
 
   React.useEffect(() => {
     if (styles.length > 0 && !styles.some((s) => s.key === style)) {
@@ -246,107 +188,14 @@ export const GeneratorControl: React.FC<GeneratorControlProps> = ({
     }
   }, [generatorId, styles, style, onStyleChange]);
 
-  const selectClass =
-    'nf-input w-full h-11 px-3 py-2 text-xs font-semibold cursor-pointer';
-  const labelClass =
-    'block font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--nf-accent-ink)] mb-1.5';
+  const selectClass = 'nf-input w-full h-10 min-h-0 px-3 text-xs sm:text-[13px] font-medium cursor-pointer';
+  const labelClass = 'block text-[11px] font-semibold text-[var(--nf-muted)] mb-1.5';
 
   return (
     <div className="nf-generator-controls w-full space-y-4">
-      {/* Optional N3 Subcategory / Profile Strip (e.g. 13 Dragon Types, Kingdom Realms, Brand Tiers) */}
-      {subcategories.length > 0 && onSubcategoryChange && (
-        <div className="pb-3 border-b border-[var(--nf-border)] space-y-2" data-testid="engine-subcategory-strip">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--nf-accent-ink)]">
-              {engineLabels.subcategories}
-            </span>
-            {subcategoryId && (
-              <button
-                type="button"
-                onClick={() => onSubcategoryChange(undefined)}
-                className="text-[11px] font-semibold text-[var(--nf-muted)] hover:text-[var(--nf-ink)] cursor-pointer"
-              >
-                {engineLabels.all}
-              </button>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label={engineLabels.subcategories}>
-            <button
-              type="button"
-              onClick={() => onSubcategoryChange(undefined)}
-              aria-pressed={!subcategoryId}
-              className={`px-2.5 py-1.5 text-xs font-semibold rounded-[var(--nf-radius-sm)] border transition cursor-pointer ${
-                !subcategoryId
-                  ? 'bg-[var(--nf-primary)] text-[var(--nf-primary-ink)] border-[var(--nf-primary)]'
-                  : 'bg-[var(--nf-surface-muted)] text-[var(--nf-ink)] border-[var(--nf-border)] hover:border-[var(--nf-border-strong)]'
-              }`}
-            >
-              {engineLabels.all}
-            </button>
-            {subcategories.map((sub) => {
-              const active = subcategoryId === sub.id;
-              return (
-                <button
-                  key={sub.id}
-                  type="button"
-                  onClick={() => onSubcategoryChange(active ? undefined : sub.id)}
-                  aria-pressed={active}
-                  title={isFr ? sub.descriptionFr : sub.descriptionEn}
-                  className={`px-2.5 py-1.5 text-xs font-semibold rounded-[var(--nf-radius-sm)] border transition cursor-pointer ${
-                    active
-                      ? 'bg-[var(--nf-primary)] text-[var(--nf-primary-ink)] border-[var(--nf-primary)]'
-                      : 'bg-[var(--nf-surface-muted)] text-[var(--nf-ink)] border-[var(--nf-border)] hover:border-[var(--nf-border-strong)]'
-                  }`}
-                >
-                  {isFr ? sub.labelFr : sub.labelEn}
-                </button>
-              );
-            })}
-          </div>
-
-          {n4Archetypes.length > 0 && onN4ArchetypeChange && (
-            <div className="pt-2 border-t border-dashed border-[var(--nf-border)] flex flex-wrap items-center gap-1.5" data-testid="engine-n4-strip">
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--nf-muted)] me-1">
-                {engineLabels.archetypes}
-              </span>
-              <button
-                type="button"
-                onClick={() => onN4ArchetypeChange(undefined)}
-                aria-pressed={!n4ArchetypeId}
-                className={`px-2 py-1 text-[11px] font-semibold rounded-[var(--nf-radius-sm)] border transition cursor-pointer ${
-                  !n4ArchetypeId
-                    ? 'bg-[var(--nf-primary)] text-[var(--nf-primary-ink)] border-[var(--nf-primary)]'
-                    : 'bg-[var(--nf-surface)] text-[var(--nf-muted)] border-[var(--nf-border)] hover:border-[var(--nf-border-strong)]'
-                }`}
-              >
-                {engineLabels.allForms}
-              </button>
-              {n4Archetypes.map((arch) => {
-                const active = n4ArchetypeId === arch.id;
-                return (
-                  <button
-                    key={arch.id}
-                    type="button"
-                    onClick={() => onN4ArchetypeChange(active ? undefined : arch.id)}
-                    aria-pressed={active}
-                    className={`px-2 py-1 text-[11px] font-semibold rounded-[var(--nf-radius-sm)] border transition cursor-pointer ${
-                      active
-                        ? 'bg-[var(--nf-primary)] text-[var(--nf-primary-ink)] border-[var(--nf-primary)]'
-                        : 'bg-[var(--nf-surface)] text-[var(--nf-muted)] border-[var(--nf-border)] hover:border-[var(--nf-border-strong)]'
-                    }`}
-                  >
-                    {isFr ? arch.labelFr : arch.labelEn}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-        {/* 1. Style selector */}
-        <div className="lg:col-span-1">
+      {/* Focused Primary Row: 4 essential controls only */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div>
           <label htmlFor="generator-style" className={labelClass}>
             {t.styleLabel}
           </label>
@@ -365,11 +214,9 @@ export const GeneratorControl: React.FC<GeneratorControlProps> = ({
           </select>
         </div>
 
-        {/* 2. Generation Language */}
         <div>
-          <label htmlFor="generator-language" className={`${labelClass} flex items-center gap-1`}>
-            <Globe className="w-3 h-3 text-[var(--nf-secondary-ink)] shrink-0" />
-            <span className="truncate">{t.genLangLabel}</span>
+          <label htmlFor="generator-language" className={labelClass}>
+            {t.genLangLabel}
           </label>
           <select
             id="generator-language"
@@ -384,16 +231,6 @@ export const GeneratorControl: React.FC<GeneratorControlProps> = ({
               </option>
             ))}
           </select>
-          {assessment && badgeMeta && (
-            <div
-              data-testid="language-compatibility-indicator"
-              title={assessment.statusExplanation}
-              className={`mt-1.5 inline-flex items-center gap-1 rounded-[var(--nf-radius-sm)] border px-2 py-0.5 text-[11px] font-semibold max-w-full ${badgeMeta.classes}`}
-            >
-              <badgeMeta.Icon className="w-3 h-3 shrink-0" aria-hidden="true" />
-              <span className="truncate">{assessment.badgeLabel}</span>
-            </div>
-          )}
           {showAutoFallbackNotice && (
             <p
               data-testid="auto-generation-fallback-notice"
@@ -404,7 +241,6 @@ export const GeneratorControl: React.FC<GeneratorControlProps> = ({
           )}
         </div>
 
-        {/* 3. Length selector */}
         <div>
           <label htmlFor="generator-length" className={labelClass}>
             {t.lengthLabel}
@@ -422,46 +258,6 @@ export const GeneratorControl: React.FC<GeneratorControlProps> = ({
           </select>
         </div>
 
-        {/* 4. Format selector */}
-        <div>
-          <label htmlFor="generator-format" className={labelClass}>
-            {t.formatLabel}
-          </label>
-          <select
-            id="generator-format"
-            aria-label={t.formatLabel}
-            value={format}
-            onChange={(e) => onFormatChange(e.target.value as FormatOption)}
-            className={selectClass}
-          >
-            <option value="title">{t.formatTitle}</option>
-            <option value="full">{t.formatFull}</option>
-            <option value="group">{t.formatGroup}</option>
-            <option value="compound">{extraOptions.formatCompound}</option>
-            <option value="minimal">{extraOptions.formatMinimal}</option>
-          </select>
-        </div>
-
-        {/* 5. Gender / Nuance */}
-        <div>
-          <label htmlFor="generator-gender" className={labelClass}>
-            {t.genderLabel}
-          </label>
-          <select
-            id="generator-gender"
-            aria-label={t.genderLabel}
-            value={gender}
-            onChange={(e) => onGenderChange(e.target.value as GenderOption)}
-            className={selectClass}
-          >
-            <option value="any">{t.genderAny}</option>
-            <option value="female">{t.genderFemale}</option>
-            <option value="male">{t.genderMale}</option>
-            <option value="neutral">{extraOptions.genderNeutral}</option>
-          </select>
-        </div>
-
-        {/* 6. Quantity */}
         <div>
           <label htmlFor="generator-quantity" className={labelClass}>
             {t.quantityLabel}
@@ -481,8 +277,8 @@ export const GeneratorControl: React.FC<GeneratorControlProps> = ({
         </div>
       </div>
 
-      {/* 7. Optional Keyword Inspiration + Trigger Bar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
+      {/* Keyword + Primary Generate Action */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
         <div className="relative flex-1 min-w-0">
           <label htmlFor="generator-keyword" className="sr-only">
             {keywordLabels.label}
@@ -497,7 +293,7 @@ export const GeneratorControl: React.FC<GeneratorControlProps> = ({
             onKeyDown={(e) => {
               if (e.key === 'Enter') onGenerate();
             }}
-            className="nf-input w-full h-11 px-4 pe-9 text-xs font-medium"
+            className="nf-input w-full h-11 px-4 pe-9 text-xs sm:text-sm font-medium"
           />
           {keyword && onKeywordChange && (
             <button
@@ -507,7 +303,7 @@ export const GeneratorControl: React.FC<GeneratorControlProps> = ({
               title={keywordLabels.clear}
               aria-label={keywordLabels.clear}
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           )}
         </div>
@@ -516,45 +312,74 @@ export const GeneratorControl: React.FC<GeneratorControlProps> = ({
           type="button"
           onClick={onGenerate}
           disabled={isGenerating}
-          className="nf-btn-primary w-full sm:w-auto min-w-[210px] h-11 px-6 text-sm tracking-wide flex items-center justify-center gap-2 cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
+          className="nf-btn-primary w-full sm:w-auto min-w-[180px] h-11 px-6 text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
         >
-          {isGenerating ? (
-            <>
-              <RefreshCw className="w-4 h-4 animate-spin" />
-              <span>{t.generatingBtn}</span>
-            </>
-          ) : (
-            <>
-              <Sparkles className="w-4 h-4" />
-              <span>{t.generateBtn}</span>
-            </>
-          )}
+          {isGenerating && <RefreshCw className="w-4 h-4 animate-spin" aria-hidden="true" />}
+          <span>{isGenerating ? t.generatingBtn : t.generateBtn}</span>
         </button>
       </div>
 
-      {/* Collapsible Domain Contextual Parameters & Generation Method */}
-      {hasContextControls && (
-        <div className="pt-1 border-t border-[var(--nf-border)]">
-          <button
-            type="button"
-            data-testid="toggle-engine-context"
-            onClick={() => setShowAdvanced((v) => !v)}
-            aria-expanded={showAdvanced}
-            className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--nf-muted)] hover:text-[var(--nf-ink)] transition cursor-pointer"
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--nf-accent-ink)]" aria-hidden="true" />
-            <span>
-              {engineLabels.contextOptions}
-              {activeContextCount > 0 ? ` (${activeContextCount})` : ''}
-            </span>
-            <ChevronDown
-              className={`w-3.5 h-3.5 transition-transform duration-150 ${showAdvanced ? 'rotate-180' : ''}`}
-              aria-hidden="true"
-            />
-          </button>
+      {/* Single Calm Collapsible "More options" Disclosure */}
+      <div className="pt-2 border-t border-[var(--nf-border)]">
+        <button
+          type="button"
+          data-testid="toggle-engine-context"
+          onClick={() => setShowAdvanced((v) => !v)}
+          aria-expanded={showAdvanced}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--nf-muted)] hover:text-[var(--nf-ink)] transition cursor-pointer py-0.5"
+        >
+          <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--nf-accent-ink)]" aria-hidden="true" />
+          <span>
+            {moreOptionsLabel}
+            {activeAdvancedCount > 0 ? ` (${activeAdvancedCount})` : ''}
+          </span>
+          <ChevronDown
+            className={`w-3.5 h-3.5 transition-transform duration-150 ${showAdvanced ? 'rotate-180' : ''}`}
+            aria-hidden="true"
+          />
+        </button>
 
-          {showAdvanced && (
-            <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+        {showAdvanced && (
+          <div className="mt-4 pt-4 border-t border-[var(--nf-border)] space-y-5 animate-fade-in">
+            {/* Format, Gender, Method & Contextual Params */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div>
+                <label htmlFor="generator-format" className={labelClass}>
+                  {t.formatLabel}
+                </label>
+                <select
+                  id="generator-format"
+                  aria-label={t.formatLabel}
+                  value={format}
+                  onChange={(e) => onFormatChange(e.target.value as FormatOption)}
+                  className={selectClass}
+                >
+                  <option value="title">{t.formatTitle}</option>
+                  <option value="full">{t.formatFull}</option>
+                  <option value="group">{t.formatGroup}</option>
+                  <option value="compound">{extraOptions.formatCompound}</option>
+                  <option value="minimal">{extraOptions.formatMinimal}</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="generator-gender" className={labelClass}>
+                  {t.genderLabel}
+                </label>
+                <select
+                  id="generator-gender"
+                  aria-label={t.genderLabel}
+                  value={gender}
+                  onChange={(e) => onGenderChange(e.target.value as GenderOption)}
+                  className={selectClass}
+                >
+                  <option value="any">{t.genderAny}</option>
+                  <option value="female">{t.genderFemale}</option>
+                  <option value="male">{t.genderMale}</option>
+                  <option value="neutral">{extraOptions.genderNeutral}</option>
+                </select>
+              </div>
+
               {onGenerationMethodChange && (
                 <div>
                   <label htmlFor="generator-method" className={labelClass}>
@@ -601,9 +426,100 @@ export const GeneratorControl: React.FC<GeneratorControlProps> = ({
                 </div>
               ))}
             </div>
-          )}
-        </div>
-      )}
+
+            {/* Optional Subcategories & Archetypes */}
+            {subcategories.length > 0 && onSubcategoryChange && (
+              <div className="space-y-2" data-testid="engine-subcategory-strip">
+                <div className="flex items-center justify-between gap-2">
+                  <span className={labelClass}>{engineLabels.subcategories}</span>
+                  {subcategoryId && (
+                    <button
+                      type="button"
+                      onClick={() => onSubcategoryChange(undefined)}
+                      className="text-[11px] font-semibold text-[var(--nf-muted)] hover:text-[var(--nf-ink)] cursor-pointer"
+                    >
+                      {engineLabels.all}
+                    </button>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label={engineLabels.subcategories}>
+                  <button
+                    type="button"
+                    onClick={() => onSubcategoryChange(undefined)}
+                    aria-pressed={!subcategoryId}
+                    className={`px-2.5 py-1.5 text-xs font-medium rounded-[var(--nf-radius-sm)] border transition cursor-pointer ${
+                      !subcategoryId
+                        ? 'bg-[var(--nf-primary)] text-[var(--nf-primary-ink)] border-[var(--nf-primary)]'
+                        : 'bg-[var(--nf-surface-muted)] text-[var(--nf-ink)] border-[var(--nf-border)] hover:border-[var(--nf-border-strong)]'
+                    }`}
+                  >
+                    {engineLabels.all}
+                  </button>
+                  {subcategories.map((sub) => {
+                    const active = subcategoryId === sub.id;
+                    return (
+                      <button
+                        key={sub.id}
+                        type="button"
+                        onClick={() => onSubcategoryChange(active ? undefined : sub.id)}
+                        aria-pressed={active}
+                        title={isFr ? sub.descriptionFr : sub.descriptionEn}
+                        className={`px-2.5 py-1.5 text-xs font-medium rounded-[var(--nf-radius-sm)] border transition cursor-pointer ${
+                          active
+                            ? 'bg-[var(--nf-primary)] text-[var(--nf-primary-ink)] border-[var(--nf-primary)]'
+                            : 'bg-[var(--nf-surface-muted)] text-[var(--nf-ink)] border-[var(--nf-border)] hover:border-[var(--nf-border-strong)]'
+                        }`}
+                      >
+                        {isFr ? sub.labelFr : sub.labelEn}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {n4Archetypes.length > 0 && onN4ArchetypeChange && (
+                  <div className="pt-2 flex flex-wrap items-center gap-1.5" data-testid="engine-n4-strip">
+                    <span className="text-[11px] font-medium text-[var(--nf-subtle)] me-1">
+                      {engineLabels.archetypes}:
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onN4ArchetypeChange(undefined)}
+                      aria-pressed={!n4ArchetypeId}
+                      className={`px-2 py-1 text-[11px] font-medium rounded-[var(--nf-radius-sm)] border transition cursor-pointer ${
+                        !n4ArchetypeId
+                          ? 'bg-[var(--nf-primary)] text-[var(--nf-primary-ink)] border-[var(--nf-primary)]'
+                          : 'bg-[var(--nf-surface)] text-[var(--nf-muted)] border-[var(--nf-border)] hover:border-[var(--nf-border-strong)]'
+                      }`}
+                    >
+                      {engineLabels.allForms}
+                    </button>
+                    {n4Archetypes.map((arch) => {
+                      const active = n4ArchetypeId === arch.id;
+                      return (
+                        <button
+                          key={arch.id}
+                          type="button"
+                          onClick={() => onN4ArchetypeChange(active ? undefined : arch.id)}
+                          aria-pressed={active}
+                          className={`px-2 py-1 text-[11px] font-medium rounded-[var(--nf-radius-sm)] border transition cursor-pointer ${
+                            active
+                              ? 'bg-[var(--nf-primary)] text-[var(--nf-primary-ink)] border-[var(--nf-primary)]'
+                              : 'bg-[var(--nf-surface)] text-[var(--nf-muted)] border-[var(--nf-border)] hover:border-[var(--nf-border-strong)]'
+                          }`}
+                        >
+                          {isFr ? arch.labelFr : arch.labelEn}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {advancedExtra}
+          </div>
+        )}
+      </div>
     </div>
   );
 };

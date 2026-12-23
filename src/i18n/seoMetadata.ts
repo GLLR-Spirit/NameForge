@@ -1,6 +1,6 @@
 import { canonicalLanguage } from './localeRegistry';
 
-type SeoPage = 'home' | 'generators' | 'my-names' | 'style-studio' | 'generator-detail';
+type SeoPage = 'home' | 'categories' | 'generators' | 'my-names' | 'style-studio' | 'generator-detail';
 
 const COPY: Record<string, {
   home: string;
@@ -33,7 +33,7 @@ const FALLBACK = COPY.en;
 export function getSeoDescription(page: SeoPage, language: string, generatorTitle?: string): string {
   const code = canonicalLanguage(language);
   const copy = COPY[code] || FALLBACK;
-  if (page === 'generators') return copy.generators;
+  if (page === 'categories' || page === 'generators') return copy.generators;
   if (page === 'my-names') return copy.myNames;
   if (page === 'style-studio') return copy.styleStudio;
   if (page === 'generator-detail') return copy.generator.replace('{title}', generatorTitle || 'Name Generator');

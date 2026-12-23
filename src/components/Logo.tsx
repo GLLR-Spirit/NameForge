@@ -27,11 +27,11 @@ export const Logo: React.FC<LogoProps> = ({
   };
 
   const isInverted = variant === 'inverted';
-  const markBg = isInverted ? '#382319' : 'var(--nf-primary)';
-  const markFrame = isInverted ? '#c99364' : 'var(--nf-accent)';
-  const markGlyph = isInverted ? '#f5efe5' : 'var(--nf-primary-ink)';
-  const primaryTextClass = isInverted ? 'text-[#f5efe5]' : 'text-[var(--nf-ink)]';
-  const accentTextClass = isInverted ? 'text-[#dfa978]' : 'text-[var(--nf-accent-ink)]';
+  const markBg = isInverted ? '#2b241f' : 'var(--nf-primary)';
+  const markFrame = isInverted ? '#c8a668' : 'var(--nf-accent)';
+  const markGlyph = isInverted ? '#f5f0e6' : 'var(--nf-primary-ink)';
+  const primaryTextClass = isInverted ? 'text-[#f5f0e6]' : 'text-[var(--nf-ink)]';
+  const accentTextClass = isInverted ? 'text-[#dec087]' : 'text-[var(--nf-accent-ink)]';
 
   return (
     <div className={`inline-flex items-center gap-2.5 select-none ${className}`}>
