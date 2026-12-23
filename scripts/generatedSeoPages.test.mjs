@@ -41,8 +41,8 @@ for (const childUrl of childSitemapUrls) {
     assert.deepEqual(childLocs, [
       `${CANONICAL_ORIGIN}`,
       `${CANONICAL_ORIGIN}categories`,
-      `${CANONICAL_ORIGIN}style-studio`,
-    ], 'sitemap-core.xml should cover /, /categories, and /style-studio');
+      `${CANONICAL_ORIGIN}creative-studio/text-styles`,
+    ], 'sitemap-core.xml should cover /, /categories, and /creative-studio/text-styles');
   } else if (filename === 'sitemap-families.xml') {
     assert.ok(xml.includes('xmlns:xhtml="http://www.w3.org/1999/xhtml"'), 'sitemap-families.xml must declare xhtml namespace');
     assert.equal(childLocs.length, 40 * 2, 'sitemap-families.xml should include 80 FR/EN family hubs');

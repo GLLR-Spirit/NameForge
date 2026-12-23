@@ -7,7 +7,7 @@
 - 80 bilingual family hubs: English at `/seo/categories/<family>/` and French at `/seo/fr/categories/<family>/` (40 families × 2 languages);
 - 3,744 dedicated studio landing pages: English at `/seo/generators/<id>/` and 15 other official locales at `/seo/<lang>/generators/<id>/` (`zh-CN` canonical for Simplified Chinese; 234 studios × 16 languages);
 - `sitemap.xml` (root `<sitemapindex>`) referencing **18 focused child sitemaps** covering **3,827 unique URLs**:
-  - `sitemap-core.xml`: `/`, `/categories`, `/style-studio` (3 URLs)
+  - `sitemap-core.xml`: `/`, `/categories`, `/creative-studio/text-styles` (3 URLs)
   - `sitemap-families.xml`: 80 FR/EN family hubs with reciprocal `xhtml:link hreflang` (`fr`, `en`, `x-default`)
   - `sitemap-generators-<lang>.xml` (×16): 234 generator pages per language with reciprocal `xhtml:link hreflang` (16 official languages + `x-default`)
 

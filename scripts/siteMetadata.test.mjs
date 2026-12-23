@@ -11,7 +11,7 @@ assert.deepEqual(
   [
     'https://nameforge-bhk.pages.dev/',
     'https://nameforge-bhk.pages.dev/categories',
-    'https://nameforge-bhk.pages.dev/style-studio',
+    'https://nameforge-bhk.pages.dev/creative-studio/text-styles',
   ],
   'source fallback sitemap should include core canonical routes before build-time expansion'
 );

@@ -413,7 +413,7 @@ async function main(): Promise<void> {
   const coreUrls = [
     APP_URL,
     `${APP_URL}categories`,
-    `${APP_URL}style-studio`,
+    `${APP_URL}creative-studio/text-styles`,
   ];
   const coreEntries = coreUrls.map(
     (loc) => `  <url>
