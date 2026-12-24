@@ -128,6 +128,22 @@ assert.ok(
   'index.html twitter:image must match the official NFV2 production origin'
 );
 assert.ok(
+  indexHtml.includes('<title>NameForge — 3,500 Free Creative Name Generators</title>'),
+  'index.html title must match the official NameForge English SEO title'
+);
+assert.ok(
+  indexHtml.includes('<meta property="og:image:alt" content="NameForge — 3,500 free creative name generators across 16 languages" />'),
+  'index.html must declare og:image:alt'
+);
+assert.ok(
+  indexHtml.includes('<meta name="twitter:image:alt" content="NameForge — 3,500 free creative name generators across 16 languages" />'),
+  'index.html must declare twitter:image:alt'
+);
+assert.ok(
+  indexHtml.includes('"@type": "WebSite"') && indexHtml.includes('"@type": "WebApplication"'),
+  'index.html JSON-LD must declare both WebSite and WebApplication in @graph'
+);
+assert.ok(
   indexHtml.includes(`"url": "${CANONICAL_ORIGIN}"`),
   'index.html JSON-LD url must match the official NFV2 production origin'
 );

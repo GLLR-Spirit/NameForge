@@ -9,7 +9,7 @@ import { CatalogFamily } from '../src/data/catalog/catalogTypes';
 import { GeneratorId } from '../src/types';
 import { TRANSLATIONS } from '../src/i18n';
 import { getLocalizedGeneratorTitle } from '../src/i18n/generatorTitles';
-import { getOpenGraphLocale, getSeoDescription } from '../src/i18n/seoMetadata';
+import { getOpenGraphLocale, getSeoDescription, getSeoImageAlt } from '../src/i18n/seoMetadata';
 import { OFFICIAL_LANGUAGE_CODES } from '../src/i18n/localeRegistry';
 import type { LanguageCode } from '../src/types';
 
@@ -192,6 +192,7 @@ function renderPage(generator: (typeof ALL_GENERATORS_LIST)[number], lang: Lang)
     },
   }).replace(/</g, '\\u003c');
 
+  const imageAlt = getSeoImageAlt(lang);
   return `<!doctype html>
 <html lang="${lang}" dir="${dir}">
 <head>
@@ -214,10 +215,12 @@ ${alternateLinks(generator.id)}
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="${escapeHtml(`${title} — ${imageAlt}`)}">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="${escapeHtml(pageTitle)}">
   <meta name="twitter:description" content="${escapeHtml(description)}">
   <meta name="twitter:image" content="${APP_URL}images/og-image.jpg">
+  <meta name="twitter:image:alt" content="${escapeHtml(`${title} — ${imageAlt}`)}">
   <script type="application/ld+json">${structuredData}</script>
 </head>
 <body>
@@ -308,6 +311,7 @@ function renderFamilyHubPage(family: CatalogFamily, lang: 'fr' | 'en'): string {
             : 'Live native instant generator across all 16 official languages — also explore all 234 dedicated full studios.'
         )}</li>`;
 
+  const imageAlt = getSeoImageAlt(lang);
   return `<!doctype html>
 <html lang="${lang}" dir="ltr">
 <head>
@@ -329,9 +333,15 @@ function renderFamilyHubPage(family: CatalogFamily, lang: 'fr' | 'en'): string {
   <meta property="og:description" content="${escapeHtml(description)}">
   <meta property="og:locale" content="${escapeHtml(getOpenGraphLocale(lang))}">
   <meta property="og:image" content="${APP_URL}images/og-image.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="${escapeHtml(`${name} — ${imageAlt}`)}">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="${escapeHtml(pageTitle)}">
   <meta name="twitter:description" content="${escapeHtml(description)}">
+  <meta name="twitter:image" content="${APP_URL}images/og-image.jpg">
+  <meta name="twitter:image:alt" content="${escapeHtml(`${name} — ${imageAlt}`)}">
   <script type="application/ld+json">${structuredData}</script>
 </head>
 <body>

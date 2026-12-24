@@ -35,7 +35,7 @@ import {
 } from '../data/catalog/catalogIndex';
 import { GeneratorGlyph } from '../components/GeneratorGlyph';
 import { normalizeCatalogLocale } from '../engine/catalogEngine/nativeLanguages';
-import { CATALOG_EXPLORER_UI } from '../i18n/catalogExplorerUi';
+import { CATALOG_EXPLORER_UI, CATALOG_FILTER_LABELS } from '../i18n/catalogExplorerUi';
 import { getAppSettings, subscribeToSettings } from '../services/settings';
 import { getTextDirection } from '../utils/locale';
 import { GeneratorId, LanguageCode } from '../types';
@@ -105,7 +105,7 @@ export const CatalogExplorerView: React.FC<CatalogExplorerViewProps> = ({
         })
         .catch(() => {
           if (cancelled) return;
-          setLoadError(language === 'fr' ? 'Impossible de charger le catalogue complet.' : 'Unable to load the full catalog.');
+          setLoadError(CATALOG_FILTER_LABELS[normalizeCatalogLocale(language)].loadCatalogError);
           setIsLoading(false);
         });
     } else {
@@ -122,7 +122,7 @@ export const CatalogExplorerView: React.FC<CatalogExplorerViewProps> = ({
         })
         .catch(() => {
           if (cancelled) return;
-          setLoadError(language === 'fr' ? 'Impossible de charger cette famille.' : 'Unable to load this family.');
+          setLoadError(CATALOG_FILTER_LABELS[normalizeCatalogLocale(language)].loadFamilyError);
           setIsLoading(false);
         });
     }
@@ -137,7 +137,9 @@ export const CatalogExplorerView: React.FC<CatalogExplorerViewProps> = ({
   const langKey = isEnglishMode(language) ? 'en' : 'fr';
   const isFr = langKey === 'fr';
   const isNonFrEn = language !== 'fr' && language !== 'en';
-  const ui16 = CATALOG_EXPLORER_UI[normalizeCatalogLocale(language)];
+  const normLocale = normalizeCatalogLocale(language);
+  const ui16 = CATALOG_EXPLORER_UI[normLocale];
+  const f16 = CATALOG_FILTER_LABELS[normLocale];
   const dir = getTextDirection(language);
 
   const manifestByFamily = useMemo(() => {
@@ -222,9 +224,9 @@ export const CatalogExplorerView: React.FC<CatalogExplorerViewProps> = ({
     sortBy !== 'relevance';
 
   const priorityLabel = (priority: CatalogPriority) => {
-    if (priority === 'high') return isFr ? 'Haute' : 'High';
-    if (priority === 'medium') return isFr ? 'Moyenne' : 'Medium';
-    return isFr ? 'Normale' : 'Standard';
+    if (priority === 'high') return f16.priorityHighShort;
+    if (priority === 'medium') return f16.priorityMediumShort;
+    return f16.priorityLowShort;
   };
 
   const subfamilyNameById = useMemo(() => {
@@ -243,81 +245,43 @@ export const CatalogExplorerView: React.FC<CatalogExplorerViewProps> = ({
   const studiosCount = CATALOG_MANIFEST.dedicatedStudioCount;
   const officialLangsCount = CATALOG_MANIFEST.officialLanguagesCount;
 
-  const copy = isFr
-    ? {
-        title: ui16.title(totalFmt),
-        subtitle: ui16.subtitle(
-          CATALOG_MANIFEST.familyCount,
-          CATALOG_MANIFEST.subfamilyCount,
-          totalFmt,
-          studiosCount,
-          officialLangsCount
-        ),
-        statFamilies: ui16.statFamilies,
-        statSubfamilies: ui16.statSubfamilies,
-        statLive: ui16.statActive,
-        statLanguages: ui16.statLanguages,
-        allFamilies: ui16.allFamilies,
-        searchPlaceholder: ui16.searchPlaceholder(totalFmt),
-        clearSearch: 'Effacer',
-        statusAll: ui16.filterAllTiers(totalFmt),
-        priorityAll: 'Toutes priorités',
-        basisAll: 'Toutes origines',
-        typeAll: 'Tous types de noms',
-        sortRelevance: 'Pertinence',
-        sortAlpha: 'Alphabétique',
-        sortPriority: 'Priorité',
-        sortStatus: 'Studios dédiés d’abord',
-        reset: ui16.reset,
-        showing: ui16.showing,
-        of: ui16.of,
-        empty: ui16.empty,
-        loading: ui16.loading,
-        scopeLabel: 'Périmètre éditorial',
-        subfamiliesTitle: 'Sous-familles',
-        allSubfamilies: 'Toutes',
-        prev: ui16.prev,
-        next: ui16.next,
-        pageLabel: ui16.pageLabel,
-        translationBanner: ui16.translationBanner(totalFmt, officialLangsCount),
-      }
-    : {
-        title: ui16.title(totalFmt),
-        subtitle: ui16.subtitle(
-          CATALOG_MANIFEST.familyCount,
-          CATALOG_MANIFEST.subfamilyCount,
-          totalFmt,
-          studiosCount,
-          officialLangsCount
-        ),
-        statFamilies: ui16.statFamilies,
-        statSubfamilies: ui16.statSubfamilies,
-        statLive: ui16.statActive,
-        statLanguages: ui16.statLanguages,
-        allFamilies: ui16.allFamilies,
-        searchPlaceholder: ui16.searchPlaceholder(totalFmt),
-        clearSearch: 'Clear',
-        statusAll: ui16.filterAllTiers(totalFmt),
-        priorityAll: 'All priorities',
-        basisAll: 'All origins',
-        typeAll: 'All name types',
-        sortRelevance: 'Relevance',
-        sortAlpha: 'Alphabetical',
-        sortPriority: 'Priority',
-        sortStatus: 'Full studios first',
-        reset: ui16.reset,
-        showing: ui16.showing,
-        of: ui16.of,
-        empty: ui16.empty,
-        loading: ui16.loading,
-        scopeLabel: 'Editorial scope',
-        subfamiliesTitle: 'Subfamilies',
-        allSubfamilies: 'All',
-        prev: ui16.prev,
-        next: ui16.next,
-        pageLabel: ui16.pageLabel,
-        translationBanner: ui16.translationBanner(totalFmt, officialLangsCount),
-      };
+  const copy = {
+    title: ui16.title(totalFmt),
+    subtitle: ui16.subtitle(
+      CATALOG_MANIFEST.familyCount,
+      CATALOG_MANIFEST.subfamilyCount,
+      totalFmt,
+      studiosCount,
+      officialLangsCount
+    ),
+    statFamilies: ui16.statFamilies,
+    statSubfamilies: ui16.statSubfamilies,
+    statLive: ui16.statActive,
+    statLanguages: ui16.statLanguages,
+    allFamilies: ui16.allFamilies,
+    searchPlaceholder: ui16.searchPlaceholder(totalFmt),
+    clearSearch: f16.clearSearch,
+    statusAll: ui16.filterAllTiers(totalFmt),
+    priorityAll: f16.priorityAll,
+    basisAll: f16.basisAll,
+    typeAll: f16.typeAll,
+    sortRelevance: f16.sortRelevance,
+    sortAlpha: f16.sortAlpha,
+    sortPriority: f16.sortPriority,
+    sortStatus: f16.sortStatus,
+    reset: ui16.reset,
+    showing: ui16.showing,
+    of: ui16.of,
+    empty: ui16.empty,
+    loading: ui16.loading,
+    scopeLabel: f16.scopeLabel,
+    subfamiliesTitle: f16.subfamiliesTitle,
+    allSubfamilies: f16.allSubfamilies,
+    prev: ui16.prev,
+    next: ui16.next,
+    pageLabel: ui16.pageLabel,
+    translationBanner: ui16.translationBanner(totalFmt, officialLangsCount),
+  };
 
   const activeLiveTotal = CATALOG_MANIFEST.activeTotal;
 
@@ -681,9 +645,9 @@ export const CatalogExplorerView: React.FC<CatalogExplorerViewProps> = ({
                   className="nf-input h-9 min-h-0 px-2.5 text-xs font-semibold cursor-pointer"
                 >
                   <option value="all">{copy.priorityAll}</option>
-                  <option value="high">{isFr ? 'Priorité haute' : 'High priority'}</option>
-                  <option value="medium">{isFr ? 'Priorité moyenne' : 'Medium priority'}</option>
-                  <option value="low">{isFr ? 'Priorité normale' : 'Standard priority'}</option>
+                  <option value="high">{f16.priorityHigh}</option>
+                  <option value="medium">{f16.priorityMedium}</option>
+                  <option value="low">{f16.priorityLow}</option>
                 </select>
 
                 <select
@@ -696,10 +660,10 @@ export const CatalogExplorerView: React.FC<CatalogExplorerViewProps> = ({
                   className="nf-input h-9 min-h-0 px-2.5 text-xs font-semibold cursor-pointer"
                 >
                   <option value="all">{copy.basisAll}</option>
-                  <option value="documented">{isFr ? 'Tradition documentée' : 'Documented history'}</option>
-                  <option value="fictional_inspired">{isFr ? 'Fiction inspirée' : 'Inspired fiction'}</option>
-                  <option value="pure_fiction">{isFr ? 'Pure fiction' : 'Pure fiction'}</option>
-                  <option value="n/a">{isFr ? 'Usage réel / créatif' : 'Real-world / creative'}</option>
+                  <option value="documented">{f16.basisDocumented}</option>
+                  <option value="fictional_inspired">{f16.basisInspired}</option>
+                  <option value="pure_fiction">{f16.basisPureFiction}</option>
+                  <option value="n/a">{f16.basisRealWorld}</option>
                 </select>
 
                 {distinctNameTypes.length > 0 && (
@@ -722,7 +686,7 @@ export const CatalogExplorerView: React.FC<CatalogExplorerViewProps> = ({
                 )}
 
                 <select
-                  aria-label="Sort"
+                  aria-label={f16.sortLabel}
                   value={sortBy}
                   onChange={(e) => {
                     setSortBy(e.target.value as typeof sortBy);
@@ -824,9 +788,9 @@ export const CatalogExplorerView: React.FC<CatalogExplorerViewProps> = ({
                       <div className="pt-3 border-t border-[var(--nf-border)] flex items-center justify-between gap-2">
                         <span className="font-mono text-[10px] text-[var(--nf-subtle)] truncate">
                           {cat.historicalBasis === 'documented'
-                            ? isFr ? 'Documenté' : 'Documented'
+                            ? f16.documentedShort
                             : cat.historicalBasis === 'fictional_inspired'
-                            ? isFr ? 'Inspiré' : 'Inspired'
+                            ? f16.inspiredShort
                             : priorityLabel(cat.priority)}
                         </span>
                         <div className="flex items-center shrink-0">
@@ -849,7 +813,7 @@ export const CatalogExplorerView: React.FC<CatalogExplorerViewProps> = ({
               {/* Pagination */}
               {totalPages > 1 && (
                 <nav
-                  aria-label="Pagination"
+                  aria-label={f16.paginationLabel}
                   className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--nf-border)]"
                 >
                   <button

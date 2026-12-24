@@ -1,6 +1,6 @@
 {
   "name": "NameForge",
-  "description": "Free professional name generator for brands, businesses, fantasy, sci-fi, anime, gaming, novels, and creative projects.",
+  "description": "Discover 3,500 creative name generators for fantasy, gaming, brands & characters. Create original names in 16 languages with NameForge, free, no registration.",
   "permissions": [],
   "capabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"

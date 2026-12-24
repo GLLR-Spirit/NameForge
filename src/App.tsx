@@ -23,7 +23,14 @@ import { CATALOG_MANIFEST } from './data/catalog/catalogManifest';
 import { applySettingsToDOM, getAppSettings, subscribeToSettings } from './services/settings';
 import { resolveLocaleDirection } from './i18n/localeRegistry';
 import { getShellLabels } from './i18n/shell';
-import { getOpenGraphLocale, getSeoDescription, setMetaContent } from './i18n/seoMetadata';
+import {
+  getOpenGraphLocale,
+  getSeoCategoriesDescription,
+  getSeoDescription,
+  getSeoHomeTitle,
+  getSeoImageAlt,
+  setMetaContent,
+} from './i18n/seoMetadata';
 import { CreativeStudioTransferContext } from './types/nameInsight';
 import { scrollToTop } from './utils/motion';
 import { stripAppBasePath, withAppBasePath } from './utils/sitePath';
@@ -324,12 +331,12 @@ export const App: React.FC = () => {
         ? CATALOG_FAMILIES_BY_ID[catalogFamily]
         : undefined;
     const isFrUi = settings.language === 'fr';
-    const catalogCountLabel = CATALOG_MANIFEST.totalCategories.toLocaleString(isFrUi ? 'fr-FR' : 'en-US');
+    const catalogCountLabel = CATALOG_MANIFEST.totalCategories.toLocaleString(isFrUi ? 'fr-FR' : settings.language);
     const titles: Record<string, string> = {
-      home: `NameForge — ${catalogCountLabel} ${labels.pageTitles.home}`,
+      home: getSeoHomeTitle(settings.language),
       categories: activeCatalogFamilyMeta
-        ? `${isFrUi ? activeCatalogFamilyMeta.name : activeCatalogFamilyMeta.name_en} — ${isFrUi ? 'Catégories' : 'Categories'} | NameForge`
-        : `${catalogCountLabel} ${isFrUi ? `Catégories en ${CATALOG_MANIFEST.familyCount} familles` : `Categories across ${CATALOG_MANIFEST.familyCount} families`} — NameForge`,
+        ? `${isFrUi ? activeCatalogFamilyMeta.name : activeCatalogFamilyMeta.name_en} — ${labels.pageTitles.generators} | NameForge`
+        : `${labels.pageTitles.generators} (${catalogCountLabel}) — NameForge`,
       'my-names': `${labels.pageTitles.myNames} — NameForge`,
       'creative-studio': `${labels.pageTitles.styleStudio} — NameForge`,
     };
@@ -358,9 +365,12 @@ export const App: React.FC = () => {
           ? isFrUi
             ? activeCatalogFamilyMeta.description
             : activeCatalogFamilyMeta.description_en
-          : isFrUi
-          ? `Explorez les ${CATALOG_MANIFEST.activeTotal.toLocaleString('fr-FR')} générateurs de noms actifs NameForge répartis en ${CATALOG_MANIFEST.familyCount} familles et ${CATALOG_MANIFEST.subfamilyCount} sous-familles, disponibles dans 16 langues officielles (dont ${ALL_GENERATORS_LIST.length} studios complets dédiés).`
-          : `Explore NameForge's ${CATALOG_MANIFEST.activeTotal.toLocaleString('en-US')} live name generators across ${CATALOG_MANIFEST.familyCount} families and ${CATALOG_MANIFEST.subfamilyCount} subfamilies in 16 official languages (including ${ALL_GENERATORS_LIST.length} dedicated full studios).`
+          : getSeoCategoriesDescription(settings.language, {
+              total: CATALOG_MANIFEST.activeTotal.toLocaleString(isFrUi ? 'fr-FR' : settings.language),
+              families: CATALOG_MANIFEST.familyCount,
+              subfamilies: CATALOG_MANIFEST.subfamilyCount,
+              studios: ALL_GENERATORS_LIST.length,
+            })
         : getSeoDescription(
             (currentView === 'creative-studio' ? 'style-studio' : currentView === 'catalog-generator' ? 'generator-detail' : currentView) as
               | 'home'
@@ -372,6 +382,7 @@ export const App: React.FC = () => {
             currentView === 'creative-studio' ? labels.pageTitles.styleStudio : currentView === 'catalog-generator' ? catalogGenTitle : generatorTitle
           );
 
+    const imageAlt = getSeoImageAlt(settings.language);
     document.title = title;
     const canonicalUrl = new URL(window.location.pathname, window.location.origin).href;
     const canonicalLink = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
@@ -381,8 +392,10 @@ export const App: React.FC = () => {
     setMetaContent('meta[property="og:title"]', title);
     setMetaContent('meta[property="og:description"]', description);
     setMetaContent('meta[property="og:locale"]', getOpenGraphLocale(settings.language));
+    setMetaContent('meta[property="og:image:alt"]', imageAlt);
     setMetaContent('meta[name="twitter:title"]', title);
     setMetaContent('meta[name="twitter:description"]', description);
+    setMetaContent('meta[name="twitter:image:alt"]', imageAlt);
 
     // Send one page_view for the initial route and each client-side navigation.
     window.gtag?.('event', 'page_view', {

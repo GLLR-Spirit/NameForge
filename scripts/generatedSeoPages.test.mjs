@@ -126,6 +126,8 @@ for (const id of ['fantasy', 'brand', 'sci-fi']) {
   assert.match(html, new RegExp(`<link rel="canonical" href="https://nameforge-bhk\\.pages\\.dev/seo/generators/${id}/">`), `${id} page should have a canonical URL`);
   assert.match(html, new RegExp(`<meta property="og:url" content="https://nameforge-bhk\\.pages\\.dev/seo/generators/${id}/">`), `${id} page should have an og:url matching the canonical origin`);
   assert.ok(html.includes(`/generator/${id}`), `${id} page should link to the matching interactive generator`);
+  assert.ok(html.includes('property="og:image:alt"'), `${id} page should declare og:image:alt`);
+  assert.ok(html.includes('name="twitter:image:alt"'), `${id} page should declare twitter:image:alt`);
   const structuredDataMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
   assert.ok(structuredDataMatch, `${id} page should include structured data`);
   assert.doesNotThrow(() => JSON.parse(structuredDataMatch[1]), `${id} structured data should be valid JSON`);
