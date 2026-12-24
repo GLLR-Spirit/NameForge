@@ -12,7 +12,7 @@ import { getTranslations } from '../i18n';
 import { getLocalizedStyleLabel } from '../i18n/styleLabels';
 import { canonicalLanguage, getLocaleEntry, resolveCanonicalLocale } from '../i18n/localeRegistry';
 import { getAutoGenFallbackNotice } from '../i18n/generatedMetadata';
-import { getEngineUiLabels } from '../i18n/engineLabels';
+import { getEngineUiLabels, getMethodOptionLabels } from '../i18n/engineLabels';
 import {
   getSubcategoryProfiles,
   getN4ArchetypesForSubcategory,
@@ -156,6 +156,7 @@ export const GeneratorControl: React.FC<GeneratorControlProps> = ({
   const keywordLabels = KEYWORD_COPY[dataLang] || KEYWORD_COPY.en;
   const moreOptionsLabel = MORE_OPTIONS_COPY[dataLang] || MORE_OPTIONS_COPY.en;
   const extraOptions = EXTRA_OPTIONS_COPY[dataLang] || EXTRA_OPTIONS_COPY.en;
+  const methodOptions = getMethodOptionLabels(lang);
   const genLanguages = React.useMemo(() => getLocalizedGenLanguages(lang), [lang]);
   const showAutoFallbackNotice = genLanguage === 'auto' && !getLocaleEntry(lang).genLanguageReady;
   const [showAdvanced, setShowAdvanced] = React.useState(false);
@@ -392,11 +393,11 @@ export const GeneratorControl: React.FC<GeneratorControlProps> = ({
                     className={selectClass}
                   >
                     <option value="auto">{engineLabels.autoHybrid}</option>
-                    <option value="linguistic">Linguistic</option>
-                    <option value="semantic">Semantic</option>
-                    <option value="etymological">Etymological</option>
-                    <option value="compositional">Compositional</option>
-                    <option value="procedural">Procedural</option>
+                    <option value="linguistic">{methodOptions.linguistic}</option>
+                    <option value="semantic">{methodOptions.semantic}</option>
+                    <option value="etymological">{methodOptions.etymological}</option>
+                    <option value="compositional">{methodOptions.compositional}</option>
+                    <option value="procedural">{methodOptions.procedural}</option>
                   </select>
                 </div>
               )}

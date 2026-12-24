@@ -21,7 +21,6 @@ import { getAppSettings } from '../services/settings';
 import { getTranslations } from '../i18n';
 import { GENERATORS_METADATA } from '../data/generators';
 import { getLocalizedNameMeaning, getLocalizedNameOrigin } from '../i18n/attestedNameTranslations';
-import { getUnifiedAnalysisLabels } from '../i18n/unifiedAnalysisLabels';
 import { getLocalizedStyleLabel } from '../i18n/styleLabels';
 import { copyToClipboard } from '../utils/clipboard';
 import { canonicalLanguage, resolveCanonicalLocale } from '../i18n/localeRegistry';
@@ -37,24 +36,24 @@ interface NameCardProps {
 
 const EXTRA_COPY: Record<
   string,
-  { attested: string; details: string; note: string; editNote: string }
+  { attested: string; details: string; note: string; editNote: string; sheetTitle: string }
 > = {
-  en: { attested: 'Verified name', details: 'Details', note: 'Add note', editNote: 'Edit note' },
-  fr: { attested: 'Prénom attesté', details: 'Détails', note: 'Ajouter une note', editNote: 'Modifier la note' },
-  es: { attested: 'Nombre verificado', details: 'Detalles', note: 'Añadir nota', editNote: 'Editar nota' },
-  de: { attested: 'Belegter Name', details: 'Details', note: 'Notiz hinzufügen', editNote: 'Notiz bearbeiten' },
-  it: { attested: 'Nome attestato', details: 'Dettagli', note: 'Aggiungi nota', editNote: 'Modifica nota' },
-  pt: { attested: 'Nome comprovado', details: 'Detalhes', note: 'Adicionar nota', editNote: 'Editar nota' },
-  ar: { attested: 'اسم موثّق', details: 'التفاصيل', note: 'إضافة ملاحظة', editNote: 'تعديل الملاحظة' },
-  tr: { attested: 'Doğrulanmış ad', details: 'Detaylar', note: 'Not ekle', editNote: 'Notu düzenle' },
-  ja: { attested: '実在名', details: '詳細', note: 'メモを追加', editNote: 'メモを編集' },
-  ko: { attested: '확인된 이름', details: '상세', note: '메모 추가', editNote: '메모 편집' },
-  zh: { attested: '实证名称', details: '详情', note: '添加备注', editNote: '编辑备注' },
-  ru: { attested: 'Подтверждённое имя', details: 'Подробнее', note: 'Добавить заметку', editNote: 'Изменить заметку' },
-  hi: { attested: 'प्रमाणित नाम', details: 'विवरण', note: 'नोट जोड़ें', editNote: 'नोट संपादित करें' },
-  nl: { attested: 'Bevestigde naam', details: 'Details', note: 'Notitie toevoegen', editNote: 'Notitie bewerken' },
-  pl: { attested: 'Potwierdzone imię', details: 'Szczegóły', note: 'Dodaj notatkę', editNote: 'Edytuj notatkę' },
-  id: { attested: 'Nama terverifikasi', details: 'Detail', note: 'Tambah catatan', editNote: 'Edit catatan' },
+  en: { attested: 'Verified name', details: 'Details', note: 'Add note', editNote: 'Edit note', sheetTitle: 'Complete Name Analysis' },
+  fr: { attested: 'Prénom attesté', details: 'Détails', note: 'Ajouter une note', editNote: 'Modifier la note', sheetTitle: 'Fiche d’analyse complète' },
+  es: { attested: 'Nombre verificado', details: 'Detalles', note: 'Añadir nota', editNote: 'Editar nota', sheetTitle: 'Ficha de análisis completo' },
+  de: { attested: 'Belegter Name', details: 'Details', note: 'Notiz hinzufügen', editNote: 'Notiz bearbeiten', sheetTitle: 'Vollständige Namensanalyse' },
+  it: { attested: 'Nome attestato', details: 'Dettagli', note: 'Aggiungi nota', editNote: 'Modifica nota', sheetTitle: 'Scheda di analisi completa' },
+  pt: { attested: 'Nome comprovado', details: 'Detalhes', note: 'Adicionar nota', editNote: 'Editar nota', sheetTitle: 'Ficha de análise completa' },
+  ar: { attested: 'اسم موثّق', details: 'التفاصيل', note: 'إضافة ملاحظة', editNote: 'تعديل الملاحظة', sheetTitle: 'بطاقة التحليل الشامل للاسم' },
+  tr: { attested: 'Doğrulanmış ad', details: 'Detaylar', note: 'Not ekle', editNote: 'Notu düzenle', sheetTitle: 'Kapsamlı Ad Analizi' },
+  ja: { attested: '実在名', details: '詳細', note: 'メモを追加', editNote: 'メモを編集', sheetTitle: '総合ネーム分析シート' },
+  ko: { attested: '확인된 이름', details: '상세', note: '메모 추가', editNote: '메모 편집', sheetTitle: '종합 이름 분석 시트' },
+  zh: { attested: '实证名称', details: '详情', note: '添加备注', editNote: '编辑备注', sheetTitle: '综合名称分析报告' },
+  ru: { attested: 'Подтверждённое имя', details: 'Подробнее', note: 'Добавить заметку', editNote: 'Изменить заметку', sheetTitle: 'Полная карта анализа имени' },
+  hi: { attested: 'प्रमाणित नाम', details: 'विवरण', note: 'नोट जोड़ें', editNote: 'नोट संपादित करें', sheetTitle: 'संपूर्ण नाम विश्लेषण पत्रक' },
+  nl: { attested: 'Bevestigde naam', details: 'Details', note: 'Notitie toevoegen', editNote: 'Notitie bewerken', sheetTitle: 'Volledige naamanalyse' },
+  pl: { attested: 'Potwierdzone imię', details: 'Szczegóły', note: 'Dodaj notatkę', editNote: 'Edytuj notatkę', sheetTitle: 'Pełna karta analizy nazwy' },
+  id: { attested: 'Nama terverifikasi', details: 'Detail', note: 'Tambah catatan', editNote: 'Edit catatan', sheetTitle: 'Lembar Analisis Nama Lengkap' },
 };
 
 export const NameCard: React.FC<NameCardProps> = ({
@@ -87,7 +86,6 @@ export const NameCard: React.FC<NameCardProps> = ({
   const settings = getAppSettings();
   const lang = settings.language;
   const t = getTranslations(lang).nameCard;
-  const analysisLabels = getUnifiedAnalysisLabels(lang);
   const canonicalLang = resolveCanonicalLocale(lang);
   const extra = EXTRA_COPY[canonicalLanguage(canonicalLang)] || EXTRA_COPY.en;
   const generatorMeta = GENERATORS_METADATA[item.generatorId] || GENERATORS_METADATA.fantasy;
@@ -299,8 +297,8 @@ export const NameCard: React.FC<NameCardProps> = ({
               openDetails();
             }}
             className="text-xs font-medium text-[var(--nf-muted)] hover:text-[var(--nf-ink)] transition cursor-pointer px-1.5 py-1"
-            title={analysisLabels.sheetTitle}
-            aria-label={`${analysisLabels.sheetTitle}: ${item.name}`}
+            title={extra.sheetTitle}
+            aria-label={`${extra.sheetTitle}: ${item.name}`}
           >
             {extra.details}
           </button>

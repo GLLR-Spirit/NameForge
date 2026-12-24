@@ -1,5 +1,4 @@
 import { CatalogCategory, CatalogFamilyId, CatalogFamilyModule } from './catalogTypes';
-import { CATALOG_FAMILIES } from './families/familiesData';
 import { CATALOG_MANIFEST } from './catalogManifest';
 
 type ModuleLoader = () => Promise<{ default: CatalogFamilyModule }>;
@@ -94,7 +93,7 @@ export async function loadCatalogFamily(familyId: CatalogFamilyId): Promise<Cata
 export async function loadAllCatalogCategories(): Promise<CatalogCategory[]> {
   if (allCache) return allCache;
   if (allPromise) return allPromise;
-  allPromise = Promise.all(CATALOG_FAMILIES.map((f) => loadCatalogFamily(f.id)))
+  allPromise = Promise.all(CATALOG_MANIFEST.families.map((f) => loadCatalogFamily(f.familyId)))
     .then((groups) => {
       const flat = groups.flat();
       allCache = flat;

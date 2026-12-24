@@ -35,6 +35,8 @@ import { MAX_STUDIO_DESIGNS, upsertSavedName } from '../services/storage';
 import { copyToClipboard } from '../utils/clipboard';
 import { getTextDirection } from '../utils/locale';
 import { canonicalLanguage, resolveCanonicalLocale } from '../i18n/localeRegistry';
+import { getStudioAssetsLabels } from '../i18n/studioAssetsLabels';
+import { normalizeCatalogLocale } from '../engine/catalogEngine/nativeLanguages';
 import type { GeneratorId } from '../types';
 import type { CreativeStudioTransferContext } from '../types/nameInsight';
 
@@ -1677,8 +1679,8 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
   const canonicalLang = resolveCanonicalLocale(settings.language);
   const dataLang = canonicalLanguage(canonicalLang);
   const t = STUDIO_COPY[dataLang] || STUDIO_COPY.en;
+  const assetLabels = getStudioAssetsLabels(normalizeCatalogLocale(canonicalLang));
   const dir = getTextDirection(settings.language);
-  const isFr = dataLang === 'fr';
 
   const [rawName, setRawName] = useState<string>(initialText?.trim() || 'Aurelion');
   const [activeTab, setActiveTab] = useState<InspectorTab>('style');
@@ -2187,7 +2189,7 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
                         : preset.textColor,
                   }}
                 />
-                <span>{isFr ? preset.label.fr : preset.label.en}</span>
+                <span>{assetLabels.presets[preset.id] || preset.label.en}</span>
               </button>
             ))}
           </div>
@@ -2590,7 +2592,7 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
                             }}
                           />
                           <div className="text-[11px] font-semibold truncate" style={{ color: sw.textColor }}>
-                            {sw.label}
+                            {assetLabels.palettes[sw.id] || sw.label}
                           </div>
                         </button>
                       ))}
@@ -2681,7 +2683,7 @@ export const CreativeStudioView: React.FC<Props> = ({ initialText, initialContex
                               : 'border-[var(--nf-border)] text-[var(--nf-muted)] hover:text-[var(--nf-ink)]'
                           }`}
                         >
-                          {isFr ? group.label.fr : group.label.en}
+                          {assetLabels.emojiGroups[group.id] || group.label.en}
                         </button>
                       ))}
                     </div>

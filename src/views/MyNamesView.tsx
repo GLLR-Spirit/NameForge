@@ -52,7 +52,9 @@ import { GeneratedName, GeneratorId, HistoryEntry, NamedCollection, SavedNameEnt
 import { NoteModal } from '../components/NoteModal';
 import { CollectionModal } from '../components/CollectionModal';
 import { ProjectWorkspace } from '../components/ProjectWorkspace';
-import { CompareModal } from '../components/CompareModal';
+const CompareModal = lazy(() =>
+  import('../components/CompareModal').then((module) => ({ default: module.CompareModal }))
+);
 import { GENERATORS_METADATA } from '../data/generators';
 import { loadAllCatalogCategories } from '../data/catalog/catalogDataLoader';
 import { getCategoryDisplayDescription, getCategoryDisplayName } from '../data/catalog/catalogIndex';
@@ -712,29 +714,31 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
       )}
 
       {showCompareModal && (
-        <CompareModal
-          initialNames={selectedForCompare}
-          onInspectReport={(name, genId, style) => {
-            const matchedResult = entries.find((e) => e.name.toLowerCase() === name.toLowerCase());
-            const matchedHist = history.find((h) => h.name.toLowerCase() === name.toLowerCase());
-            const targetGen = (matchedResult?.generator || matchedHist?.generator || genId) as GeneratorId;
-            setShowCompareModal(false);
-            setActiveAnalysisItem({
-              item: {
-                name,
-                generatorId: targetGen,
-                style: matchedResult?.style || matchedHist?.style || style || 'default',
-                tone: '',
-                description: matchedResult?.note || '',
-                bestFor: '',
-                icon: '',
-              },
-              batchNames: selectedForCompare.length ? selectedForCompare : entries.map((e) => e.name),
-            });
-          }}
-          onClose={() => setShowCompareModal(false)}
-          onUpdate={reloadData}
-        />
+        <Suspense fallback={null}>
+          <CompareModal
+            initialNames={selectedForCompare}
+            onInspectReport={(name, genId, style) => {
+              const matchedResult = entries.find((e) => e.name.toLowerCase() === name.toLowerCase());
+              const matchedHist = history.find((h) => h.name.toLowerCase() === name.toLowerCase());
+              const targetGen = (matchedResult?.generator || matchedHist?.generator || genId) as GeneratorId;
+              setShowCompareModal(false);
+              setActiveAnalysisItem({
+                item: {
+                  name,
+                  generatorId: targetGen,
+                  style: matchedResult?.style || matchedHist?.style || style || 'default',
+                  tone: '',
+                  description: matchedResult?.note || '',
+                  bestFor: '',
+                  icon: '',
+                },
+                batchNames: selectedForCompare.length ? selectedForCompare : entries.map((e) => e.name),
+              });
+            }}
+            onClose={() => setShowCompareModal(false)}
+            onUpdate={reloadData}
+          />
+        </Suspense>
       )}
 
       {activeAnalysisItem && (

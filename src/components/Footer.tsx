@@ -1,8 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowRight, Dices, Facebook, Globe, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { useGeneratorLocalization } from '../hooks/useGeneratorLocalization';
-import { GENERATORS_METADATA } from '../data/generators';
-import { CATALOG_FAMILIES_BY_ID } from '../data/catalog/families/familiesData';
 import { pickRandomCatalogCategory } from '../data/catalog/catalogDataLoader';
 import { CATALOG_MANIFEST } from '../data/catalog/catalogManifest';
 import { CatalogFamilyId } from '../data/catalog/catalogTypes';
@@ -10,7 +8,6 @@ import { GeneratorId } from '../types';
 import { Logo } from './Logo';
 import { getAppSettings, subscribeToSettings } from '../services/settings';
 import { getTranslations } from '../i18n';
-import { getEnhancementsLabels } from '../i18n/enhancementsLabels';
 import { canonicalLanguage, resolveCanonicalLocale } from '../i18n/localeRegistry';
 import { getTextDirection } from '../utils/locale';
 
@@ -295,6 +292,34 @@ const FOOTER_COPY: Record<string, FooterCopy> = {
   },
 };
 
+const FOOTER_LANGUAGE_NOTICE: Record<string, string> = {
+  en: 'NameForge generators adapt their naming styles to the selected language. Some generators are more closely aligned with specific linguistic and cultural conventions. Choosing a compatible language can help produce more coherent results. Other language choices may create alternative creative styles.',
+  fr: 'Les générateurs NameForge adaptent leur style à la langue sélectionnée. Certains générateurs s’alignent plus étroitement sur des conventions linguistiques et culturelles spécifiques. Choisir une langue compatible favorise des résultats cohérents, tandis que d’autres choix créent des styles alternatifs.',
+  es: 'Los generadores de NameForge adaptan su estilo al idioma seleccionado. Algunos se alinean más con convenciones lingüísticas y culturales concretas. Elegir un idioma compatible produce resultados más coherentes; otros idiomas crean estilos alternativos.',
+  de: 'NameForge-Generatoren passen ihren Namensstil an die gewählte Sprache an. Einige Generatoren orientieren sich enger an bestimmten sprachlichen und kulturellen Konventionen. Eine passende Sprache sorgt für stimmigere Ergebnisse; andere Sprachen schaffen alternative kreative Stile.',
+  it: 'I generatori NameForge adattano lo stile alla lingua selezionata. Alcuni seguono convenzioni linguistiche e culturali specifiche. Scegliere una lingua compatibile offre risultati più coerenti; altre opzioni creano stili alternativi.',
+  pt: 'Os geradores do NameForge adaptam seu estilo ao idioma selecionado. Alguns geradores seguem mais de perto convenções linguísticas e culturais específicas. Escolher um idioma compatível favorece resultados coerentes; outras escolhas geram estilos alternativos.',
+  nl: 'NameForge-generators passen hun stijl aan op de gekozen taal. Sommige sluiten nauwer aan bij specifieke taal- en cultuurconventies. Een compatibele taal geeft meer samenhang; andere keuzes bieden alternatieve creatieve stijlen.',
+  pl: 'Generatory NameForge dopasowują styl do wybranego języka. Niektóre są mocniej powiązane z określonymi konwencjami językowymi i kulturowymi. Zgodny język poprawia spójność, a inne wybory tworzą alternatywne style.',
+  ru: 'Генераторы NameForge адаптируют стиль к выбранному языку. Некоторые категории теснее связаны с конкретными языковыми и культурными традициями: совместимый язык повышает связность, а другие создают альтернативный стиль.',
+  ja: 'NameForgeのジェネレーターは選択した言語に合わせて命名スタイルを調整します。特定の言語的・文化的慣習に近いカテゴリもあり、適合する言語を選ぶと一貫性が増し、別の言語では代替的な創作スタイルが生まれます。',
+  ko: 'NameForge 생성기는 선택한 언어에 맞춰 작명 스타일을 조정합니다. 일부 생성기는 특정 언어·문화 관습에 더 밀접하며, 호환되는 언어를 선택하면 일관된 결과를 얻고 다른 언어에서는 대안 스타일을 만들 수 있습니다.',
+  zh: 'NameForge 生成器会根据所选语言调整命名风格。部分生成器更贴合特定的语言与文化传统；选择兼容语言有助于产出更连贯的结果，其他语言则会呈现替代性的创意风格。',
+  id: 'Generator NameForge menyesuaikan gaya penamaan dengan bahasa yang dipilih. Sebagian generator selaras erat dengan konvensi bahasa dan budaya tertentu. Bahasa yang kompatibel memberi hasil lebih koheren; pilihan lain menciptakan gaya kreatif alternatif.',
+  hi: 'NameForge जनरेटर चुनी गई भाषा के अनुसार अपनी शैली ढालते हैं। कुछ जनरेटर विशिष्ट भाषायी व सांस्कृतिक परंपराओं से जुड़े हैं। उपयुक्त भाषा सुसंगत परिणाम देती है, जबकि अन्य विकल्प वैकल्पिक रचनात्मक शैलियाँ बनाते हैं।',
+  ar: 'تُكيّف مولّدات NameForge أسلوب التسمية وفق اللغة المختارة. ترتبط بعض المولّدات بتقاليد لغوية وثقافية محددة؛ فاختيار لغة متوافقة يعزز التناسق، بينما تنتج الخيارات الأخرى أساليب إبداعية بديلة.',
+  tr: 'NameForge oluşturucuları adlandırma stillerini seçilen dile uyarlar. Bazı oluşturucular belirli dilsel ve kültürel geleneklere daha yakındır. Uyumlu bir dil tutarlılığı artırır; diğer diller alternatif stiller oluşturur.',
+};
+
+const TOP_FAMILY_LABELS: Record<string, { name: string; name_en: string }> = {
+  'fantasy-high': { name: 'Fantasy & High Fantasy', name_en: 'Fantasy & High Fantasy' },
+  dragons: { name: 'Dragons & Espèces draconiques', name_en: 'Dragons & Draconic Species' },
+  'gaming-esport': { name: 'Gaming, Esport & Jeux vidéo', name_en: 'Gaming, Esports & Video Games' },
+  'scifi-punk': { name: 'Science-fiction & Genres -punk', name_en: 'Sci-Fi & -Punk Genres' },
+  'business-brands': { name: 'Entreprises, Marques & Commerce', name_en: 'Business, Brands & Commerce' },
+  'human-identities': { name: 'Noms humains & Identités fictives', name_en: 'Human Names & Fictional Identities' },
+};
+
 const TOP_FAMILIES: CatalogFamilyId[] = [
   'fantasy-high',
   'dragons',
@@ -303,6 +328,15 @@ const TOP_FAMILIES: CatalogFamilyId[] = [
   'business-brands',
   'human-identities',
 ];
+
+const TOP_STUDIO_FALLBACKS: Record<string, string> = {
+  brand: 'Marques',
+  fantasy: 'Fantasy',
+  character: 'Personnages',
+  gamertag: 'GamerTag',
+  startup: 'Startups',
+  restaurant: 'Restaurants',
+};
 
 const TOP_STUDIO_IDS: GeneratorId[] = [
   'brand',
@@ -381,7 +415,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, currentView }) => {
             </h2>
             <ul className="space-y-2.5 text-xs">
               {TOP_FAMILIES.map((familyId) => {
-                const family = CATALOG_FAMILIES_BY_ID[familyId];
+                const family = TOP_FAMILY_LABELS[familyId];
                 if (!family) return null;
                 return (
                   <li key={familyId}>
@@ -415,8 +449,8 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, currentView }) => {
             </h2>
             <ul className="space-y-2.5 text-xs">
               {TOP_STUDIO_IDS.map((genId) => {
-                const meta = GENERATORS_METADATA[genId];
-                if (!meta) return null;
+                const fallbackTitle = TOP_STUDIO_FALLBACKS[genId];
+                if (!fallbackTitle) return null;
                 return (
                   <li key={genId}>
                     <button
@@ -424,7 +458,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, currentView }) => {
                       onClick={() => onNavigate('generator-detail', genId)}
                       className="text-[#c8bfae] hover:text-[#f5f0e6] transition cursor-pointer text-start capitalize"
                     >
-                      {getLocalizedGeneratorShortTitle(genId, settings.language, meta.shortTitle)}
+                      {getLocalizedGeneratorShortTitle(genId, settings.language, fallbackTitle)}
                     </button>
                   </li>
                 );
@@ -517,7 +551,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, currentView }) => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-5 border-y border-[#ebe3d5]/14 text-[11px] text-[#b8af9e] leading-relaxed">
           <div data-testid="footer-language-notice" className="flex items-start gap-2.5">
             <Globe className="w-4 h-4 text-[#a6b5a8] shrink-0 mt-0.5" aria-hidden="true" />
-            <span>{getEnhancementsLabels(settings.language).compatibility.footerNotice}</span>
+            <span>{FOOTER_LANGUAGE_NOTICE[langKey] || FOOTER_LANGUAGE_NOTICE.en}</span>
           </div>
           <div className="flex items-start gap-2.5">
             <ShieldAlert className="w-4 h-4 text-[#dec087] shrink-0 mt-0.5" aria-hidden="true" />

@@ -384,6 +384,38 @@ export function getEngineUiLabels(interfaceLanguage: string | undefined): Engine
   return LABELS_BY_LOCALE[code] || EN_LABELS;
 }
 
+export interface MethodOptionLabels {
+  linguistic: string;
+  semantic: string;
+  etymological: string;
+  compositional: string;
+  procedural: string;
+}
+
+const METHOD_OPTIONS_BY_LOCALE: Record<string, MethodOptionLabels> = {
+  en: { linguistic: 'Linguistic', semantic: 'Semantic', etymological: 'Etymological', compositional: 'Compositional', procedural: 'Procedural' },
+  fr: { linguistic: 'Linguistique', semantic: 'Sémantique', etymological: 'Étymologique', compositional: 'Compositionnel', procedural: 'Procédural' },
+  es: { linguistic: 'Lingüístico', semantic: 'Semántico', etymological: 'Etimológico', compositional: 'Compositivo', procedural: 'Procedimental' },
+  de: { linguistic: 'Linguistisch', semantic: 'Semantisch', etymological: 'Etymologisch', compositional: 'Kompositionell', procedural: 'Prozedural' },
+  it: { linguistic: 'Linguistico', semantic: 'Semantico', etymological: 'Etimologico', compositional: 'Compositivo', procedural: 'Procedurale' },
+  pt: { linguistic: 'Linguístico', semantic: 'Semântico', etymological: 'Etimológico', compositional: 'Composicional', procedural: 'Procedural' },
+  ar: { linguistic: 'لغوي', semantic: 'دلالي', etymological: 'اشتقاقي', compositional: 'تركيبي', procedural: 'إجرائي' },
+  tr: { linguistic: 'Dilbilimsel', semantic: 'Anlamsal', etymological: 'Kökenbilimsel', compositional: 'Birleşimsel', procedural: 'Yöntemsel' },
+  ja: { linguistic: '言語学的', semantic: '意味論的', etymological: '語源ベース', compositional: '合成型', procedural: '手続き型' },
+  ko: { linguistic: '언어학적', semantic: '의미론적', etymological: '어원 기반', compositional: '결합형', procedural: '절차적' },
+  'zh-CN': { linguistic: '语言学', semantic: '语义', etymological: '词源', compositional: '组合', procedural: '程序化' },
+  ru: { linguistic: 'Лингвистический', semantic: 'Семантический', etymological: 'Этимологический', compositional: 'Композиционный', procedural: 'Процедурный' },
+  hi: { linguistic: 'भाषाई', semantic: 'अर्थगत', etymological: 'व्युत्पत्तिगत', compositional: 'संयोजन', procedural: 'प्रक्रियात्मक' },
+  nl: { linguistic: 'Taalkundig', semantic: 'Semantisch', etymological: 'Etymologisch', compositional: 'Samengesteld', procedural: 'Procedureel' },
+  pl: { linguistic: 'Językowy', semantic: 'Semantyczny', etymological: 'Etymologiczny', compositional: 'Kompozycyjny', procedural: 'Proceduralny' },
+  id: { linguistic: 'Linguistik', semantic: 'Semantik', etymological: 'Etimologis', compositional: 'Komposisional', procedural: 'Prosedural' },
+};
+
+export function getMethodOptionLabels(interfaceLanguage: string | undefined): MethodOptionLabels {
+  const code = resolveCanonicalLocale(interfaceLanguage);
+  return METHOD_OPTIONS_BY_LOCALE[code] || METHOD_OPTIONS_BY_LOCALE.en;
+}
+
 export function getSupportedEngineLabelLocales(): string[] {
   return Object.keys(LABELS_BY_LOCALE);
 }

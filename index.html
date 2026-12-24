@@ -15,35 +15,60 @@
     <meta name="robots" content="index, follow" />
     <meta name="google-site-verification" content="WYU4so9dpFuS-af1NRAK3rCpQRu8u8bGsZ6cNbJ4auQ" />
 
-    <!-- Google Tag Manager -->
-    <script>
-      (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
-      new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
-      j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
-      'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-      })(window,document,'script','dataLayer','GTM-T3ZZS4XC');
-    </script>
-    <!-- End Google Tag Manager -->
-
-    <!-- Google Analytics 4 -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-4S7DYXJR75"></script>
+    <!-- Google Tag Manager & GA4 (deferred after initial render; event queue stays synchronous) -->
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag(){window.dataLayer.push(arguments);}
       gtag('js', new Date());
       gtag('config', 'G-4S7DYXJR75', { send_page_view: false });
+      window.dataLayer.push({'gtm.start': new Date().getTime(), event: 'gtm.js'});
+      (function () {
+        var loaded = false;
+        function loadAnalytics() {
+          if (loaded) return;
+          loaded = true;
+          var gtm = document.createElement('script');
+          gtm.async = true;
+          gtm.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-T3ZZS4XC';
+          document.head.appendChild(gtm);
+        }
+        function schedule() {
+          if ('requestIdleCallback' in window) {
+            window.requestIdleCallback(loadAnalytics, { timeout: 3500 });
+          } else {
+            window.setTimeout(loadAnalytics, 2000);
+          }
+        }
+        if (document.readyState === 'complete') {
+          schedule();
+        } else {
+          window.addEventListener('load', schedule, { once: true });
+        }
+        ['pointerdown', 'keydown', 'scroll'].forEach(function (evt) {
+          window.addEventListener(evt, loadAnalytics, { once: true, passive: true });
+        });
+      })();
     </script>
+    <!-- End Google Tag Manager & GA4 -->
     <meta name="theme-color" content="#f8f5ee" />
     <meta name="color-scheme" content="dark light" />
     <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
 
-    <!-- Editorial Literary Café Atelier Typography Pairing -->
+    <!-- Editorial Literary Café Atelier Typography Pairing (non-render-blocking) -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      rel="stylesheet"
+      rel="preload"
+      as="style"
       href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Zilla+Slab:wght@500;600;700&display=swap"
+      onload="this.onload=null;this.rel='stylesheet'"
     />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Zilla+Slab:wght@500;600;700&display=swap"
+      />
+    </noscript>
 
     <!-- Favicon -->
     <link rel="icon" type="image/png" sizes="32x32" href="%BASE_URL%images/icon-32.png" />
@@ -103,6 +128,11 @@
             document.documentElement.dataset.reduceMotion = 'true';
           }
           document.documentElement.lang = lang;
+          var p = window.location.pathname || '/';
+          var isHome = p === '/' || p === '/NameForge' || p === '/NameForge/' || p === '/index.html';
+          if (lang !== 'en' || !isHome) {
+            document.documentElement.classList.add('nf-skip-shell');
+          }
         } catch(e) {}
       })();
     </script>
@@ -159,6 +189,32 @@
         ]
       }
     </script>
+    <!-- Minimal Critical Shell Styles (discarded when React mounts) -->
+    <style>
+      html.nf-skip-shell .nf-boot-shell{display:none}
+      .nf-boot-shell{min-height:100vh;background:#f8f5ee;color:#1f1a17;font-family:"Plus Jakarta Sans",system-ui,-apple-system,sans-serif}
+      html.dark .nf-boot-shell{background:#181411;color:#f5f0e6}
+      .nf-boot-nav{height:4.25rem;border-bottom:1px solid #dfd6c6;display:flex;align-items:center;padding-inline:clamp(1rem,3vw,2.25rem)}
+      html.dark .nf-boot-nav{border-color:#342c25}
+      .nf-boot-brand{font-family:Fraunces,Georgia,serif;font-weight:700;font-size:1.25rem;letter-spacing:-.02em}
+      .nf-boot-wrap{box-sizing:border-box;width:100%;max-width:1400px;margin:0 auto;padding:2rem clamp(1rem,3vw,2.25rem) 1.5rem;display:grid;gap:2rem}
+      .nf-boot-h1{font-family:Fraunces,Georgia,serif;font-size:2.25rem;line-height:1.06;font-weight:800;letter-spacing:-.025em;margin:0}
+      .nf-boot-h1 em{color:#8a5a18;font-style:italic;font-weight:600}
+      html.dark .nf-boot-h1 em{color:#dec087}
+      .nf-boot-sub{font-size:1rem;line-height:1.625;color:#574d42;margin:1.5rem 0 0;max-width:42rem}
+      html.dark .nf-boot-sub{color:#c8bfae}
+      .nf-boot-ctas{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:2rem}
+      .nf-boot-btn{display:inline-flex;align-items:center;justify-content:center;padding:.875rem 1.5rem;border-radius:.625rem;font-size:.875rem;font-weight:700;border:1px solid #1f1a17;background:#1f1a17;color:#f5f0e6;text-decoration:none}
+      .nf-boot-btn-alt{background:#fffdf9;color:#1f1a17;border-color:#cfc4b0}
+      html.dark .nf-boot-btn{background:#dec087;border-color:#dec087;color:#1a1512}
+      html.dark .nf-boot-btn-alt{background:#231d19;color:#f5f0e6;border-color:#443a31}
+      .nf-boot-card{border:1px solid #cfc4b0;border-radius:.75rem;overflow:hidden;background:#fffdf9}
+      html.dark .nf-boot-card{border-color:#443a31;background:#231d19}
+      .nf-boot-media{position:relative;height:11rem;overflow:hidden;background:#2b241f}
+      .nf-shell-pic,.nf-shell-pic img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
+      @media(min-width:640px){.nf-boot-h1{font-size:3rem}.nf-boot-sub{font-size:1.125rem}.nf-boot-media{height:13rem}.nf-boot-wrap{padding:3rem clamp(1rem,3vw,2.25rem) 1.5rem}}
+      @media(min-width:1024px){.nf-boot-wrap{grid-template-columns:7fr 5fr;gap:3rem;align-items:start}.nf-boot-h1{font-size:3.85rem}}
+    </style>
   </head>
   <body class="antialiased transition-colors duration-200">
     <!-- Google Tag Manager (noscript) -->
@@ -171,7 +227,24 @@
       ></iframe>
     </noscript>
     <!-- End Google Tag Manager (noscript) -->
-    <div id="root"></div>
+    <div id="root">
+      <div class="nf-boot-shell" aria-busy="true">
+        <div class="nf-boot-nav"><span class="nf-boot-brand">NameForge</span></div>
+        <main class="nf-boot-wrap">
+          <div>
+            <h1 class="nf-boot-h1">Forge names that are <em>memorable &amp; authentic</em></h1>
+            <p class="nf-boot-sub">The premier naming engine for companies, brands, fictional characters, RPG campaigns, video games, fantasy worlds, and groundbreaking projects.</p>
+            <div class="nf-boot-ctas">
+              <span class="nf-boot-btn">Explore All 3,500 Generators</span>
+              <span class="nf-boot-btn nf-boot-btn-alt">My Collections &amp; Saved</span>
+            </div>
+          </div>
+          <aside class="nf-boot-card">
+            <div class="nf-boot-media"><!--NF_HERO_PICTURE_PLACEHOLDER--></div>
+          </aside>
+        </main>
+      </div>
+    </div>
     <script type="module" src="./src/main.tsx"></script>
   </body>
 </html>

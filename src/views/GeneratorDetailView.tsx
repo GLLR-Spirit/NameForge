@@ -18,8 +18,10 @@ import {
 import { GeneratorControl } from '../components/GeneratorControl';
 import { NameCard } from '../components/NameCard';
 import { NoteModal } from '../components/NoteModal';
-import { CompareModal } from '../components/CompareModal';
 import { GeneratorGlyph } from '../components/GeneratorGlyph';
+const CompareModal = lazy(() =>
+  import('../components/CompareModal').then((module) => ({ default: module.CompareModal }))
+);
 import { GENERATORS_METADATA, ALL_GENERATORS_LIST } from '../data/generators';
 import { generateNames } from '../services/generatorEngine';
 import { findSavedEntry, getTopRatedNamesByCategory, subscribeToStorage } from '../services/storage';
@@ -448,30 +450,32 @@ export const GeneratorDetailView: React.FC<GeneratorDetailViewProps> = ({
       )}
 
       {showCompareModal && (
-        <CompareModal
-          initialNames={results.slice(0, 2).map((r) => r.name)}
-          availableBatchNames={results.map((r) => r.name)}
-          defaultGeneratorId={generatorId}
-          generationLanguage={selectedGenLanguage}
-          onInspectReport={(name, genId, style) => {
-            const foundResult = results.find((r) => r.name.toLowerCase() === name.toLowerCase());
-            const savedEntry = findSavedEntry(name);
-            setShowCompareModal(false);
-            setInspectedBatchItem(
-              foundResult || {
-                name,
-                generatorId: (savedEntry?.generator || genId) as GeneratorId,
-                style: savedEntry?.style || style || 'default',
-                tone: '',
-                description: savedEntry?.note || '',
-                bestFor: '',
-                icon: sourceMeta.icon,
-              }
-            );
-          }}
-          onClose={() => setShowCompareModal(false)}
-          onUpdate={refreshCategoryTopRated}
-        />
+        <Suspense fallback={null}>
+          <CompareModal
+            initialNames={results.slice(0, 2).map((r) => r.name)}
+            availableBatchNames={results.map((r) => r.name)}
+            defaultGeneratorId={generatorId}
+            generationLanguage={selectedGenLanguage}
+            onInspectReport={(name, genId, style) => {
+              const foundResult = results.find((r) => r.name.toLowerCase() === name.toLowerCase());
+              const savedEntry = findSavedEntry(name);
+              setShowCompareModal(false);
+              setInspectedBatchItem(
+                foundResult || {
+                  name,
+                  generatorId: (savedEntry?.generator || genId) as GeneratorId,
+                  style: savedEntry?.style || style || 'default',
+                  tone: '',
+                  description: savedEntry?.note || '',
+                  bestFor: '',
+                  icon: sourceMeta.icon,
+                }
+              );
+            }}
+            onClose={() => setShowCompareModal(false)}
+            onUpdate={refreshCategoryTopRated}
+          />
+        </Suspense>
       )}
 
       {inspectedBatchItem && (

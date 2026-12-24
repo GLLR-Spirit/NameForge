@@ -79,9 +79,23 @@ try {
         await page.waitForTimeout(450);
 
         const label = `${view.name}-${theme}-${viewport.name}`;
+        await page.evaluate(async () => {
+          const lazy = [...document.querySelectorAll('img[loading="lazy"]')].filter((img) => !img.complete || img.naturalWidth === 0);
+          if (!lazy.length) return;
+          for (const img of lazy) {
+            img.scrollIntoView({ behavior: 'instant', block: 'center' });
+            await new Promise((resolve) => {
+              if (img.complete && img.naturalWidth > 0) return resolve();
+              const timer = setTimeout(resolve, 4000);
+              img.addEventListener('load', () => { clearTimeout(timer); resolve(); }, { once: true });
+              img.addEventListener('error', () => { clearTimeout(timer); resolve(); }, { once: true });
+            });
+          }
+          window.scrollTo(0, 0);
+        });
         const state = await page.evaluate(() => {
           const images = [...document.querySelectorAll('img')];
-          const brokenImages = images.filter((img) => !img.complete || img.naturalWidth === 0).map((img) => img.src);
+          const brokenImages = images.filter((img) => !img.complete || img.naturalWidth === 0).map((img) => img.currentSrc || img.src);
           return {
             pathname: window.location.pathname,
             canonical: document.querySelector('link[rel="canonical"]')?.getAttribute('href') || '',

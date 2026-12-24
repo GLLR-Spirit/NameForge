@@ -15,11 +15,28 @@ const MyNamesView = lazy(loadMyNamesView);
 const CreativeStudioView = lazy(loadCreativeStudioView);
 const CatalogExplorerView = lazy(loadCatalogExplorerView);
 const CatalogGeneratorPageView = lazy(loadCatalogGeneratorPageView);
-import { GeneratorId } from './types';
-import { GENERATORS_METADATA, ALL_GENERATORS_LIST } from './data/generators';
-import { CATALOG_FAMILIES_BY_ID } from './data/catalog/families/familiesData';
-import { CatalogCategory, CatalogFamilyId } from './data/catalog/catalogTypes';
+import { GeneratorId, GeneratorMeta } from './types';
+import { CatalogCategory, CatalogFamily, CatalogFamilyId } from './data/catalog/catalogTypes';
 import { CATALOG_MANIFEST } from './data/catalog/catalogManifest';
+
+const VALID_FAMILY_IDS = new Set<string>(CATALOG_MANIFEST.families.map((f) => f.familyId));
+const isValidFamilyId = (id: string): id is CatalogFamilyId => VALID_FAMILY_IDS.has(id);
+
+let generatorsMetaPromise: Promise<Record<string, GeneratorMeta>> | null = null;
+const loadGeneratorsMeta = () => {
+  if (!generatorsMetaPromise) {
+    generatorsMetaPromise = import('./data/generators').then((m) => m.GENERATORS_METADATA);
+  }
+  return generatorsMetaPromise;
+};
+
+let familiesDataPromise: Promise<Record<string, CatalogFamily>> | null = null;
+const loadFamiliesData = () => {
+  if (!familiesDataPromise) {
+    familiesDataPromise = import('./data/catalog/families/familiesData').then((m) => m.CATALOG_FAMILIES_BY_ID);
+  }
+  return familiesDataPromise;
+};
 import { applySettingsToDOM, getAppSettings, subscribeToSettings } from './services/settings';
 import { resolveLocaleDirection } from './i18n/localeRegistry';
 import { getShellLabels } from './i18n/shell';
@@ -49,6 +66,8 @@ export const App: React.FC = () => {
   const [currentCatalogId, setCurrentCatalogId] = useState<string | null>(null);
   const [currentCatalogMeta, setCurrentCatalogMeta] = useState<CatalogCategory | null>(null);
   const [catalogFamily, setCatalogFamily] = useState<CatalogFamilyId | 'all'>('all');
+  const [activeGeneratorMeta, setActiveGeneratorMeta] = useState<GeneratorMeta | null>(null);
+  const [activeFamilyMeta, setActiveFamilyMeta] = useState<CatalogFamily | null>(null);
   const [styleStudioText, setStyleStudioText] = useState<string>('NameForge');
   const [studioContext, setStudioContext] = useState<CreativeStudioTransferContext | undefined>(undefined);
   const [settings, setSettings] = useState(getAppSettings());
@@ -159,8 +178,8 @@ export const App: React.FC = () => {
       const requestedFamily = route.startsWith('categories/')
         ? decodeURIComponent(route.slice('categories/'.length)).split('/')[0]
         : '';
-      if (requestedFamily && CATALOG_FAMILIES_BY_ID[requestedFamily as CatalogFamilyId]) {
-        setCatalogFamily(requestedFamily as CatalogFamilyId);
+      if (requestedFamily && isValidFamilyId(requestedFamily)) {
+        setCatalogFamily(requestedFamily);
       } else {
         setCatalogFamily('all');
       }
@@ -178,25 +197,35 @@ export const App: React.FC = () => {
     if (route.startsWith('generator/')) {
       let generatorId = route.slice('generator/'.length);
       try { generatorId = decodeURIComponent(generatorId); } catch { /* Keep the original route segment. */ }
-      if (GENERATORS_METADATA[generatorId as GeneratorId]) {
-        setCurrentGenerator(generatorId as GeneratorId);
-        setCurrentCatalogId(null);
-        setCurrentCatalogMeta(null);
-        setCurrentView('generator-detail');
-        return;
-      }
       if (generatorId) {
-        setCurrentCatalogId(generatorId);
-        setCurrentView('catalog-generator');
+        void loadGeneratorsMeta().then((metaMap) => {
+          if (metaMap[generatorId]) {
+            setCurrentGenerator(generatorId as GeneratorId);
+            setActiveGeneratorMeta(metaMap[generatorId]);
+            setCurrentCatalogId(null);
+            setCurrentCatalogMeta(null);
+            setCurrentView('generator-detail');
+          } else {
+            setCurrentCatalogId(generatorId);
+            setCurrentView('catalog-generator');
+          }
+        });
         return;
       }
     }
 
     // Preserve older descriptive generator paths where they match a known ID.
-    const legacyGeneratorId = route.replace(/-name-generator$/, '') as GeneratorId;
-    if (GENERATORS_METADATA[legacyGeneratorId]) {
-      setCurrentGenerator(legacyGeneratorId);
-      setCurrentView('generator-detail');
+    const legacyGeneratorId = route.replace(/-name-generator$/, '');
+    if (legacyGeneratorId && legacyGeneratorId !== 'home' && !legacyGeneratorId.includes('/')) {
+      void loadGeneratorsMeta().then((metaMap) => {
+        if (metaMap[legacyGeneratorId]) {
+          setCurrentGenerator(legacyGeneratorId as GeneratorId);
+          setActiveGeneratorMeta(metaMap[legacyGeneratorId]);
+          setCurrentView('generator-detail');
+        } else {
+          setCurrentView('home');
+        }
+      });
       return;
     }
 
@@ -224,26 +253,7 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  // Preload core view chunks during browser idle time so route switching feels instantaneous and synchronized.
-  useEffect(() => {
-    const preload = () => {
-      void loadCatalogExplorerView();
-      void loadCatalogGeneratorPageView();
-      void loadCreativeStudioView();
-      void loadMyNamesView();
-      void loadGeneratorDetailView();
-    };
-    const w = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    if (typeof w.requestIdleCallback === 'function') {
-      const idleId = w.requestIdleCallback(preload, { timeout: 1500 });
-      return () => w.cancelIdleCallback?.(idleId);
-    }
-    const timer = window.setTimeout(preload, 900);
-    return () => window.clearTimeout(timer);
-  }, []);
+  // Lazy route views load strictly on navigation demand to keep initial route transfer minimal.
 
   const handleNavigate = (
     view: string,
@@ -256,8 +266,8 @@ export const App: React.FC = () => {
       scrollToTop();
     } else if (view === 'generators' || view === 'catalog' || view === 'catalogue' || view === 'categories') {
       const nextFam =
-        typeof generatorId === 'string' && CATALOG_FAMILIES_BY_ID[generatorId as CatalogFamilyId]
-          ? (generatorId as CatalogFamilyId)
+        typeof generatorId === 'string' && isValidFamilyId(generatorId)
+          ? generatorId
           : 'all';
       setCatalogFamily(nextFam);
       window.history.pushState(
@@ -289,17 +299,20 @@ export const App: React.FC = () => {
     } else if (view === 'generator-detail' && generatorId) {
       const targetId = String(generatorId);
       window.history.pushState(null, '', withAppBasePath('/generator/' + encodeURIComponent(targetId)));
-      if (GENERATORS_METADATA[targetId as GeneratorId]) {
-        setCurrentGenerator(targetId as GeneratorId);
-        setCurrentCatalogId(null);
-        setCurrentCatalogMeta(null);
-        setCurrentView('generator-detail');
-      } else {
-        setCurrentCatalogId(targetId);
-        setCurrentCatalogMeta(null);
-        setCurrentView('catalog-generator');
-      }
-      scrollToTop();
+      void loadGeneratorsMeta().then((metaMap) => {
+        if (metaMap[targetId]) {
+          setCurrentGenerator(targetId as GeneratorId);
+          setActiveGeneratorMeta(metaMap[targetId]);
+          setCurrentCatalogId(null);
+          setCurrentCatalogMeta(null);
+          setCurrentView('generator-detail');
+        } else {
+          setCurrentCatalogId(targetId);
+          setCurrentCatalogMeta(null);
+          setCurrentView('catalog-generator');
+        }
+        scrollToTop();
+      });
     }
   };
 
@@ -325,10 +338,21 @@ export const App: React.FC = () => {
   // GitHub Pages serves a client-rendered app; crawlers that do not execute JavaScript
   // will still see the safe default metadata from index.html.
   useEffect(() => {
+    if (currentView === 'categories' && catalogFamily !== 'all') {
+      if (activeFamilyMeta?.id !== catalogFamily) {
+        void loadFamiliesData().then((map) => setActiveFamilyMeta(map[catalogFamily] || null));
+      }
+    } else if (activeFamilyMeta) {
+      setActiveFamilyMeta(null);
+    }
+    if (currentView === 'generator-detail' && activeGeneratorMeta?.id !== currentGenerator) {
+      void loadGeneratorsMeta().then((map) => setActiveGeneratorMeta(map[currentGenerator] || null));
+    }
+
     const labels = getShellLabels(settings.language);
     const activeCatalogFamilyMeta =
-      currentView === 'categories' && catalogFamily !== 'all'
-        ? CATALOG_FAMILIES_BY_ID[catalogFamily]
+      currentView === 'categories' && catalogFamily !== 'all' && activeFamilyMeta?.id === catalogFamily
+        ? activeFamilyMeta
         : undefined;
     const isFrUi = settings.language === 'fr';
     const catalogCountLabel = CATALOG_MANIFEST.totalCategories.toLocaleString(isFrUi ? 'fr-FR' : settings.language);
@@ -340,7 +364,10 @@ export const App: React.FC = () => {
       'my-names': `${labels.pageTitles.myNames} — NameForge`,
       'creative-studio': `${labels.pageTitles.styleStudio} — NameForge`,
     };
-    const generatorMeta = currentView === 'generator-detail' ? GENERATORS_METADATA[currentGenerator] : undefined;
+    const generatorMeta =
+      currentView === 'generator-detail' && activeGeneratorMeta?.id === currentGenerator
+        ? activeGeneratorMeta
+        : undefined;
     const generatorTitle = generatorMeta
       ? getLocalizedGeneratorTitle(currentGenerator, settings.language, generatorMeta.title)
       : labels.pageTitles.generator;
@@ -369,7 +396,7 @@ export const App: React.FC = () => {
               total: CATALOG_MANIFEST.activeTotal.toLocaleString(isFrUi ? 'fr-FR' : settings.language),
               families: CATALOG_MANIFEST.familyCount,
               subfamilies: CATALOG_MANIFEST.subfamilyCount,
-              studios: ALL_GENERATORS_LIST.length,
+              studios: CATALOG_MANIFEST.dedicatedStudioCount,
             })
         : getSeoDescription(
             (currentView === 'creative-studio' ? 'style-studio' : currentView === 'catalog-generator' ? 'generator-detail' : currentView) as
@@ -425,7 +452,7 @@ export const App: React.FC = () => {
       <main id="main-content" className="nf-site-main flex-1 focus:outline-none" tabIndex={-1}>
         <Suspense
           fallback={
-            <div className="flex min-h-[40vh] items-center justify-center px-6" role="status" aria-live="polite">
+            <div className="flex min-h-screen items-center justify-center px-6" role="status" aria-live="polite">
               <span className="text-sm font-medium text-[var(--nf-muted)]">{getShellLabels(settings.language).loading}</span>
             </div>
           }

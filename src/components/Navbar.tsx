@@ -1,18 +1,22 @@
-import React, { useEffect, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { Menu, X, Settings, Globe, Dices, Info, Download } from 'lucide-react';
 import { pickRandomCatalogCategory } from '../data/catalog/catalogDataLoader';
 import { GeneratorId } from '../types';
 import { getSavedNames, subscribeToStorage } from '../services/storage';
 import { Logo } from './Logo';
-import { SettingsModal } from './SettingsModal';
-import { LanguageSelectorModal } from './LanguageSelectorModal';
 import { getAppSettings, subscribeToSettings, SUPPORTED_LANGUAGES } from '../services/settings';
 import { getTranslations } from '../i18n';
 import { getShellLabels } from '../i18n/shell';
 import { getLanguageModalLabels, getLanguageReviewUiLabels } from '../i18n/languageModal';
 import { getLocaleEntry, resolveCanonicalLocale, canonicalLanguage, isFallbackUiLocale, resolveLocaleDirection } from '../i18n/localeRegistry';
-import { buildNativeReviewPack, formatNativeReviewMarkdown } from '../i18n/nativeReviewExport';
 import { CATALOG_MANIFEST } from '../data/catalog/catalogManifest';
+
+const SettingsModal = lazy(() =>
+  import('./SettingsModal').then((module) => ({ default: module.SettingsModal }))
+);
+const LanguageSelectorModal = lazy(() =>
+  import('./LanguageSelectorModal').then((module) => ({ default: module.LanguageSelectorModal }))
+);
 
 interface NavbarProps {
   currentView: string;
@@ -92,7 +96,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   const showFallbackNotice = isFallbackUiLocale(settings.language) && dismissedFallbackFor !== settings.language;
   const reviewLabels = getLanguageReviewUiLabels(settings.language);
 
-  const handleDownloadFallbackReview = () => {
+  const handleDownloadFallbackReview = async () => {
+    const { buildNativeReviewPack, formatNativeReviewMarkdown } = await import('../i18n/nativeReviewExport');
     const pack = buildNativeReviewPack(settings.language);
     const md = formatNativeReviewMarkdown(pack);
     const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
@@ -107,19 +112,25 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <>
       {showSettingsModal && (
-        <SettingsModal
-          onClose={() => setShowSettingsModal(false)}
-          onSettingsChanged={(s) => setSettings(s)}
-        />
+        <Suspense fallback={null}>
+          <SettingsModal
+            onClose={() => setShowSettingsModal(false)}
+            onSettingsChanged={(s) => setSettings(s)}
+          />
+        </Suspense>
       )}
 
-      <LanguageSelectorModal
-        isOpen={showLangModal}
-        onClose={() => setShowLangModal(false)}
-        onLanguageSelected={() => {
-          setSettings(getAppSettings());
-        }}
-      />
+      {showLangModal && (
+        <Suspense fallback={null}>
+          <LanguageSelectorModal
+            isOpen={showLangModal}
+            onClose={() => setShowLangModal(false)}
+            onLanguageSelected={() => {
+              setSettings(getAppSettings());
+            }}
+          />
+        </Suspense>
+      )}
 
       <header
         lang={settings.language}

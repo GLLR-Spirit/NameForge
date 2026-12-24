@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
@@ -49,7 +49,9 @@ import { getTextDirection } from '../utils/locale';
 import { canonicalLanguage, resolveCanonicalLocale } from '../i18n/localeRegistry';
 import { useEscapeKey, useModalFocus } from '../hooks';
 import { BrandMoodboard } from './BrandMoodboard';
-import { CompareModal } from './CompareModal';
+const CompareModal = lazy(() =>
+  import('./CompareModal').then((module) => ({ default: module.CompareModal }))
+);
 import './name-insight.css';
 
 const STRUCTURE_LABELS: Record<string, { heading: string; vowelShare: string; vowelNote: string }> = {
@@ -451,27 +453,29 @@ export const CompleteNameAnalysisModal: React.FC<CompleteNameAnalysisModalProps>
   return (
     <>
       {showCompareModal && (
-        <CompareModal
-          initialNames={Array.from(new Set([activeItem.name, ...batchNames])).slice(0, 2)}
-          availableBatchNames={batchNames}
-          defaultGeneratorId={activeItem.generatorId}
-          generationLanguage={generationLanguage}
-          onInspectReport={(targetName, targetGen, targetStyle) => {
-            const genMeta = GENERATORS_METADATA[targetGen] || meta;
-            setActiveItem({
-              name: targetName,
-              generatorId: targetGen,
-              style: targetStyle,
-              description: genMeta.description,
-              icon: genMeta.icon,
-              bestFor: genMeta.shortTitle,
-              tone: targetStyle,
-            });
-            setShowCompareModal(false);
-          }}
-          onClose={() => setShowCompareModal(false)}
-          onUpdate={onUpdate}
-        />
+        <Suspense fallback={null}>
+          <CompareModal
+            initialNames={Array.from(new Set([activeItem.name, ...batchNames])).slice(0, 2)}
+            availableBatchNames={batchNames}
+            defaultGeneratorId={activeItem.generatorId}
+            generationLanguage={generationLanguage}
+            onInspectReport={(targetName, targetGen, targetStyle) => {
+              const genMeta = GENERATORS_METADATA[targetGen] || meta;
+              setActiveItem({
+                name: targetName,
+                generatorId: targetGen,
+                style: targetStyle,
+                description: genMeta.description,
+                icon: genMeta.icon,
+                bestFor: genMeta.shortTitle,
+                tone: targetStyle,
+              });
+              setShowCompareModal(false);
+            }}
+            onClose={() => setShowCompareModal(false)}
+            onUpdate={onUpdate}
+          />
+        </Suspense>
       )}
 
       <div

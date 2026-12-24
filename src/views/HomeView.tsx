@@ -35,8 +35,28 @@ import { normalizeSearchText } from '../services/search';
 import { copyToClipboard } from '../utils/clipboard';
 import { getTextDirection } from '../utils/locale';
 import { canonicalLanguage, resolveCanonicalLocale } from '../i18n/localeRegistry';
-import atelierLibraryWindow from '../assets/images/atelier_library_window_1798029063546.jpg';
-import coffeehouseAtelierDesk from '../assets/images/coffeehouse_atelier_desk_1797681924768.jpg';
+import atelierLib480Avif from '../assets/images/optimized/atelier-library-480.avif';
+import atelierLib768Avif from '../assets/images/optimized/atelier-library-768.avif';
+import atelierLib1100Avif from '../assets/images/optimized/atelier-library-1100.avif';
+import atelierLib480Webp from '../assets/images/optimized/atelier-library-480.webp';
+import atelierLib768Webp from '../assets/images/optimized/atelier-library-768.webp';
+import atelierLib1100Webp from '../assets/images/optimized/atelier-library-1100.webp';
+import atelierLib480Jpg from '../assets/images/optimized/atelier-library-480.jpg';
+import atelierLib768Jpg from '../assets/images/optimized/atelier-library-768.jpg';
+import atelierLib1100Jpg from '../assets/images/optimized/atelier-library-1100.jpg';
+
+import coffeeDesk480Avif from '../assets/images/optimized/coffeehouse-desk-480.avif';
+import coffeeDesk768Avif from '../assets/images/optimized/coffeehouse-desk-768.avif';
+import coffeeDesk1100Avif from '../assets/images/optimized/coffeehouse-desk-1100.avif';
+import coffeeDesk480Webp from '../assets/images/optimized/coffeehouse-desk-480.webp';
+import coffeeDesk768Webp from '../assets/images/optimized/coffeehouse-desk-768.webp';
+import coffeeDesk1100Webp from '../assets/images/optimized/coffeehouse-desk-1100.webp';
+import coffeeDesk480Jpg from '../assets/images/optimized/coffeehouse-desk-480.jpg';
+import coffeeDesk768Jpg from '../assets/images/optimized/coffeehouse-desk-768.jpg';
+import coffeeDesk1100Jpg from '../assets/images/optimized/coffeehouse-desk-1100.jpg';
+
+const HERO_IMAGE_SIZES = '(min-width: 1280px) 525px, (min-width: 1024px) 40vw, calc(100vw - 2rem)';
+const CTA_IMAGE_SIZES = '(min-width: 1280px) 552px, (min-width: 1024px) 42vw, calc(100vw - 2rem)';
 
 interface HomeViewProps {
   onNavigate: (view: string, generatorId?: GeneratorId | string) => void;
@@ -536,12 +556,31 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
           <aside className="lg:col-span-5">
             <div className="nf-menu-frame overflow-hidden">
               <div className="relative h-44 sm:h-52 overflow-hidden border-b border-[var(--nf-border)]">
-                <img
-                  src={atelierLibraryWindow}
-                  alt=""
-                  aria-hidden="true"
-                  className="w-full h-full object-cover object-center"
-                />
+                <picture className="block w-full h-full">
+                  <source
+                    type="image/avif"
+                    srcSet={`${atelierLib480Avif} 480w, ${atelierLib768Avif} 768w, ${atelierLib1100Avif} 1100w`}
+                    sizes={HERO_IMAGE_SIZES}
+                  />
+                  <source
+                    type="image/webp"
+                    srcSet={`${atelierLib480Webp} 480w, ${atelierLib768Webp} 768w, ${atelierLib1100Webp} 1100w`}
+                    sizes={HERO_IMAGE_SIZES}
+                  />
+                  <img
+                    src={atelierLib768Jpg}
+                    srcSet={`${atelierLib480Jpg} 480w, ${atelierLib768Jpg} 768w, ${atelierLib1100Jpg} 1100w`}
+                    sizes={HERO_IMAGE_SIZES}
+                    width={1100}
+                    height={614}
+                    alt=""
+                    aria-hidden="true"
+                    loading="eager"
+                    decoding="async"
+                    {...({ fetchpriority: 'high' } as React.ImgHTMLAttributes<HTMLImageElement>)}
+                    className="w-full h-full object-cover object-center"
+                  />
+                </picture>
                 <div
                   className="absolute inset-0 bg-gradient-to-t from-[#1e1916]/82 via-[#1e1916]/25 to-transparent"
                   aria-hidden="true"
@@ -1321,12 +1360,31 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
           </div>
 
           <div className="lg:col-span-5 relative min-h-[220px] lg:min-h-0 border-t lg:border-t-0 lg:border-s border-[#b89352]/30">
-            <img
-              src={coffeehouseAtelierDesk}
-              alt=""
-              aria-hidden="true"
-              className="w-full h-full object-cover object-center"
-            />
+            <picture className="block w-full h-full">
+              <source
+                type="image/avif"
+                srcSet={`${coffeeDesk480Avif} 480w, ${coffeeDesk768Avif} 768w, ${coffeeDesk1100Avif} 1100w`}
+                sizes={CTA_IMAGE_SIZES}
+              />
+              <source
+                type="image/webp"
+                srcSet={`${coffeeDesk480Webp} 480w, ${coffeeDesk768Webp} 768w, ${coffeeDesk1100Webp} 1100w`}
+                sizes={CTA_IMAGE_SIZES}
+              />
+              <img
+                src={coffeeDesk768Jpg}
+                srcSet={`${coffeeDesk480Jpg} 480w, ${coffeeDesk768Jpg} 768w, ${coffeeDesk1100Jpg} 1100w`}
+                sizes={CTA_IMAGE_SIZES}
+                width={1100}
+                height={821}
+                alt=""
+                aria-hidden="true"
+                loading="lazy"
+                decoding="async"
+                {...({ fetchpriority: 'low' } as React.ImgHTMLAttributes<HTMLImageElement>)}
+                className="w-full h-full object-cover object-center"
+              />
+            </picture>
             <div
               className="absolute inset-0 bg-gradient-to-t lg:bg-gradient-to-r from-[#1e1916]/55 via-transparent to-transparent"
               aria-hidden="true"

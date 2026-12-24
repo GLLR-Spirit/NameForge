@@ -3,7 +3,7 @@
  */
 const STATIC_CACHE = 'nameforge-static-v1';
 const PAGE_CACHE = 'nameforge-pages-v1';
-const HASHED_ASSET = /\/assets\/.+-[a-z0-9_-]{8,}\.(?:js|css|woff2?|png|jpe?g|webp|svg)$/i;
+const HASHED_ASSET = /\/assets\/.+-[a-z0-9_-]{8,}\.(?:js|css|woff2?|png|jpe?g|webp|avif|svg)$/i;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(self.skipWaiting());
