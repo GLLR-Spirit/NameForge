@@ -49,7 +49,12 @@ def transform_rows(rows: list[dict[str, str]], source_sha256: str = EXPECTED_SHA
 def build_outputs(input_path: Path):
     raw = input_path.read_bytes()
     digest = hashlib.sha256(raw).hexdigest()
-    if digest != EXPECTED_SHA256: raise ValueError(f"Unexpected source SHA-256: {digest}")
+    if digest != EXPECTED_SHA256:
+        has_bom = raw.startswith(b"\xef\xbb\xbf")
+        raise ValueError(
+            f"Unexpected source SHA-256: {digest} "
+            f"(expected {EXPECTED_SHA256}, bytes={len(raw)}, utf8_bom={has_bom})"
+        )
     rows = list(csv.DictReader(io.StringIO(raw.decode("utf-8-sig"), newline="")))
     records = transform_rows(rows, digest)
     counts = (len(records), sum(r["sourceGender"] == "male" for r in records),

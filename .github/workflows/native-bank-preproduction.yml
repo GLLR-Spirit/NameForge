@@ -29,6 +29,10 @@ jobs:
           python-version: '3.12'
       - name: Unit-test the conversion contract
         run: python -m unittest scripts/tests/test_prepare_russian_native_bank.py
+      - name: Verify raw source integrity manifest
+        run: |
+          cd docs/corpus-preproduction/raw/ru
+          sha256sum -c SHA256SUMS
       - name: Verify reproducible conversion from pinned source
         run: |
           python scripts/prepare_russian_native_bank.py

@@ -76,6 +76,34 @@ jobs:
           else
             python scripts/audit_official_name_archives.py --insee .corpus-work/insee.zip --out .corpus-work/output
           fi
+      - name: Publish explicit source verification summary
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+
+          audit = json.loads(Path('.corpus-work/output/corpus-audit.json').read_text(encoding='utf-8'))
+          status = audit['status']
+          fully_validated = audit.get('fullyValidated', False)
+          src = audit.get('sourceStatus', {})
+          insee = src.get('insee', {'status': 'UNKNOWN', 'records': audit['records']['insee']})
+          ssa = src.get('ssa', {'status': 'UNKNOWN', 'records': audit['records']['ssa']})
+          summary_path = os.environ.get('GITHUB_STEP_SUMMARY')
+          lines = [
+              f"## Official corpus preproduction audit: `{status}`",
+              "",
+              f"- Combined INSEE + SSA fully validated: **{'YES' if fully_validated else 'NO (PARTIAL)'}**",
+              f"- INSEE: **{insee['status']}** ({insee['records']:,} records)",
+              f"- SSA: **{ssa['status']}** ({ssa['records']:,} records)",
+          ]
+          if not fully_validated:
+              print(f"::warning::Official corpus audit completed PARTIALLY ({status}): INSEE verified ({insee['records']} records), SSA unavailable (0 records). Do NOT treat the combined dataset as fully validated.")
+          if summary_path:
+              with open(summary_path, 'a', encoding='utf-8') as f:
+                  f.write('\n'.join(lines) + '\n')
+          PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: nameforge-official-corpus-preproduction

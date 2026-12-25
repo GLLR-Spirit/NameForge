@@ -10,9 +10,18 @@ on:
       - 'src/services/diversity.ts'
       - '.github/workflows/generator-quality-comparison.yml'
   workflow_dispatch:
+    inputs:
+      baseline_ref:
+        description: 'Optional verified historical baseline commit SHA (do not pass main arbitrarily)'
+        required: false
+        type: string
 
 permissions:
   contents: read
+
+concurrency:
+  group: generator-quality-comparison-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   paired-comparison:
@@ -27,16 +36,44 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22.19.0
+      - name: Resolve baseline commit reference
+        id: baseline
+        env:
+          INPUT_BASELINE_REF: ${{ inputs.baseline_ref }}
+          DEFAULT_BASELINE_REF: 7db8a742906000106c5bc43b99238ea6c60caee3
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/generator-quality-comparison
+          ref="${INPUT_BASELINE_REF:-$DEFAULT_BASELINE_REF}"
+          if [[ ! "$ref" =~ ^[0-9a-fA-F]{7,40}$ ]]; then
+            echo "status=FAIL" >> "$GITHUB_OUTPUT"
+            printf '{"status":"FAIL","baselineRef":"invalid","reason":"Invalid commit SHA format supplied."}\n' > artifacts/generator-quality-comparison/comparison-status.json
+            echo "Invalid baseline commit SHA format." >&2
+            exit 1
+          fi
+          if git cat-file -e "${ref}^{commit}" 2>/dev/null; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+            echo "ref=${ref}" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "ref=${ref}" >> "$GITHUB_OUTPUT"
+            echo "::warning::Generator before-after comparison SKIPPED: historical baseline commit ${ref} is not present in repository history."
+            REF="$ref" python3 -c "import json,os; from pathlib import Path; Path('artifacts/generator-quality-comparison/comparison-status.json').write_text(json.dumps({'status':'SKIPPED','workflow':'Generator before-after comparison','baselineRef':os.environ['REF'],'reason':'Historical baseline commit is not present in repository history (no arbitrary fallback commit was substituted).'}, indent=2)+'\n', encoding='utf-8')"
+          fi
+        shell: bash
       - name: Install current dependencies
+        if: steps.baseline.outputs.available == 'true'
         run: npm ci
       - name: Prepare baseline source revision
+        if: steps.baseline.outputs.available == 'true'
         env:
-          BASELINE_REF: 7db8a742906000106c5bc43b99238ea6c60caee3
+          BASELINE_REF: ${{ steps.baseline.outputs.ref }}
         run: |
           git worktree add --detach /tmp/nameforge-before "$BASELINE_REF"
           mkdir -p /tmp/nameforge-before/scripts
           cp scripts/generator-quality-baseline.ts /tmp/nameforge-before/scripts/generator-quality-baseline.ts
       - name: Run the exact same baseline protocol on the pre-improvement revision
+        if: steps.baseline.outputs.available == 'true'
         working-directory: /tmp/nameforge-before
         run: |
           npm ci
@@ -44,16 +81,49 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/artifacts/generator-quality-comparison"
           cp artifacts/generator-quality-audit/baseline.json "$GITHUB_WORKSPACE/artifacts/generator-quality-comparison/before.json"
       - name: Run the same protocol on current main
+        if: steps.baseline.outputs.available == 'true'
         run: |
           npm run audit:generators
           cp artifacts/generator-quality-audit/baseline.json artifacts/generator-quality-comparison/after.json
       - name: Calculate paired, explainable scores
-        run: node scripts/compare-generator-quality.mjs artifacts/generator-quality-comparison/before.json artifacts/generator-quality-comparison/after.json artifacts/generator-quality-comparison
+        if: steps.baseline.outputs.available == 'true'
+        id: compare
+        env:
+          BASELINE_REF: ${{ steps.baseline.outputs.ref }}
+        run: |
+          node scripts/compare-generator-quality.mjs artifacts/generator-quality-comparison/before.json artifacts/generator-quality-comparison/after.json artifacts/generator-quality-comparison
+          python3 -c "import json,os; from pathlib import Path; Path('artifacts/generator-quality-comparison/comparison-status.json').write_text(json.dumps({'status':'PASS','workflow':'Generator before-after comparison','baselineRef':os.environ['BASELINE_REF']}, indent=2)+'\n', encoding='utf-8')"
+      - name: Record final comparison status summary
+        if: always()
+        env:
+          BASELINE_AVAILABLE: ${{ steps.baseline.outputs.available }}
+          BASELINE_REF: ${{ steps.baseline.outputs.ref }}
+          COMPARE_OUTCOME: ${{ steps.compare.outcome }}
+        run: |
+          set -euo pipefail
+          status="FAIL"
+          if [ "$BASELINE_AVAILABLE" = "false" ]; then
+            status="SKIPPED"
+          elif [ "$COMPARE_OUTCOME" = "success" ]; then
+            status="PASS"
+          fi
+          {
+            echo "## Generator before-after comparison: **${status}**"
+            echo ""
+            echo "- Baseline ref: \`${BASELINE_REF:-unknown}\`"
+            if [ "$status" = "SKIPPED" ]; then
+              echo "- Reason: Historical baseline commit is not present in repository history. No arbitrary fallback commit was substituted; comparison was **NOT** performed."
+            elif [ "$status" = "PASS" ]; then
+              echo "- Result: Paired comparison completed successfully."
+            else
+              echo "- Result: Comparison encountered an error."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload paired comparison
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: nameforge-before-after-quality-comparison
           path: artifacts/generator-quality-comparison/
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 30
