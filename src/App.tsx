@@ -115,7 +115,11 @@ export const App: React.FC = () => {
       const params = new URLSearchParams(window.location.search);
       params.delete('__route');
       const query = params.toString();
-      const cleanRoute = '/' + routeOverride.replace(/^\/+/, '');
+      const sanitizedOverride = routeOverride
+        .replace(/[\u0000-\u001F\u007F]/g, '')
+        .replace(/\\/g, '/')
+        .replace(/^\/+/, '');
+      const cleanRoute = sanitizedOverride ? '/' + sanitizedOverride : '/';
       window.history.replaceState(null, '', withAppBasePath(cleanRoute) + (query ? '?' + query : ''));
     }
     const legacyHash = window.location.hash;
@@ -175,9 +179,15 @@ export const App: React.FC = () => {
       return;
     }
     if (route === 'categories' || route.startsWith('categories/')) {
-      const requestedFamily = route.startsWith('categories/')
-        ? decodeURIComponent(route.slice('categories/'.length)).split('/')[0]
-        : '';
+      let requestedFamily = '';
+      if (route.startsWith('categories/')) {
+        const rawFamily = route.slice('categories/'.length);
+        try {
+          requestedFamily = decodeURIComponent(rawFamily).split('/')[0];
+        } catch {
+          requestedFamily = '';
+        }
+      }
       if (requestedFamily && isValidFamilyId(requestedFamily)) {
         setCatalogFamily(requestedFamily);
       } else {
@@ -425,10 +435,11 @@ export const App: React.FC = () => {
     setMetaContent('meta[name="twitter:image:alt"]', imageAlt);
 
     // Send one page_view for the initial route and each client-side navigation.
+    // Use pathname only (canonicalUrl) so arbitrary query strings never leak to analytics.
     window.gtag?.('event', 'page_view', {
       page_title: document.title,
-      page_location: window.location.href,
-      page_path: window.location.pathname + window.location.search,
+      page_location: canonicalUrl,
+      page_path: window.location.pathname,
     });
   }, [currentView, currentGenerator, currentCatalogMeta, catalogFamily, settings.language, getLocalizedGeneratorTitle]);
 

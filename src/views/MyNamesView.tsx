@@ -45,6 +45,7 @@ import {
   exportDataJSON,
   exportDataCSV,
   importDataJSON,
+  MAX_IMPORT_JSON_BYTES,
   getNameForgeStats,
   subscribeToStorage,
 } from '../services/storage';
@@ -67,6 +68,7 @@ import { getMyNamesAuditLabels } from '../i18n/myNames';
 import { getLocalizedStyleLabel } from '../i18n/styleLabels';
 import { getUnifiedAnalysisLabels } from '../i18n/unifiedAnalysisLabels';
 import { getStudioMyNamesUiCopy } from '../i18n/studioMyNamesUi';
+import { getLocalizedStorageError } from '../i18n/moduleLabels';
 import { useGeneratorLocalization } from '../hooks/useGeneratorLocalization';
 import { copyToClipboard } from '../utils/clipboard';
 import { getTextDirection } from '../utils/locale';
@@ -490,9 +492,21 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    if (file.size > MAX_IMPORT_JSON_BYTES) {
+      setImportStatus(`${extraLabels.importError}: ${getLocalizedStorageError('fileTooLarge', canonicalLanguage)}`);
+      setTimeout(() => setImportStatus(null), 5000);
+      e.target.value = '';
+      return;
+    }
+
     const reader = new FileReader();
     reader.onload = (event) => {
-      const content = event.target?.result as string;
+      const content = event.target?.result;
+      if (typeof content !== 'string') {
+        setImportStatus(`${extraLabels.importError}: ${getLocalizedStorageError('jsonReadError', canonicalLanguage)}`);
+        setTimeout(() => setImportStatus(null), 5000);
+        return;
+      }
       const res = importDataJSON(content);
       if (res.success) {
         setImportStatus(
@@ -505,6 +519,10 @@ export const MyNamesView: React.FC<MyNamesViewProps> = ({ onNavigate }) => {
       } else {
         setImportStatus(`${extraLabels.importError}: ${res.errors.join(', ')}`);
       }
+      setTimeout(() => setImportStatus(null), 5000);
+    };
+    reader.onerror = () => {
+      setImportStatus(`${extraLabels.importError}: ${getLocalizedStorageError('jsonReadError', canonicalLanguage)}`);
       setTimeout(() => setImportStatus(null), 5000);
     };
     reader.readAsText(file);

@@ -21,10 +21,10 @@ jobs:
     timeout-minutes: 35
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22.19.0
 
@@ -33,6 +33,12 @@ jobs:
 
       - name: Install Chromium for Playwright and Lighthouse
         run: npx playwright install --with-deps chromium
+
+      - name: Audit npm dependency vulnerabilities
+        run: |
+          mkdir -p artifacts
+          npm audit --json > artifacts/npm-audit.json || true
+          node -e "const fs=require('fs'); let a; try { a=JSON.parse(fs.readFileSync('artifacts/npm-audit.json','utf8')); } catch (e) { console.error('npm audit did not return valid JSON:', e.message); process.exit(1); } const counts=a.metadata?.vulnerabilities; if (!counts) { console.error('npm audit response is missing vulnerability metadata'); process.exit(1); } console.log('npm audit:', JSON.stringify(counts)); for (const [name, item] of Object.entries(a.vulnerabilities ?? {})) console.log(name + ': ' + item.severity + ', direct=' + item.isDirect + ', range=' + item.range + ', fixAvailable=' + JSON.stringify(item.fixAvailable)); if ((counts.total ?? 0) > 0) { console.error('Dependency audit failed: vulnerabilities remain.'); process.exit(1); }"
 
       - name: Type-check
         run: npm run lint
@@ -65,7 +71,7 @@ jobs:
       - name: Upload QA and Lighthouse reports (optional)
         if: always()
         continue-on-error: true
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: development-quality-reports
           path: artifacts/

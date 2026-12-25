@@ -13,7 +13,10 @@ export type StorageErrorKey =
   | 'saveNamesFailed'
   | 'restoreHistoryFailed'
   | 'saveProjectsFailed'
-  | 'jsonReadError';
+  | 'jsonReadError'
+  | 'fileTooLarge'
+  | 'tooManyRecords'
+  | 'nestingTooDeep';
 
 const STORAGE_ERRORS: Record<string, Record<StorageErrorKey, string>> = {
   en: {
@@ -29,6 +32,9 @@ const STORAGE_ERRORS: Record<string, Record<StorageErrorKey, string>> = {
     restoreHistoryFailed: 'Unable to restore history. Changes from this import were reverted.',
     saveProjectsFailed: 'Unable to save imported projects. No changes were kept.',
     jsonReadError: 'Error reading the JSON file.',
+    fileTooLarge: 'The JSON backup file is too large (maximum: 5 MB).',
+    tooManyRecords: 'The backup contains too many records to import safely.',
+    nestingTooDeep: 'The JSON structure is too deeply nested to import safely.',
   },
   fr: {
     projectNotFound: 'Projet introuvable.',
@@ -43,6 +49,9 @@ const STORAGE_ERRORS: Record<string, Record<StorageErrorKey, string>> = {
     restoreHistoryFailed: "Impossible de restaurer l'historique. Les modifications de cet import ont été annulées.",
     saveProjectsFailed: 'Impossible d’enregistrer les projets importés. Aucune modification n’a été conservée.',
     jsonReadError: 'Erreur lors de la lecture du fichier JSON.',
+    fileTooLarge: 'Le fichier de sauvegarde JSON est trop volumineux (maximum : 5 Mo).',
+    tooManyRecords: 'La sauvegarde contient trop d’enregistrements pour être importée en toute sécurité.',
+    nestingTooDeep: 'La structure JSON est trop profondément imbriquée pour être importée en toute sécurité.',
   },
   es: {
     projectNotFound: 'Proyecto no encontrado.',
@@ -57,6 +66,9 @@ const STORAGE_ERRORS: Record<string, Record<StorageErrorKey, string>> = {
     restoreHistoryFailed: 'No se pudo restaurar el historial. Se revirtieron los cambios de esta importación.',
     saveProjectsFailed: 'No se pudieron guardar los proyectos importados. No se conservó ningún cambio.',
     jsonReadError: 'Error al leer el archivo JSON.',
+    fileTooLarge: 'El archivo de copia de seguridad JSON es demasiado grande (máximo: 5 MB).',
+    tooManyRecords: 'La copia de seguridad contiene demasiados registros para importarla de forma segura.',
+    nestingTooDeep: 'La estructura JSON tiene demasiados niveles anidados para importarla de forma segura.',
   },
   de: {
     projectNotFound: 'Projekt nicht gefunden.',
@@ -71,6 +83,9 @@ const STORAGE_ERRORS: Record<string, Record<StorageErrorKey, string>> = {
     restoreHistoryFailed: 'Verlauf konnte nicht wiederhergestellt werden. Importänderungen wurden rückgängig gemacht.',
     saveProjectsFailed: 'Importierte Projekte konnten nicht gespeichert werden. Änderungen wurden verworfen.',
     jsonReadError: 'Fehler beim Lesen der JSON-Datei.',
+    fileTooLarge: 'Die JSON-Sicherungsdatei ist zu groß (Maximum: 5 MB).',
+    tooManyRecords: 'Die Sicherung enthält zu viele Einträge für einen sicheren Import.',
+    nestingTooDeep: 'Die JSON-Struktur ist zu tief verschachtelt für einen sicheren Import.',
   },
   it: {
     projectNotFound: 'Progetto non trovato.',
@@ -85,6 +100,9 @@ const STORAGE_ERRORS: Record<string, Record<StorageErrorKey, string>> = {
     restoreHistoryFailed: 'Impossibile ripristinare la cronologia. Modifiche annullate.',
     saveProjectsFailed: 'Impossibile salvare i progetti importati. Nessuna modifica applicata.',
     jsonReadError: 'Errore durante la lettura del file JSON.',
+    fileTooLarge: 'Il file di backup JSON è troppo grande (massimo: 5 MB).',
+    tooManyRecords: 'Il backup contiene troppi elementi per essere importato in sicurezza.',
+    nestingTooDeep: 'La struttura JSON è troppo annidata per essere importata in sicurezza.',
   },
   pt: {
     projectNotFound: 'Projeto não encontrado.',
@@ -99,6 +117,9 @@ const STORAGE_ERRORS: Record<string, Record<StorageErrorKey, string>> = {
     restoreHistoryFailed: 'Não foi possível restaurar o histórico. As alterações desta importação foram revertidas.',
     saveProjectsFailed: 'Não foi possível salvar os projetos importados. Nenhuma alteração foi mantida.',
     jsonReadError: 'Erro ao ler o arquivo JSON.',
+    fileTooLarge: 'O arquivo de backup JSON é muito grande (máximo: 5 MB).',
+    tooManyRecords: 'O backup contém registros demais para uma importação segura.',
+    nestingTooDeep: 'A estrutura JSON está aninhada demais para uma importação segura.',
   },
   ar: {
     projectNotFound: 'المشروع غير موجود.',
@@ -113,6 +134,9 @@ const STORAGE_ERRORS: Record<string, Record<StorageErrorKey, string>> = {
     restoreHistoryFailed: 'تعذر استعادة السجل. تم التراجع عن تغييرات هذا الاستيراد.',
     saveProjectsFailed: 'تعذر حفظ المشاريع المستوردة. لم يتم الاحتفاظ بأي تغييرات.',
     jsonReadError: 'حدث خطأ أثناء قراءة ملف JSON.',
+    fileTooLarge: 'ملف النسخة الاحتياطية JSON كبير جدًا (الحد الأقصى: 5 ميجابايت).',
+    tooManyRecords: 'تحتوي النسخة الاحتياطية على عدد كبير جدًا من السجلات للاستيراد الآمن.',
+    nestingTooDeep: 'بنية JSON متداخلة بعمق كبير جدًا للاستيراد الآمن.',
   },
   he: {
     projectNotFound: 'הפרויקט לא נמצא.',
@@ -127,6 +151,9 @@ const STORAGE_ERRORS: Record<string, Record<StorageErrorKey, string>> = {
     restoreHistoryFailed: 'לא ניתן לשחזר את ההיסטוריה. השינויים בוטלו.',
     saveProjectsFailed: 'לא ניתן לשמור פרויקטים שייובאו. השינויים בוטלו.',
     jsonReadError: 'שגיאה בקריאת קובץ ה-JSON.',
+    fileTooLarge: 'קובץ הגיבוי JSON גדול מדי (מקסימום: 5 MB).',
+    tooManyRecords: 'הגיבוי מכיל יותר מדי רשומות לייבוא בטוח.',
+    nestingTooDeep: 'מבנה ה-JSON מקונן עמוק מדי לייבוא בטוח.',
   },
   uk: {
     projectNotFound: 'Проєкт не знайдено.',
@@ -141,6 +168,9 @@ const STORAGE_ERRORS: Record<string, Record<StorageErrorKey, string>> = {
     restoreHistoryFailed: 'Не вдалося відновити історію. Зміни цього імпорту скасовано.',
     saveProjectsFailed: 'Не вдалося зберегти імпортовані проєкти. Зміни не збережено.',
     jsonReadError: 'Помилка читання файлу JSON.',
+    fileTooLarge: 'Файл резервної копії JSON занадто великий (максимум: 5 МБ).',
+    tooManyRecords: 'Резервна копія містить забагато записів для безпечного імпорту.',
+    nestingTooDeep: 'Структура JSON занадто глибоко вкладена для безпечного імпорту.',
   },
   nb: {
     projectNotFound: 'Prosjektet ble ikke funnet.',
@@ -155,6 +185,9 @@ const STORAGE_ERRORS: Record<string, Record<StorageErrorKey, string>> = {
     restoreHistoryFailed: 'Kan ikke gjenopprette historikken. Endringene ble tilbakestilt.',
     saveProjectsFailed: 'Kan ikke lagre importerte prosjekter. Ingen endringer ble beholdt.',
     jsonReadError: 'Feil ved lesing av JSON-filen.',
+    fileTooLarge: 'JSON-sikkerhetskopien er for stor (maksimum: 5 MB).',
+    tooManyRecords: 'Sikkerhetskopien inneholder for mange oppføringer til å importeres trygt.',
+    nestingTooDeep: 'JSON-strukturen er for dypt nøstet til å importeres trygt.',
   },
   tr: {
     projectNotFound: 'Proje bulunamadı.',
@@ -169,6 +202,9 @@ const STORAGE_ERRORS: Record<string, Record<StorageErrorKey, string>> = {
     restoreHistoryFailed: 'Geçmiş geri yüklenemedi. Bu içe aktarmanın değişiklikleri geri alındı.',
     saveProjectsFailed: 'İçe aktarılan projeler kaydedilemedi. Hiçbir değişiklik uygulanmadı.',
     jsonReadError: 'JSON dosyası okunurken hata oluştu.',
+    fileTooLarge: 'JSON yedek dosyası çok büyük (en fazla: 5 MB).',
+    tooManyRecords: 'Yedek, güvenli içe aktarma için çok fazla kayıt içeriyor.',
+    nestingTooDeep: 'JSON yapısı güvenli içe aktarma için fazla iç içe.',
   },
   ja: {
     projectNotFound: 'プロジェクトが見つかりません。',
@@ -183,6 +219,9 @@ const STORAGE_ERRORS: Record<string, Record<StorageErrorKey, string>> = {
     restoreHistoryFailed: '履歴を復元できませんでした。このインポートの変更は元に戻されました。',
     saveProjectsFailed: 'インポートしたプロジェクトを保存できませんでした。変更は保持されませんでした。',
     jsonReadError: 'JSONファイルの読み込み中にエラーが発生しました。',
+    fileTooLarge: 'JSONバックアップファイルが大きすぎます（上限：5 MB）。',
+    tooManyRecords: '安全にインポートするには記録が多すぎます。',
+    nestingTooDeep: '安全にインポートするにはJSONの入れ子が深すぎます。',
   },
   ko: {
     projectNotFound: '프로젝트를 찾을 수 없습니다.',
@@ -197,6 +236,9 @@ const STORAGE_ERRORS: Record<string, Record<StorageErrorKey, string>> = {
     restoreHistoryFailed: '기록을 복원할 수 없습니다. 가져오기 변경 사항이 되돌려졌습니다.',
     saveProjectsFailed: '가져온 프로젝트를 저장할 수 없습니다. 변경 사항이 적용되지 않았습니다.',
     jsonReadError: 'JSON 파일을 읽는 중 오류가 발생했습니다.',
+    fileTooLarge: 'JSON 백업 파일이 너무 큽니다(최대: 5 MB).',
+    tooManyRecords: '안전하게 가져오기에는 항목이 너무 많습니다.',
+    nestingTooDeep: '안전하게 가져오기에는 JSON 중첩이 너무 깊습니다.',
   },
   zh: {
     projectNotFound: '未找到项目。',
@@ -211,6 +253,9 @@ const STORAGE_ERRORS: Record<string, Record<StorageErrorKey, string>> = {
     restoreHistoryFailed: '无法恢复历史记录，本次导入的更改已撤销。',
     saveProjectsFailed: '无法保存导入的项目，未保留任何更改。',
     jsonReadError: '读取 JSON 文件时出错。',
+    fileTooLarge: 'JSON 备份文件过大（最大：5 MB）。',
+    tooManyRecords: '备份包含过多记录，无法安全导入。',
+    nestingTooDeep: 'JSON 结构嵌套过深，无法安全导入。',
   },
   ru: {
     projectNotFound: 'Проект не найден.',
@@ -225,6 +270,9 @@ const STORAGE_ERRORS: Record<string, Record<StorageErrorKey, string>> = {
     restoreHistoryFailed: 'Не удалось восстановить историю. Изменения импорта отменены.',
     saveProjectsFailed: 'Не удалось сохранить импортированные проекты. Изменения не применены.',
     jsonReadError: 'Ошибка чтения файла JSON.',
+    fileTooLarge: 'Файл резервной копии JSON слишком велик (максимум: 5 МБ).',
+    tooManyRecords: 'Резервная копия содержит слишком много записей для безопасного импорта.',
+    nestingTooDeep: 'Структура JSON имеет слишком глубокую вложенность для безопасного импорта.',
   },
   hi: {
     projectNotFound: 'प्रोजेक्ट नहीं मिला।',
@@ -239,6 +287,9 @@ const STORAGE_ERRORS: Record<string, Record<StorageErrorKey, string>> = {
     restoreHistoryFailed: 'इतिहास पुनर्स्थापित नहीं हो सका। इस आयात के बदलाव वापस ले लिए गए।',
     saveProjectsFailed: 'आयात किए गए प्रोजेक्ट सहेजे नहीं जा सके। कोई बदलाव सुरक्षित नहीं रखा गया।',
     jsonReadError: 'JSON फ़ाइल पढ़ने में त्रुटि।',
+    fileTooLarge: 'JSON बैकअप फ़ाइल बहुत बड़ी है (अधिकतम: 5 MB)।',
+    tooManyRecords: 'सुरक्षित आयात के लिए बैकअप में बहुत अधिक रिकॉर्ड हैं।',
+    nestingTooDeep: 'सुरक्षित आयात के लिए JSON संरचना बहुत गहरी है।',
   },
   nl: {
     projectNotFound: 'Project niet gevonden.',
@@ -253,6 +304,9 @@ const STORAGE_ERRORS: Record<string, Record<StorageErrorKey, string>> = {
     restoreHistoryFailed: 'Geschiedenis kon niet worden hersteld. Wijzigingen uit deze import zijn teruggedraaid.',
     saveProjectsFailed: 'Geïmporteerde projecten konden niet worden opgeslagen. Wijzigingen zijn niet bewaard.',
     jsonReadError: 'Fout bij het lezen van het JSON-bestand.',
+    fileTooLarge: 'Het JSON-back-upbestand is te groot (maximum: 5 MB).',
+    tooManyRecords: 'De back-up bevat te veel records om veilig te importeren.',
+    nestingTooDeep: 'De JSON-structuur is te diep genest om veilig te importeren.',
   },
   pl: {
     projectNotFound: 'Nie znaleziono projektu.',
@@ -267,6 +321,9 @@ const STORAGE_ERRORS: Record<string, Record<StorageErrorKey, string>> = {
     restoreHistoryFailed: 'Nie udało się przywrócić historii. Zmiany z tego importu zostały cofnięte.',
     saveProjectsFailed: 'Nie udało się zapisać zaimportowanych projektów. Zmiany nie zostały zachowane.',
     jsonReadError: 'Błąd podczas odczytu pliku JSON.',
+    fileTooLarge: 'Plik kopii zapasowej JSON jest za duży (maksimum: 5 MB).',
+    tooManyRecords: 'Kopia zapasowa zawiera zbyt wiele rekordów do bezpiecznego importu.',
+    nestingTooDeep: 'Struktura JSON jest zbyt głęboko zagnieżdżona do bezpiecznego importu.',
   },
   sv: {
     projectNotFound: 'Projektet hittades inte.',
@@ -281,6 +338,9 @@ const STORAGE_ERRORS: Record<string, Record<StorageErrorKey, string>> = {
     restoreHistoryFailed: 'Kunde inte återställa historiken. Ändringarna från importen återställdes.',
     saveProjectsFailed: 'Kunde inte spara importerade projekt. Inga ändringar behölls.',
     jsonReadError: 'Fel vid läsning av JSON-filen.',
+    fileTooLarge: 'JSON-säkerhetskopian är för stor (max: 5 MB).',
+    tooManyRecords: 'Säkerhetskopian innehåller för många poster för säker import.',
+    nestingTooDeep: 'JSON-strukturen är för djupt nästlad för säker import.',
   },
   vi: {
     projectNotFound: 'Không tìm thấy dự án.',
@@ -295,6 +355,9 @@ const STORAGE_ERRORS: Record<string, Record<StorageErrorKey, string>> = {
     restoreHistoryFailed: 'Không thể khôi phục lịch sử. Các thay đổi từ lần nhập này đã được hoàn tác.',
     saveProjectsFailed: 'Không thể lưu các dự án đã nhập. Không có thay đổi nào được giữ lại.',
     jsonReadError: 'Lỗi khi đọc tệp JSON.',
+    fileTooLarge: 'Tệp sao lưu JSON quá lớn (tối đa: 5 MB).',
+    tooManyRecords: 'Bản sao lưu có quá nhiều bản ghi để nhập an toàn.',
+    nestingTooDeep: 'Cấu trúc JSON lồng nhau quá sâu để nhập an toàn.',
   },
   id: {
     projectNotFound: 'Proyek tidak ditemukan.',
@@ -309,6 +372,9 @@ const STORAGE_ERRORS: Record<string, Record<StorageErrorKey, string>> = {
     restoreHistoryFailed: 'Tidak dapat memulihkan riwayat. Perubahan dari impor ini dibatalkan.',
     saveProjectsFailed: 'Tidak dapat menyimpan proyek yang diimpor. Perubahan tidak disimpan.',
     jsonReadError: 'Terjadi kesalahan saat membaca file JSON.',
+    fileTooLarge: 'File cadangan JSON terlalu besar (maksimum: 5 MB).',
+    tooManyRecords: 'Cadangan berisi terlalu banyak entri untuk diimpor dengan aman.',
+    nestingTooDeep: 'Struktur JSON terlalu dalam untuk diimpor dengan aman.',
   },
   th: {
     projectNotFound: 'ไม่พบโปรเจกต์',
@@ -323,6 +389,9 @@ const STORAGE_ERRORS: Record<string, Record<StorageErrorKey, string>> = {
     restoreHistoryFailed: 'ไม่สามารถกู้คืนประวัติได้ การเปลี่ยนแปลงจากการนำเข้าถูกย้อนกลับแล้ว',
     saveProjectsFailed: 'ไม่สามารถบันทึกโปรเจกต์ที่นำเข้าได้ ไม่มีการเก็บการเปลี่ยนแปลง',
     jsonReadError: 'เกิดข้อผิดพลาดขณะอ่านไฟล์ JSON',
+    fileTooLarge: 'ไฟล์สำรองข้อมูล JSON มีขนาดใหญ่เกินไป (สูงสุด: 5 MB)',
+    tooManyRecords: 'ข้อมูลสำรองมีรายการมากเกินไปสำหรับการนำเข้าอย่างปลอดภัย',
+    nestingTooDeep: 'โครงสร้าง JSON ซ้อนกันลึกเกินไปสำหรับการนำเข้าอย่างปลอดภัย',
   },
   el: {
     projectNotFound: 'Το έργο δεν βρέθηκε.',
@@ -337,6 +406,9 @@ const STORAGE_ERRORS: Record<string, Record<StorageErrorKey, string>> = {
     restoreHistoryFailed: 'Αδυναμία επαναφοράς του ιστορικού. Οι αλλαγές αυτής της εισαγωγής αναιρέθηκαν.',
     saveProjectsFailed: 'Αδυναμία αποθήκευσης των εισαγόμενων έργων. Δεν διατηρήθηκαν αλλαγές.',
     jsonReadError: 'Σφάλμα κατά την ανάγνωση του αρχείου JSON.',
+    fileTooLarge: 'Το αρχείο αντιγράφου ασφαλείας JSON είναι πολύ μεγάλο (μέγιστο: 5 MB).',
+    tooManyRecords: 'Το αντίγραφο περιέχει πάρα πολλές εγγραφές για ασφαλή εισαγωγή.',
+    nestingTooDeep: 'Η δομή JSON έχει υπερβολική εμφώλευση για ασφαλή εισαγωγή.',
   },
   cs: {
     projectNotFound: 'Projekt nebyl nalezen.',
@@ -351,6 +423,9 @@ const STORAGE_ERRORS: Record<string, Record<StorageErrorKey, string>> = {
     restoreHistoryFailed: 'Historii nelze obnovit. Změny z tohoto importu byly vráceny zpět.',
     saveProjectsFailed: 'Importované projekty nelze uložit. Změny nebyly ponechány.',
     jsonReadError: 'Chyba při čtení souboru JSON.',
+    fileTooLarge: 'Záložní soubor JSON je příliš velký (maximum: 5 MB).',
+    tooManyRecords: 'Záloha obsahuje příliš mnoho záznamů pro bezpečný import.',
+    nestingTooDeep: 'Struktura JSON je příliš hluboko zanořená pro bezpečný import.',
   },
   ro: {
     projectNotFound: 'Proiectul nu a fost găsit.',
@@ -365,6 +440,9 @@ const STORAGE_ERRORS: Record<string, Record<StorageErrorKey, string>> = {
     restoreHistoryFailed: 'Istoricul nu a putut fi restaurat. Modificările acestui import au fost anulate.',
     saveProjectsFailed: 'Proiectele importate nu au putut fi salvate. Nu s-a păstrat nicio modificare.',
     jsonReadError: 'Eroare la citirea fișierului JSON.',
+    fileTooLarge: 'Fișierul de backup JSON este prea mare (maxim: 5 MB).',
+    tooManyRecords: 'Copia de siguranță conține prea multe înregistrări pentru import sigur.',
+    nestingTooDeep: 'Structura JSON este imbricată prea adânc pentru import sigur.',
   },
   da: {
     projectNotFound: 'Projektet blev ikke fundet.',
@@ -378,7 +456,10 @@ const STORAGE_ERRORS: Record<string, Record<StorageErrorKey, string>> = {
     saveNamesFailed: 'Kunne ikke gemme importerede navne. Ingen ændringer blev beholdt.',
     restoreHistoryFailed: 'Kunne ikke gendanne historikken. Ændringer fra denne import blev rullet tilbage.',
     saveProjectsFailed: 'Kunne ikke gemme importerede projekter. Ingen ændringer blev beholdt.',
-    jsonReadError: 'Fejl ved læsning af JSON-filen.',
+    jsonReadError: 'Fejl ved læsning av JSON-filen.',
+    fileTooLarge: 'JSON-sikkerhedskopien er for stor (maksimum: 5 MB).',
+    tooManyRecords: 'Sikkerhedskopien indeholder for mange poster til sikker import.',
+    nestingTooDeep: 'JSON-strukturen er for dybt indlejret til sikker import.',
   },
   fi: {
     projectNotFound: 'Projektia ei löytynyt.',
@@ -393,6 +474,9 @@ const STORAGE_ERRORS: Record<string, Record<StorageErrorKey, string>> = {
     restoreHistoryFailed: 'Historiaa ei voitu palauttaa. Tämän tuonnin muutokset peruttiin.',
     saveProjectsFailed: 'Tuotuja projekteja ei voitu tallentaa. Muutoksia ei säilytetty.',
     jsonReadError: 'Virhe luettaessa JSON-tiedostoa.',
+    fileTooLarge: 'JSON-varmuuskopiotiedosto on liian suuri (enintään: 5 Mt).',
+    tooManyRecords: 'Varmuuskopio sisältää liian monta tietuetta turvalliseen tuontiin.',
+    nestingTooDeep: 'JSON-rakenne on liian syvälle sisäkkäinen turvalliseen tuontiin.',
   },
   bn: {
     projectNotFound: 'প্রকল্পটি পাওয়া যায়নি।',
@@ -407,6 +491,9 @@ const STORAGE_ERRORS: Record<string, Record<StorageErrorKey, string>> = {
     restoreHistoryFailed: 'ইতিহাস পুনরুদ্ধার করা যায়নি। এই ইম্পোর্টের পরিবর্তন বাতিল করা হয়েছে।',
     saveProjectsFailed: 'ইম্পোর্ট করা প্রকল্প সংরক্ষণ করা যায়নি। কোনো পরিবর্তন রাখা হয়নি।',
     jsonReadError: 'JSON ফাইল পড়তে ত্রুটি হয়েছে।',
+    fileTooLarge: 'JSON ব্যাকআপ ফাইলটি অনেক বড় (সর্বোচ্চ: 5 MB)।',
+    tooManyRecords: 'নিরাপদে ইম্পোর্ট করার জন্য ব্যাকআপে অনেক বেশি রেকর্ড রয়েছে।',
+    nestingTooDeep: 'নিরাপদে ইম্পোর্ট করার জন্য JSON কাঠামো অনেক বেশি গভীরভাবে নেস্ট করা।',
   },
 };
 

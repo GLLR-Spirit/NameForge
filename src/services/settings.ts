@@ -312,6 +312,7 @@ export function resetAllLocalData(): void {
       'nameforge_generation_history',
       'nameforge_recent_names',
       'nameforge.unified-designs.v1',
+      'nf_name_designs_v1',
       'nameforge.text-art.favorites.v1',
     ];
     for (const k of keysToRemove) {

@@ -58,10 +58,10 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
+      id="nf-google-fonts"
       rel="preload"
       as="style"
       href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Zilla+Slab:wght@500;600;700&display=swap"
-      onload="this.onload=null;this.rel='stylesheet'"
     />
     <noscript>
       <link
@@ -132,6 +132,14 @@
           var isHome = p === '/' || p === '/NameForge' || p === '/NameForge/' || p === '/index.html';
           if (lang !== 'en' || !isHome) {
             document.documentElement.classList.add('nf-skip-shell');
+          }
+          var fontLink = document.getElementById('nf-google-fonts');
+          if (fontLink) {
+            var promoteFonts = function() {
+              if (fontLink.rel !== 'stylesheet') fontLink.rel = 'stylesheet';
+            };
+            fontLink.addEventListener('load', promoteFonts, { once: true });
+            document.addEventListener('DOMContentLoaded', promoteFonts, { once: true });
           }
         } catch(e) {}
       })();

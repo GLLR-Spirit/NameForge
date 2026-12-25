@@ -79,10 +79,21 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), preloadHeroLcpImage()],
   base: '/',
   server: {
-    host: '0.0.0.0',
+    host: process.env.VITE_DEV_HOST || '127.0.0.1',
     port: 3000,
     strictPort: true,
-    allowedHosts: true,
+    ...(process.env.VITE_ALLOWED_HOSTS
+      ? {
+          allowedHosts: process.env.VITE_ALLOWED_HOSTS.split(',')
+            .map((h) => h.trim())
+            .filter(Boolean),
+        }
+      : {}),
+  },
+  preview: {
+    host: process.env.VITE_DEV_HOST || '127.0.0.1',
+    port: 3000,
+    strictPort: true,
   },
   build: {
     // Browser bundles remain inspectable; do not publish source maps.

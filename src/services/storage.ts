@@ -22,22 +22,79 @@ function getStorageError(key: StorageErrorKey): string {
   return getLocalizedStorageError(key, getAppSettings().language);
 }
 
-function safeTrim(v: unknown): string {
+export const MAX_IMPORT_JSON_BYTES = 5 * 1024 * 1024;
+export const MAX_IMPORT_DEPTH = 32;
+export const MAX_IMPORT_NAMES = 5000;
+export const MAX_IMPORT_COLLECTIONS = 500;
+export const MAX_IMPORT_HISTORY = 2000;
+export const MAX_IMPORT_PROJECTS = 100;
+
+export const MAX_ID_LENGTH = 128;
+export const MAX_NAME_LENGTH = 300;
+export const MAX_GENERATOR_LENGTH = 128;
+export const MAX_STYLE_LENGTH = 128;
+export const MAX_TONE_LENGTH = 200;
+export const MAX_BEST_FOR_LENGTH = 500;
+export const MAX_DESCRIPTION_LENGTH = 2000;
+export const MAX_NOTE_LENGTH = 4000;
+
+const CONTROL_CHAR_PATTERN = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
+
+class JsonNestingError extends Error {
+  constructor() {
+    super('JSON nesting limit exceeded');
+    this.name = 'JsonNestingError';
+  }
+}
+
+function getUtf8ByteLength(text: string): number {
+  if (typeof TextEncoder !== 'undefined') {
+    return new TextEncoder().encode(text).byteLength;
+  }
+  return text.length * 3;
+}
+
+function safeTrim(v: unknown, maxLength?: number): string {
   if (v === null || typeof v === 'undefined') return '';
-  return String(v).trim();
+  if (typeof v === 'object') return '';
+  let str = String(v).replace(CONTROL_CHAR_PATTERN, '').trim();
+  if (maxLength && str.length > maxLength) {
+    str = str.slice(0, maxLength).trim();
+  }
+  // Replace isolated UTF-16 surrogates (including consecutive low surrogates or pairs split by truncation)
+  // so JSON/DOM operations always receive well-formed text.
+  str = str.replace(
+    /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g,
+    '\uFFFD'
+  );
+  return str;
+}
+
+function normalizeIsoDate(value: unknown, fallback?: string): string {
+  const raw = safeTrim(value, 64);
+  if (raw) {
+    const parsed = Date.parse(raw);
+    if (Number.isFinite(parsed)) {
+      return new Date(parsed).toISOString();
+    }
+  }
+  return fallback || new Date().toISOString();
 }
 
 const UNSAFE_JSON_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
-function sanitizeJsonValue(value: unknown): unknown {
+function sanitizeJsonValue(value: unknown, depth = 0): unknown {
+  if (depth > MAX_IMPORT_DEPTH) {
+    throw new JsonNestingError();
+  }
   if (Array.isArray(value)) {
-    return value.map((item) => sanitizeJsonValue(item));
+    return value.map((item) => sanitizeJsonValue(item, depth + 1));
   }
   if (value && typeof value === 'object') {
     const cleanObj: Record<string, unknown> = Object.create(null);
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
       if (UNSAFE_JSON_KEYS.has(k)) continue;
-      cleanObj[k] = sanitizeJsonValue(v);
+      cleanObj[k] = sanitizeJsonValue(v, depth + 1);
     }
     return cleanObj;
   }
@@ -45,7 +102,7 @@ function sanitizeJsonValue(value: unknown): unknown {
 }
 
 function sanitizeColor(value: unknown): string {
-  const raw = safeTrim(value);
+  const raw = safeTrim(value, 16);
   return /^#[0-9a-fA-F]{3,8}$/.test(raw) ? raw : '#8b5cf6';
 }
 
@@ -155,21 +212,21 @@ export function getTopRatedNamesByCategory(generatorId?: string, limit = 10): Sa
 ===================================================================== */
 
 function normalizeEntry(raw: any): SavedNameEntry | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const name = safeTrim(raw.name);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const name = safeTrim(raw.name, MAX_NAME_LENGTH);
   if (!name) return null;
 
   return {
-    id: safeTrim(raw.id) || generateId(),
+    id: safeTrim(raw.id, MAX_ID_LENGTH) || generateId(),
     name,
-    generator: safeTrim(raw.generator) || 'fantasy',
-    style: safeTrim(raw.style) || 'warrior',
+    generator: safeTrim(raw.generator, MAX_GENERATOR_LENGTH) || 'fantasy',
+    style: safeTrim(raw.style, MAX_STYLE_LENGTH) || 'warrior',
     saved: raw.saved === true,
     liked: raw.liked === true,
-    note: safeTrim(raw.note),
-    collectionId: safeTrim(raw.collectionId) || undefined,
+    note: safeTrim(raw.note, MAX_NOTE_LENGTH),
+    collectionId: safeTrim(raw.collectionId, MAX_ID_LENGTH) || undefined,
     rating: normalizeRating(raw.rating) || getStoredRating(name),
-    createdAt: safeTrim(raw.createdAt) || new Date().toISOString(),
+    createdAt: normalizeIsoDate(raw.createdAt),
   };
 }
 
@@ -187,25 +244,19 @@ export function remapImportedCollectionId(
 export function normalizeHistoryEntry(raw: unknown): HistoryEntry | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const item = raw as Partial<HistoryEntry>;
-  const name = safeTrim(item.name);
-  const generator = safeTrim(item.generator);
+  const name = safeTrim(item.name, MAX_NAME_LENGTH);
+  const generator = safeTrim(item.generator, MAX_GENERATOR_LENGTH);
   if (!name || !generator) return null;
 
-  const rawGeneratedAt = safeTrim(item.generatedAt);
-  const parsedGeneratedAt = Date.parse(rawGeneratedAt);
-  const generatedAt = rawGeneratedAt && Number.isFinite(parsedGeneratedAt)
-    ? new Date(parsedGeneratedAt).toISOString()
-    : new Date().toISOString();
-
   return {
-    id: safeTrim(item.id) || generateId(),
+    id: safeTrim(item.id, MAX_ID_LENGTH) || generateId(),
     name,
     generator,
-    style: safeTrim(item.style) || 'default',
-    tone: safeTrim(item.tone),
-    description: safeTrim(item.description),
-    bestFor: safeTrim(item.bestFor),
-    generatedAt,
+    style: safeTrim(item.style, MAX_STYLE_LENGTH) || 'default',
+    tone: safeTrim(item.tone, MAX_TONE_LENGTH),
+    description: safeTrim(item.description, MAX_DESCRIPTION_LENGTH),
+    bestFor: safeTrim(item.bestFor, MAX_BEST_FOR_LENGTH),
+    generatedAt: normalizeIsoDate(item.generatedAt),
   };
 }
 
@@ -639,13 +690,15 @@ export function getCollections(): NamedCollection[] {
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
     const fallbackName = getUntitledCollectionLabel();
-    return parsed.map((c) => ({
-      id: safeTrim(c.id) || generateId(),
-      name: safeTrim(c.name) || fallbackName,
-      description: safeTrim(c.description),
-      color: safeTrim(c.color) || '#8b5cf6',
-      createdAt: safeTrim(c.createdAt) || new Date().toISOString(),
-    }));
+    return parsed
+      .filter((c) => c && typeof c === 'object' && !Array.isArray(c))
+      .map((c) => ({
+        id: safeTrim(c.id, MAX_ID_LENGTH) || generateId(),
+        name: safeTrim(c.name, MAX_NAME_LENGTH) || fallbackName,
+        description: safeTrim(c.description, MAX_DESCRIPTION_LENGTH),
+        color: sanitizeColor(c.color),
+        createdAt: normalizeIsoDate(c.createdAt),
+      }));
   } catch (e) {
     console.error('Error reading collections from localStorage', e);
     return [];
@@ -664,14 +717,14 @@ export function saveCollections(collections: NamedCollection[]): boolean {
 }
 
 export function createCollection(name: string, description = '', color = '#8b5cf6'): NamedCollection | null {
-  const clean = safeTrim(name);
+  const clean = safeTrim(name, MAX_NAME_LENGTH);
   if (!clean) return null;
   const list = getCollections();
   const newCol: NamedCollection = {
     id: generateId(),
     name: clean,
-    description: safeTrim(description),
-    color,
+    description: safeTrim(description, MAX_DESCRIPTION_LENGTH),
+    color: sanitizeColor(color),
     createdAt: new Date().toISOString(),
   };
   list.unshift(newCol);
@@ -683,9 +736,9 @@ export function updateCollection(id: string, name: string, description: string, 
   const list = getCollections();
   const existing = list.find((c) => c.id === id);
   if (!existing) return false;
-  existing.name = safeTrim(name) || existing.name;
-  existing.description = safeTrim(description);
-  if (color) existing.color = color;
+  existing.name = safeTrim(name, MAX_NAME_LENGTH) || existing.name;
+  existing.description = safeTrim(description, MAX_DESCRIPTION_LENGTH);
+  if (color) existing.color = sanitizeColor(color);
   return saveCollections(list);
 }
 
@@ -713,7 +766,10 @@ export function getGenerationHistory(): HistoryEntry[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed;
+    return parsed
+      .slice(0, MAX_HISTORY_ENTRIES)
+      .map((item) => normalizeHistoryEntry(item))
+      .filter((item): item is HistoryEntry => item !== null);
   } catch {
     return [];
   }
@@ -788,29 +844,36 @@ export function clearGenerationHistory(): void {
 function normalizeSavedProject(raw: unknown): SavedProject | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const item = raw as Partial<SavedProject>;
-  const name = safeTrim(item.name);
+  const name = safeTrim(item.name, MAX_NAME_LENGTH);
   if (!name || !Array.isArray(item.names) || !Array.isArray(item.collections) || !Array.isArray(item.history)) return null;
+  if (
+    item.names.length > MAX_IMPORT_NAMES ||
+    item.collections.length > MAX_IMPORT_COLLECTIONS ||
+    item.history.length > MAX_IMPORT_HISTORY
+  ) {
+    return null;
+  }
   const now = new Date().toISOString();
   const names = item.names.map((entry) => normalizeEntry(entry)).filter((entry): entry is SavedNameEntry => !!entry);
   const collections = item.collections
     .filter((collection) => collection && typeof collection === 'object' && !Array.isArray(collection))
     .map((collection) => ({
-      id: safeTrim(collection.id) || generateId(),
-      name: safeTrim(collection.name),
-      description: safeTrim(collection.description),
-      color: safeTrim(collection.color) || '#8b5cf6',
-      createdAt: safeTrim(collection.createdAt) || now,
+      id: safeTrim(collection.id, MAX_ID_LENGTH) || generateId(),
+      name: safeTrim(collection.name, MAX_NAME_LENGTH),
+      description: safeTrim(collection.description, MAX_DESCRIPTION_LENGTH),
+      color: sanitizeColor(collection.color),
+      createdAt: normalizeIsoDate(collection.createdAt, now),
     }))
     .filter((collection) => collection.name);
   const history = item.history
     .map((entry) => normalizeHistoryEntry(entry))
     .filter((entry): entry is HistoryEntry => !!entry);
   return {
-    id: safeTrim(item.id) || generateId(),
+    id: safeTrim(item.id, MAX_ID_LENGTH) || generateId(),
     name,
-    description: safeTrim(item.description),
-    createdAt: safeTrim(item.createdAt) || now,
-    updatedAt: safeTrim(item.updatedAt) || now,
+    description: safeTrim(item.description, MAX_DESCRIPTION_LENGTH),
+    createdAt: normalizeIsoDate(item.createdAt, now),
+    updatedAt: normalizeIsoDate(item.updatedAt, now),
     names,
     collections,
     history,
@@ -952,7 +1015,10 @@ export function exportDataCSV(): string {
   return buildCsvContent(csvLabels.headers, rows, { includeBom: true });
 }
 
-export function importDataJSON(jsonStr: string): ImportResult {
+export function importDataJSON(
+  jsonStr: string,
+  options?: { maxBytes?: number; maxNames?: number; maxCollections?: number; maxHistory?: number; maxProjects?: number }
+): ImportResult {
   const result: ImportResult = {
     success: false,
     added: 0,
@@ -961,7 +1027,24 @@ export function importDataJSON(jsonStr: string): ImportResult {
     errors: [],
   };
 
+  const maxBytes = options?.maxBytes ?? MAX_IMPORT_JSON_BYTES;
+  const maxNames = options?.maxNames ?? MAX_IMPORT_NAMES;
+  const maxCollections = options?.maxCollections ?? MAX_IMPORT_COLLECTIONS;
+  const maxHistory = options?.maxHistory ?? MAX_IMPORT_HISTORY;
+  const maxProjects = options?.maxProjects ?? MAX_IMPORT_PROJECTS;
+
+  let rollbackImport: (() => void) | null = null;
+
   try {
+    if (typeof jsonStr !== 'string') {
+      result.errors.push(getStorageError('invalidJsonFormat'));
+      return result;
+    }
+    if (getUtf8ByteLength(jsonStr) > maxBytes) {
+      result.errors.push(getStorageError('fileTooLarge'));
+      return result;
+    }
+
     const rawParsed = JSON.parse(jsonStr);
     if (!rawParsed || typeof rawParsed !== 'object') {
       result.errors.push(getStorageError('invalidJsonFormat'));
@@ -997,23 +1080,34 @@ export function importDataJSON(jsonStr: string): ImportResult {
 
     const rawNames: any[] = Array.isArray(parsed) ? parsed : parsed.names;
     const rawCollections: any[] = Array.isArray(parsed) ? [] : (parsed.collections || []);
-    const importedHistory: HistoryEntry[] = !Array.isArray(parsed) && Array.isArray(parsed.history)
-      ? parsed.history
-          .map((item: unknown) => normalizeHistoryEntry(item))
-          .filter((item: HistoryEntry | null): item is HistoryEntry => item !== null)
-      : [];
-    const importedProjects: SavedProject[] = !Array.isArray(parsed) && Array.isArray(parsed.projects)
-      ? parsed.projects.map(normalizeSavedProject).filter((project: SavedProject | null): project is SavedProject => !!project)
-      : [];
+    const rawHistoryList: any[] = !Array.isArray(parsed) && Array.isArray(parsed.history) ? parsed.history : [];
+    const rawProjectsList: any[] = !Array.isArray(parsed) && Array.isArray(parsed.projects) ? parsed.projects : [];
 
-    // Snapshot the affected keys so a quota/security error cannot leave a half-imported backup.
+    if (
+      rawNames.length > maxNames ||
+      rawCollections.length > maxCollections ||
+      rawHistoryList.length > maxHistory ||
+      rawProjectsList.length > maxProjects
+    ) {
+      result.errors.push(getStorageError('tooManyRecords'));
+      return result;
+    }
+
+    const importedHistory: HistoryEntry[] = rawHistoryList
+      .map((item: unknown) => normalizeHistoryEntry(item))
+      .filter((item: HistoryEntry | null): item is HistoryEntry => item !== null);
+    const importedProjects: SavedProject[] = rawProjectsList
+      .map(normalizeSavedProject)
+      .filter((project: SavedProject | null): project is SavedProject => !!project);
+
+    // Snapshot the affected keys so a quota/security/unexpected error cannot leave a half-imported backup.
     const previousStorage = {
       names: localStorage.getItem(STORAGE_KEY),
       collections: localStorage.getItem(COLLECTIONS_KEY),
       history: localStorage.getItem(HISTORY_KEY),
       projects: localStorage.getItem(PROJECTS_KEY),
     };
-    const rollbackImport = () => {
+    rollbackImport = () => {
       const restore = (key: string, value: string | null) => {
         try {
           if (value === null) localStorage.removeItem(key);
@@ -1028,7 +1122,7 @@ export function importDataJSON(jsonStr: string): ImportResult {
       restore(PROJECTS_KEY, previousStorage.projects);
     };
     const failImport = (message: string): ImportResult => {
-      rollbackImport();
+      rollbackImport?.();
       result.success = false;
       result.errors.push(message);
       result.added = 0;
@@ -1048,7 +1142,7 @@ export function importDataJSON(jsonStr: string): ImportResult {
     const declaredImportedCollectionIds = new Set<string>();
     for (const rawCollection of rawCollections) {
       if (rawCollection && typeof rawCollection === 'object' && !Array.isArray(rawCollection)) {
-        const originalId = safeTrim(rawCollection.id);
+        const originalId = safeTrim(rawCollection.id, MAX_ID_LENGTH);
         if (originalId) declaredImportedCollectionIds.add(originalId);
       }
     }
@@ -1062,12 +1156,12 @@ export function importDataJSON(jsonStr: string): ImportResult {
           result.skipped++;
           continue;
         }
-        const colName = safeTrim(rawCollection.name);
+        const colName = safeTrim(rawCollection.name, MAX_NAME_LENGTH);
         if (!colName) {
           result.skipped++;
           continue;
         }
-        const originalId = safeTrim(rawCollection.id);
+        const originalId = safeTrim(rawCollection.id, MAX_ID_LENGTH);
         let id = originalId || generateId();
         if (colIdSet.has(id)) {
           do {
@@ -1081,9 +1175,9 @@ export function importDataJSON(jsonStr: string): ImportResult {
         currentCols.push({
           id,
           name: colName,
-          description: safeTrim(rawCollection.description),
+          description: safeTrim(rawCollection.description, MAX_DESCRIPTION_LENGTH),
           color: sanitizeColor(rawCollection.color),
-          createdAt: safeTrim(rawCollection.createdAt) || new Date().toISOString(),
+          createdAt: normalizeIsoDate(rawCollection.createdAt),
         });
       }
       if (!saveCollections(currentCols)) {
@@ -1121,7 +1215,8 @@ export function importDataJSON(jsonStr: string): ImportResult {
           if (!current.note) {
             current.note = entry.note;
           } else if (!current.note.includes(entry.note)) {
-            current.note = `${current.note} | ${entry.note}`;
+            const combined = `${current.note} | ${entry.note}`;
+            current.note = combined.slice(0, MAX_NOTE_LENGTH);
           }
           modified = true;
         }
@@ -1149,20 +1244,18 @@ export function importDataJSON(jsonStr: string): ImportResult {
       return failImport(getStorageError('saveNamesFailed'));
     }
 
-    // Restore history too, merge by name, then retain the 50 most recent entries.
+    // Restore history too, merge by name/generator/style, then retain up to MAX_HISTORY_ENTRIES.
     if (importedHistory.length > 0) {
       const currentHistory = getGenerationHistory();
       const seenHistoryNames = new Set<string>();
       const mergedHistory: HistoryEntry[] = [];
       for (const item of [...currentHistory, ...importedHistory]) {
-        // A name can legitimately appear in multiple generators or styles.
-        // Deduplicate only equivalent history entries, not by display name alone.
         const key = [
-          safeTrim(item.name).toLocaleLowerCase(),
-          safeTrim(item.generator).toLocaleLowerCase(),
-          safeTrim(item.style).toLocaleLowerCase(),
+          safeTrim(item.name, MAX_NAME_LENGTH).toLocaleLowerCase(),
+          safeTrim(item.generator, MAX_GENERATOR_LENGTH).toLocaleLowerCase(),
+          safeTrim(item.style, MAX_STYLE_LENGTH).toLocaleLowerCase(),
         ].join('::');
-        if (!safeTrim(item.name) || seenHistoryNames.has(key)) {
+        if (!safeTrim(item.name, MAX_NAME_LENGTH) || seenHistoryNames.has(key)) {
           result.skipped++;
           continue;
         }
@@ -1201,6 +1294,13 @@ export function importDataJSON(jsonStr: string): ImportResult {
     result.success = true;
     return result;
   } catch (e: any) {
+    rollbackImport?.();
+    result.added = 0;
+    result.updated = 0;
+    if (e instanceof JsonNestingError) {
+      result.errors.push(getStorageError('nestingTooDeep'));
+      return result;
+    }
     result.errors.push(e?.message || getStorageError('jsonReadError'));
     return result;
   }
